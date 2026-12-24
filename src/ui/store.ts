@@ -2,21 +2,36 @@ import { newId } from '../model/uuid';
 import { useSyncExternalStore } from 'react';
 import { isHole } from '../model/board';
 import { defaults, library } from '../model/library';
-import type { Level, Project } from '../model/types';
+import type { Channel, Instrument, Level, Project } from '../model/types';
 
-const KEY = 'wredebi.project', LEVEL = 'wredebi.level';
+const KEY = 'wredebi.project', LEVEL = 'wredebi.level', ORIGIN = 'wredebi.origin';
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* შენახვა მიუწვდომელია; მუშაობა გრძელდება */ } };
 
-export const emptyProject = (): Project => ({ format: 'electro-project', version: 1, uuid: newId(), title: 'ჩემი წრედი', source: 'board', parts: [], jumpers: [] });
+export const emptyProject = (): Project => ({ format: 'electro-project', version: 2, uuid: newId(), title: 'ჩემი წრედი', source: 'board', parts: [], jumpers: [], instruments: [] });
+
+/** ვერსია 1: კვების მოდული პირდაპირ ოთხ ზოლში იჯდა და მულტიმეტრი ერთი იყო. */
+function migrate(j: any): any {
+  if (j?.version !== 1 || !Array.isArray(j.parts) || !Array.isArray(j.jumpers)) return j;
+  const jumpers = [...j.jumpers], parts = j.parts.map((p: any) => {
+    if (p?.def !== 'supply') return p;
+    const all = new Set<string>([...j.parts.filter((q: any) => q !== p).flatMap((q: any) => Object.values(q?.board ?? {}).flat()), ...j.jumpers.flatMap((w: any) => [w?.from, w?.to])] as string[]);
+    for (const [rail, color] of [['P', '#c62f2f'], ['N', '#22262b']]) {
+      const free = (side: string) => Array.from({ length: 25 }, (_, i) => `${side}${rail}${25 - i}`).find((h) => !all.has(h)), a = free('F'), b = free('B');
+      if (a && b) jumpers.push({ uuid: newId(), from: a, to: b, color });
+    }
+    return { ...p, params: { voltage: p.params?.voltage ?? 5, current: Math.min(3, p.params?.iMax ?? 0.5) }, board: { '+': ['FP1'], '-': ['FN1'] } };
+  });
+  return { ...j, version: 2, parts, jumpers, instruments: j.meter ? [{ ...j.meter, kind: 'meter', uuid: newId() }] : [] };
+}
 
 /** ფაილის შემოწმება: უცნობ ან დაზიანებულ მონაცემს არ ვუშვებთ. */
 export function parseProject(text: string): Project {
   const bad = (why: string) => new Error(`ფაილი ვერ გაიხსნა: ${why}`);
   let j: Partial<Project>;
-  try { j = JSON.parse(text); } catch { throw bad('ეს პროექტის ფაილი არ არის.'); }
+  try { j = migrate(JSON.parse(text)); } catch { throw bad('ეს პროექტის ფაილი არ არის.'); }
   if (j?.format !== 'electro-project' || !Array.isArray(j.parts) || !Array.isArray(j.jumpers)) throw bad('ეს პროექტის ფაილი არ არის.');
-  if (j.version !== 1) throw bad('ის პროგრამის უფრო ახალ ვერსიაშია შექმნილი.');
+  if (j.version !== 2) throw bad('ის პროგრამის უფრო ახალ ვერსიაშია შექმნილი.');
   if (j.parts.length > 300 || j.jumpers.length > 400) throw bad('ძალიან ბევრი კომპონენტია.');
   const used = new Set<string>(), ids = new Set<string>();
   const id = (v: unknown) => { const s = String(v); if (typeof v !== 'string' || ids.has(s)) throw bad('კომპონენტების ნომრები დაზიანებულია.'); ids.add(s); return s; };
@@ -31,16 +46,26 @@ export function parseProject(text: string): Project {
     const control = d.control && typeof p.control === 'number' ? Math.min(d.control.max, Math.max(d.control.min, p.control)) : undefined;
     return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }) };
   });
-  if (parts.filter((p) => p.def === 'supply').length > 1) throw bad('დაფაზე მხოლოდ ერთი კვების მოდული ეტევა.');
+  if (parts.filter((p) => p.def === 'supply').length > 1) throw bad('წრედს მხოლოდ ერთი კვების ბლოკი შეიძლება ჰქონდეს.');
   const jumpers = j.jumpers.map((w) => ({ uuid: id(w.uuid), from: hole(w.from), to: hole(w.to), color: /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : '#22262b' }));
-  const m = j.meter, meter = m && ['V', 'A', 'R'].includes(m.mode) ? { mode: m.mode, red: m.red && isHole(m.red) ? m.red : undefined, black: m.black && isHole(m.black) ? m.black : undefined } : undefined;
-  return { format: 'electro-project', version: 1, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: 'board', parts, jumpers, meter };
+  const spot = (v: unknown) => (typeof v === 'string' && isHole(v) ? v : undefined), own = new Set(parts.map((p) => p.uuid));
+  const instruments = (Array.isArray(j.instruments) ? j.instruments : []).slice(0, 12).flatMap((q: Instrument): Instrument[] => {
+    if (q?.kind === 'meter') return [{ kind: 'meter', uuid: id(q.uuid), mode: (['V', 'A', 'R'] as const).find((m) => m === q.mode) ?? 'V', red: spot(q.red), black: spot(q.black) }];
+    if (q?.kind !== 'scope' || !Array.isArray(q.channels)) return [];
+    const channels = q.channels.slice(0, 4).map((c): Channel => ({ id: id(c.id), source: c.source === 'A' ? 'A' : 'V', red: spot(c.red), black: spot(c.black), part: own.has(c.part!) ? c.part : undefined }));
+    return [{ kind: 'scope', uuid: id(q.uuid), view: q.view === 'xy' ? 'xy' : 'yt', span: [0.5, 1, 2, 5, 10].includes(q.span) ? q.span : 2, channels }];
+  });
+  return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: 'board', parts, jumpers, instruments };
 }
 
 function initial(): Project { const s = read(KEY); try { return s ? parseProject(s) : emptyProject(); } catch { return emptyProject(); } }
 
-interface State { project: Project; past: Project[]; future: Project[]; level: Level }
-let state: State = { project: initial(), past: [], future: [], level: (['child', 'hobby', 'pro'] as const).find((l) => l === read(LEVEL)) ?? 'hobby' };
+/** სტატია, საიდანაც წრედი სახელოსნოში გაიხსნა. */
+export interface Origin { id: string; title: string }
+function origin(): Origin | undefined { try { const o = JSON.parse(read(ORIGIN) ?? 'null'); return typeof o?.id === 'string' && typeof o.title === 'string' ? o : undefined; } catch { return undefined; } }
+
+interface State { origin?: Origin; project: Project; past: Project[]; future: Project[]; level: Level }
+let state: State = { origin: origin(), project: initial(), past: [], future: [], level: (['child', 'hobby', 'pro'] as const).find((l) => l === read(LEVEL)) ?? 'hobby' };
 const listeners = new Set<() => void>();
 function set(next: Partial<State>) { state = { ...state, ...next }; write(KEY, JSON.stringify(state.project)); listeners.forEach((f) => f()); }
 
@@ -50,8 +75,9 @@ export const store = {
   edit(project: Project, track = true) { if (project === state.project) return; set(track ? { project, past: [...state.past.slice(-99), state.project], future: [] } : { project }); },
   undo() { const p = state.past.at(-1); if (p) set({ project: p, past: state.past.slice(0, -1), future: [state.project, ...state.future] }); },
   redo() { const p = state.future[0]; if (p) set({ project: p, future: state.future.slice(1), past: [...state.past, state.project] }); },
+  origin(o?: Origin) { write(ORIGIN, JSON.stringify(o ?? null)); set({ origin: o }); },
   level(level: Level) { write(LEVEL, level); set({ level }); },
   /** წრედის ასლი სახელოსნოში; წინა წრედი „უკან“ ღილაკით ბრუნდება. */
-  open(p: Project) { store.edit({ ...structuredClone(p), uuid: newId(), source: 'board', schematic: undefined }); },
+  open(p: Project, from?: Origin) { store.origin(from); store.edit({ ...structuredClone(p), uuid: newId(), source: 'board', schematic: undefined }); },
 };
 export const useStore = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, store.get);

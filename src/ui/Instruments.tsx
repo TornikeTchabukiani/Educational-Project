@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { clampPin, measureResistance, type Trace } from '../engine/simulation';
+import { defOf, eng } from '../model/library';
+import type { Channel, Instrument, Meter, MeterMode, Project, Scope } from '../model/types';
+import { newId } from '../model/uuid';
+import { channelColors } from '../three/scene';
+import { cut, ScopeScreen, stats } from './Scope';
+import type { Snapshot } from './useSimulation';
+
+/** რას ელოდება ხელსაწყო: შუპის ადგილს ან კომპონენტს, რომელზეც მომჭერი დაედება. */
+export interface Aim { id: string; channel?: string; side: 'red' | 'black' | 'clamp' }
+
+const modes: [MeterMode, string, string][] = [
+  ['V', 'ძაბვა', 'შუპები იმ ორ წერტილს შეახეთ, რომელთა შორისაც ძაბვა გაინტერესებთ.'],
+  ['A', 'დენი', 'ამპერმეტრი წრედში მიმდევრობით ჩართეთ: გაწყვიტეთ წრედი და შუპებით შეკარით.'],
+  ['R', 'წინაღობა', 'წინაღობა მხოლოდ გამორთულ წრედში იზომება.'],
+];
+const units = { V: 'V', A: 'A', R: 'Ω' };
+export function display(m: Meter, project: Project, snap?: Snapshot): string {
+  if (!m.red || !m.black) return '– – –';
+  if (m.mode === 'R') { if (snap) return 'გამორთეთ'; const r = measureResistance(project, m); return r === undefined ? 'O.L' : eng(r, 'Ω'); }
+  const v = snap?.meters.get(m.uuid); return v === undefined ? '– – –' : eng(v, units[m.mode]);
+}
+
+interface Common { project: Project; snap?: Snapshot; speed: number; aim?: Aim; setAim(a?: Aim): void; change(q: Instrument): void }
+
+function Probes({ red, black, on, aim, active }: { red?: string; black?: string; on: string; aim(side: 'red' | 'black'): void; active?: string }) {
+  return <div className="probes">{(['red', 'black'] as const).map((s) => { const h = s === 'red' ? red : black; return <button key={s} className={`probe ${s}`} aria-pressed={active === s} onClick={() => aim(s)}>{on}{s === 'red' ? 'წითელი' : 'შავი'}<b>{h ?? 'დასადები'}</b></button>; })}</div>;
+}
+function MeterBody({ m, project, snap, aim, setAim, change }: Common & { m: Meter }) {
+  return <>
+    <output className="lcd">{display(m, project, snap)}</output>
+    <div className="segmented" role="group" aria-label="რეჟიმი">{modes.map(([k, name]) => <button key={k} aria-pressed={m.mode === k} onClick={() => change({ ...m, mode: k })}>{name}</button>)}</div>
+    <Probes on="" red={m.red} black={m.black} active={aim?.id === m.uuid ? aim.side : undefined} aim={(side) => setAim({ id: m.uuid, side })} />
+    {(!m.red || !m.black) && <p className="fine">{modes.find(([k]) => k === m.mode)![2]}</p>}
+  </>;
+}
+function ScopeBody({ s, project, snap, speed, aim, setAim, change }: Common & { s: Scope }) {
+  const [frozen, setFrozen] = useState<Trace>();
+  const trace = frozen ?? snap?.trace, set = (c: Channel) => change({ ...s, channels: s.channels.map((q) => (q.id === c.id ? c : q)) });
+  const piece = trace && cut(trace, s.span * speed, s.channels), ready = trace && trace.t.length > 1;
+  const freeze = () => setFrozen(frozen || !snap ? undefined : { t: snap.trace.t.slice(), y: new Map([...snap.trace.y].map(([k, v]) => [k, v.slice()])) });
+  useEffect(() => { if (!snap) setFrozen(undefined); }, [!snap]);
+  return <>
+    {ready ? <ScopeScreen scope={s} trace={trace} speed={speed} /> : <div className="screen off">ჩართეთ წრედი</div>}
+    <div className="scopebar">
+      <div className="segmented two" role="group" aria-label="ეკრანის რეჟიმი">{([['yt', 'დრო'], ['xy', 'XY']] as const).map(([k, n]) => <button key={k} aria-pressed={s.view === k} onClick={() => change({ ...s, view: k })}>{n}</button>)}</div>
+      <label>ეკრანი <select value={s.span} onChange={(e) => change({ ...s, span: +e.target.value })}>{[0.5, 1, 2, 5, 10].map((v) => <option key={v} value={v}>{eng(v * speed, 's')}</option>)}</select></label>
+      <button aria-pressed={!!frozen} disabled={!snap} onClick={freeze}>{frozen ? 'გაგრძელება' : 'გაყინვა'}</button>
+    </div>
+    {s.view === 'xy' && <p className="fine">X ღერძი პირველი არხია, Y ღერძი მეორე.</p>}
+    {s.channels.map((c, k) => {
+      const u = c.source, part = project.parts.find((p) => p.uuid === c.part), q = piece && stats(piece.t, piece.y[k]), here = aim?.id === s.uuid && aim.channel === c.id ? aim.side : undefined;
+      return (
+        <section key={c.id} className="channel" style={{ borderColor: channelColors[k] }}>
+          <div className="chhead"><b>არხი {k + 1}</b>
+            <select aria-label={`არხი ${k + 1}: რას ზომავს`} value={u} onChange={(e) => set({ ...c, source: e.target.value as 'V' | 'A' })}><option value="V">ძაბვა</option><option value="A">დენი</option></select>
+            {s.channels.length > 1 && <button className="icon" aria-label={`არხი ${k + 1}: წაშლა`} onClick={() => change({ ...s, channels: s.channels.filter((x) => x.id !== c.id) })}>×</button>}</div>
+          {u === 'V' ? <Probes on="" red={c.red} black={c.black} active={here} aim={(side) => setAim({ id: s.uuid, channel: c.id, side })} />
+            : <div className="clamp"><select aria-label="კომპონენტი" value={c.part ?? ''} onChange={(e) => set({ ...c, part: e.target.value || undefined })}><option value="">აირჩიეთ კომპონენტი</option>{project.parts.map((p) => <option key={p.uuid} value={p.uuid}>{p.ref} · {defOf(p.def).name}</option>)}</select>
+              <button aria-pressed={here === 'clamp'} onClick={() => setAim({ id: s.uuid, channel: c.id, side: 'clamp' })}>დაფაზე</button></div>}
+          {u === 'A' && part && defOf(part.def).pins.length > 2 && <p className="fine">იზომება {clampPin(part)} ფეხის დენი.</p>}
+          {q && <dl className="stats"><div><dt>მინ.</dt><dd>{eng(q.min, u)}</dd></div><div><dt>მაქს.</dt><dd>{eng(q.max, u)}</dd></div><div><dt>საშ.</dt><dd>{eng(q.mean, u)}</dd></div><div><dt>სიხშირე</dt><dd>{q.freq ? eng(q.freq, 'Hz') : '–'}</dd></div></dl>}
+        </section>
+      );
+    })}
+    {s.channels.length < 4 && <button onClick={() => change({ ...s, channels: [...s.channels, { id: newId(), source: 'V' }] })}>+ არხი</button>}
+  </>;
+}
+
+type Place = 'dock' | 'float' | 'window';
+/** ხელსაწყოს ჩარჩო: პანელში, მოძრავ ფანჯარაში ან ბრაუზერის ცალკე ფანჯარაში. */
+function Frame({ title, place, setPlace, onRemove, wide, children }: { title: string; place: Place; setPlace(p: Place): void; onRemove(): void; wide: boolean; children: ReactNode }) {
+  const [pos, setPos] = useState({ x: Math.max(20, innerWidth - (wide ? 860 : 660)), y: 130 }), grip = useRef<{ x: number; y: number }>(undefined), [host, setHost] = useState<HTMLElement>(), win = useRef<Window>(undefined);
+  useEffect(() => {
+    if (place !== 'window') return;
+    const w = window.open('', '', wide ? 'width=560,height=620' : 'width=360,height=330');
+    if (!w) { setPlace('float'); return; }
+    w.document.title = title; w.document.documentElement.lang = 'ka';
+    for (const s of document.querySelectorAll('style, link[rel=stylesheet]')) w.document.head.append(w.document.importNode(s, true));
+    const el = w.document.createElement('div'); el.className = 'popped'; w.document.body.append(el);
+    win.current = w; setHost(el);
+    const back = () => setPlace('dock'), close = () => w.close();
+    w.addEventListener('pagehide', back); addEventListener('pagehide', close);
+    return () => { w.removeEventListener('pagehide', back); removeEventListener('pagehide', close); w.close(); setHost(undefined); };
+  }, [place === 'window']);
+  const head = (
+    <div className="ihead" onPointerDown={(e) => { if (place !== 'float' || (e.target as HTMLElement).closest('button')) return; e.currentTarget.setPointerCapture(e.pointerId); grip.current = { x: e.clientX - pos.x, y: e.clientY - pos.y }; }}
+      onPointerMove={(e) => { if (grip.current) setPos({ x: Math.min(innerWidth - 80, Math.max(-200, e.clientX - grip.current.x)), y: Math.min(innerHeight - 50, Math.max(0, e.clientY - grip.current.y)) }); }} onPointerUp={() => { grip.current = undefined; }}>
+      <h2>{title}</h2>
+      {place === 'dock' ? <button onClick={() => setPlace('float')} title="მოძრავ ფანჯარაში გატანა">⧉ გატანა</button> : <>{place === 'float' && <button onClick={() => setPlace('window')} title="ბრაუზერის ცალკე ფანჯარაში, მაგალითად მეორე მონიტორზე">ცალკე ფანჯარა</button>}<button onClick={() => setPlace('dock')}>დაბრუნება</button></>}
+      <button className="icon" aria-label={`${title}: წაშლა`} title="წაშლა" onClick={onRemove}>×</button>
+    </div>
+  );
+  const body = <>{head}<div className="ibody">{children}</div></>;
+  if (place === 'dock') return <section className="panel instrument">{body}</section>;
+  const note = <section className="panel instrument away"><h2>{title}</h2><button onClick={() => setPlace('dock')}>პანელში დაბრუნება</button></section>;
+  if (place === 'float') return <>{note}{createPortal(<section className={`floating instrument${wide ? ' wide' : ''}`} style={{ left: pos.x, top: pos.y }}>{body}</section>, document.body)}</>;
+  return <>{note}{host && createPortal(<section className="instrument">{body}</section>, host)}</>;
+}
+
+export function Instruments(p: Omit<Common, 'change'> & { edit(list: Instrument[]): void; scopeAllowed: boolean }) {
+  const [places, setPlaces] = useState<Record<string, Place>>({}), list = p.project.instruments;
+  const change = (q: Instrument) => p.edit(list.map((x) => (x.uuid === q.uuid ? q : x)));
+  let n = 0;
+  return (
+    <div className="instruments">
+      {list.map((q) => {
+        const title = q.kind === 'meter' ? `მულტიმეტრი ${++n}` : 'ოსცილოსკოპი';
+        return <Frame key={q.uuid} title={title} wide={q.kind === 'scope'} place={places[q.uuid] ?? 'dock'} setPlace={(x) => setPlaces((o) => ({ ...o, [q.uuid]: x }))} onRemove={() => { p.edit(list.filter((x) => x.uuid !== q.uuid)); p.setAim(undefined); }}>
+          {q.kind === 'meter' ? <MeterBody {...p} change={change} m={q} /> : <ScopeBody {...p} change={change} s={q} />}</Frame>;
+      })}
+      <section className="panel adders"><h2>ხელსაწყოები</h2>
+        <div className="row"><button disabled={list.length > 10} onClick={() => p.edit([...list, { kind: 'meter', uuid: newId(), mode: 'V' }])}>+ მულტიმეტრი</button>
+          {p.scopeAllowed && !list.some((q) => q.kind === 'scope') && <button onClick={() => p.edit([...list, { kind: 'scope', uuid: newId(), view: 'yt', span: 2, channels: [{ id: newId(), source: 'V' }, { id: newId(), source: 'V' }] }])}>+ ოსცილოსკოპი</button>}</div>
+      </section>
+    </div>
+  );
+}

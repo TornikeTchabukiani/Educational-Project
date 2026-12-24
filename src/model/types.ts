@@ -9,8 +9,8 @@ export interface ParamDef {
   key: string; label: string; unit: string; default: number;
   /** ფიზიკურად აზრიანი დიაპაზონი. */
   min: number; max: number;
-  /** ბავშვის დონეზეც ჩანს. */
-  main?: boolean;
+  /** ყველაზე მარტივი დონე, რომელზეც პარამეტრი ჩანს. */
+  level: Level;
   options?: { value: number; label: string }[];
 }
 
@@ -39,7 +39,8 @@ export type El =
   | { k: 'R'; a: string; b: string; r: number }
   | { k: 'C'; a: string; b: string; c: number; esr: number }
   | { k: 'L'; a: string; b: string; l: number; dcr: number }
-  | { k: 'V'; a: string; b: string; v: number; r: number }
+  /** lim: დენის შეზღუდვა; მის ზემოთ წყარო მუდმივ დენს იძლევა (CC რეჟიმი). */
+  | { k: 'V'; a: string; b: string; v: number; r: number; lim?: number }
   | { k: 'D'; a: string; b: string; is: number; n: number }
   | { k: 'Q'; c: string; b: string; e: string; is: number; bf: number; br: number; vaf: number; pnp: boolean }
   | { k: 'M'; d: string; g: string; s: string; vto: number; kp: number; lambda: number };
@@ -63,10 +64,13 @@ export type Offset = [number, number];
 export type Placement =
   | { kind: 'rigid'; pins: Record<string, Offset[]> }
   | { kind: 'flex'; pins: [string, string]; span: number; min: number; max: number }
-  | { kind: 'rails' };
+  /** მოწყობილობა დაფის გარეთ დგას და სადენებით უერთდება. */
+  | { kind: 'leads' };
 
 export interface ComponentDef {
   id: string; name: string; refPrefix: string; group: string;
+  /** ბავშვის დონეზეც ჩანს პანელში. */
+  basic?: boolean;
   description: Record<Level, string>;
   params: ParamDef[]; pins: PinDef[]; graphics: Prim[];
   footprint: string; trust: Trust; source: string;
@@ -88,7 +92,11 @@ export interface Part {
 
 export interface Jumper { uuid: string; from: string; to: string; color: string }
 export type MeterMode = 'V' | 'A' | 'R';
-export interface Meter { mode: MeterMode; red?: string; black?: string }
+export interface Meter { kind: 'meter'; uuid: string; mode: MeterMode; red?: string; black?: string }
+/** არხი ან ძაბვას ზომავს ორ შუპს შორის, ან კომპონენტის დენს მომჭერით, წრედის გაწყვეტის გარეშე. */
+export interface Channel { id: string; source: 'V' | 'A'; red?: string; black?: string; part?: string }
+export interface Scope { kind: 'scope'; uuid: string; view: 'yt' | 'xy'; span: number; channels: Channel[] }
+export type Instrument = Meter | Scope;
 
 export interface Net { name: string; pins: { part: string; pin: string }[] }
 export interface Wire { sheet: string; net: string; from: [number, number]; to: [number, number] }
@@ -96,11 +104,11 @@ export interface SchematicView { sheets: { id: string; name: string }[]; nets: N
 
 export interface Project {
   format: 'electro-project';
-  version: 1;
+  version: 2;
   uuid: string; title: string;
   /** რომელი ხედიდან ითვლება შეერთებები. მეორე ხედი მას ედარება. */
   source: 'board' | 'schematic';
   parts: Part[]; jumpers: Jumper[];
-  meter?: Meter;
+  instruments: Instrument[];
   schematic?: SchematicView;
 }

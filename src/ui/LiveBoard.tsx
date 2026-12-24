@@ -1,28 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { defOf } from '../model/library';
-import type { Project } from '../model/types';
+import type { Meter, Project } from '../model/types';
 import { BoardScene } from '../three/scene';
 import { Control } from './Inspector';
-import { display } from './MeterPanel';
-import { Scope } from './Scope';
-import { store } from './store';
+import { display } from './Instruments';
+import { store, type Origin } from './store';
 import { useSimulation } from './useSimulation';
 
-/** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. */
-export function LiveBoard({ initial, children, scope }: { initial: Project; children?: React.ReactNode; scope?: boolean }) {
+const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტრი', R: 'ომმეტრი' };
+export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
+
+/** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
+export function LiveBoard({ initial, origin, children, off }: { initial: Project; origin: Origin; children?: React.ReactNode; off?: boolean }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
   const [control, setControl] = useState<Record<string, number>>({}), [failed, setFailed] = useState(false), [visible, setVisible] = useState(true), [view, setView] = useState<'angle' | 'top'>('angle');
   const project: Project = { ...initial, parts: initial.parts.map((p) => (p.uuid in control ? { ...p, control: control[p.uuid] } : p)) };
   const key = JSON.stringify(project), stable = useRef({ key, project });
   if (stable.current.key !== key) stable.current = { key, project };
   const current = stable.current.project;
-  const { snap } = useSimulation(current, visible && !failed, 1, scene);
+  const { snap } = useSimulation(current, visible && !failed && !off, 1, scene);
   const set = (id: string, v: number) => setControl((c) => ({ ...c, [id]: v }));
   const latest = useRef(current); latest.current = current;
 
   useEffect(() => {
     const el = host.current!;
-    try { scene.current = new BoardScene(el); scene.current.setProject(latest.current); scene.current.view('angle'); } catch { setFailed(true); return; }
+    try { scene.current = new BoardScene(el); scene.current.view('angle'); scene.current.setProject(latest.current); } catch { setFailed(true); return; }
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting)); io.observe(el);
     const down = (e: PointerEvent) => {
       const s = scene.current!; s.controls.enabled = true;
@@ -37,16 +39,19 @@ export function LiveBoard({ initial, children, scope }: { initial: Project; chil
   }, []);
   useEffect(() => scene.current?.setProject(current), [current]);
 
-  const controls = current.parts.filter((p) => defOf(p.def).control), m = current.meter;
+  const controls = current.parts.filter((p) => defOf(p.def).control), meters = current.instruments.filter((q): q is Meter => q.kind === 'meter');
+  const open = () => {
+    try { sessionStorage.setItem(scrollKey(origin.id), String(scrollY)); } catch { /* დაბრუნებისას სტატია თავიდან გაიხსნება */ }
+    store.open(current, origin); location.hash = 'workshop';
+  };
   return (
     <div className="liveboard">
       <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკა ვერ ჩაირთო.</p>}<div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>
       <div className="under">
         <div className="knobs">{children}{controls.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div>
-        {m && <div className="reads"><span>{m.mode === 'A' ? 'ამპერმეტრი' : 'ვოლტმეტრი'}</span><output className="lcd">{display(m, true, snap?.meter)}</output></div>}
-        <button className="primary" onClick={() => { store.open(current); location.hash = 'workshop'; }}>გახსენი სახელოსნოში</button>
+        {meters.map((m, i) => <div className="reads" key={m.uuid}><span>{names[m.mode]}{meters.length > 1 ? ` ${i + 1}` : ''}</span><output className="lcd">{display(m, current, snap)}</output></div>)}
+        <button className="primary" onClick={open}>გახსენი სახელოსნოში</button>
       </div>
-      {scope && snap && snap.trace.t.length > 1 && <Scope trace={snap.trace} window={2} unit={m?.mode === 'A' ? 'A' : 'V'} />}
     </div>
   );
 }

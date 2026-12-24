@@ -45,7 +45,7 @@ export function nearestHole(x: number, z: number, tolerance = 1.7): Hole | undef
 /** კონტაქტების ხვრელები, თუ პირველი კონტაქტი anchor-ში ჩაჯდება. */
 export function placeAt(def: ComponentDef, anchor: Hole, rot: number): Part['board'] | undefined {
   const pl = def.place;
-  if (pl.kind === 'rails') return { '+': ['BP1', 'FP1'], '-': ['BN1', 'FN1'] };
+  if (pl.kind === 'leads') return undefined;
   const turn = ([x, z]: [number, number]): [number, number] => { for (let r = 0; r < rot % 360; r += 90) [x, z] = [z, -x]; return [x, z]; };
   const pins = pl.kind === 'rigid' ? pl.pins : { [pl.pins[0]]: [[0, 0]], [pl.pins[1]]: [[pl.span, 0]] } as Record<string, [number, number][]>;
   const out: Part['board'] = {};
@@ -63,7 +63,7 @@ export function placeAt(def: ComponentDef, anchor: Hole, rot: number): Part['boa
 
 /** კომპონენტის გადატანა ისე, რომ ფორმა შეინარჩუნოს. */
 export function shift(def: ComponentDef, board: Part['board'], from: Hole, to: Hole): Part['board'] | undefined {
-  if (def.place.kind === 'rails') return board;
+  if (def.place.kind === 'leads') return undefined;
   const out: Part['board'] = {};
   for (const [pin, list] of Object.entries(board)) {
     out[pin] = [];
@@ -78,7 +78,7 @@ export function shift(def: ComponentDef, board: Part['board'], from: Hole, to: H
 }
 
 export function rotate(def: ComponentDef, board: Part['board']): Part['board'] | undefined {
-  if (def.place.kind === 'rails') return undefined;
+  if (def.place.kind === 'leads') return undefined;
   const ids = Object.values(board).flat(), o = holeOf(ids[0]);
   const out: Part['board'] = {};
   for (const [pin, list] of Object.entries(board)) {
@@ -98,6 +98,13 @@ export function occupied(p: Project, except?: string): Map<string, string> {
   for (const q of p.parts) if (q.uuid !== except) for (const h of Object.values(q.board).flat()) m.set(h, q.ref);
   for (const j of p.jumpers) if (j.uuid !== except) { m.set(j.from, 'სადენი'); m.set(j.to, 'სადენი'); }
   return m;
+}
+
+/** კვების ბლოკის სადენები თავიდან თავისუფალ კვების ზოლებში ჩაჯდება. */
+export function defaultLeads(p: Project): Part['board'] | undefined {
+  const used = occupied(p), free = (r: string) => holes.find((h) => h.strip === r && !used.has(h.id))?.id;
+  const plus = free('FP') ?? free('BP'), minus = free('FN') ?? free('BN');
+  return plus && minus ? { '+': [plus], '-': [minus] } : undefined;
 }
 
 /** ჯდება თუ არა კომპონენტი: ხვრელები თავისუფალია და ფეხები საკმარისად სწვდება. */

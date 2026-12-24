@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { COLS, PITCH as P, holeOf, holes, nearestHole, stripHoles, type Hole } from '../model/board';
+import { clampPin } from '../engine/simulation';
 import { defOf, defaults, library } from '../model/library';
-import type { Meter, Project } from '../model/types';
-import { H, char, dispose, makeJumper, makePart } from './parts';
+import type { Instrument, Project } from '../model/types';
+import { H, char, dispose, makeJumper, makePart, outline, type Pose, type SupplyState } from './parts';
 
 const W = 82.5, D = 54.5;
 const std = (color: string, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
@@ -41,23 +42,25 @@ function lights(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   scene.add(sun);
 }
 
-export interface Pick { hole?: Hole; uuid?: string }
+export const channelColors = ['#f2c230', '#3cc8e8', '#e76bd0', '#7ddb62'];
 
 export class BoardScene {
   readonly canvas: HTMLCanvasElement;
   readonly controls: OrbitControls;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
+  private camera = new THREE.PerspectiveCamera(30, 1, 5, 4000);
   private items = new THREE.Group();
   private overlay = new THREE.Group();
   private ghostBox = new THREE.Group();
   private probes = new THREE.Group();
   private built = new Map<string, { sig: string; obj: THREE.Group }>();
-  private outline?: THREE.Box3Helper;
+  private hull: THREE.Mesh[] = [];
+  private chosen?: string;
+  private project?: Project;
   private ray = new THREE.Raycaster();
   private ro: ResizeObserver;
-  private mode: 'angle' | 'top' = 'top';
+  private mode: Pose = 'top';
   private ghostSig = '';
   private hintSig = '';
 
@@ -74,38 +77,41 @@ export class BoardScene {
     this.renderer.setAnimationLoop(() => { this.controls.update(); this.renderer.render(this.scene, this.camera); });
   }
 
-  view(v: 'angle' | 'top') {
-    this.mode = v;
-    const { aspect } = this.camera, d = Math.max(1, 1.75 / aspect);
-    this.controls.target.set(-7, 4, v === 'top' ? 0 : 2);
-    this.camera.position.set(-7 + (v === 'top' ? 0 : -14 * d), v === 'top' ? 4 + 122 * d : 86 * d, v === 'top' ? 0.1 : 98 * d);
-    const top = v === 'top';
+  view(v: Pose) {
+    const turned = this.mode !== v, top = v === 'top'; this.mode = v;
+    // ზედხედი თითქმის პარალელური პროექციაა, რომ მაღალი კომპონენტი ხვრელს არ ასცდეს
+    const { aspect } = this.camera, k = Math.max(1, 1.86 / aspect);
+    this.camera.fov = top ? 8 : 30; this.camera.updateProjectionMatrix();
+    this.controls.maxDistance = top ? 1400 : 600;
+    this.controls.target.set(-23, top ? 4 : 12, top ? 0 : 2);
+    this.camera.position.set(top ? -23 : -23 + 14 * k, top ? 4 + 565 * k : 12 + 92 * k, top ? 0.1 : 128 * k);
     this.controls.enableRotate = !top;
     this.controls.mouseButtons.LEFT = top ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
     this.controls.touches.ONE = top ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
     this.controls.screenSpacePanning = top; this.controls.update();
+    if (turned && this.project) this.setProject(this.project);
   }
 
   setProject(p: Project) {
+    this.project = p;
     const want = new Map<string, { sig: string; make: () => THREE.Group }>();
-    for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([q.def, q.params, q.board]), make: () => makePart(q) });
+    for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board]), make: () => makePart(q, this.mode) });
     for (const j of p.jumpers) want.set(j.uuid, { sig: JSON.stringify(j), make: () => makeJumper(j) });
     for (const [id, b] of this.built) if (want.get(id)?.sig !== b.sig) { b.obj.removeFromParent(); dispose(b.obj); this.built.delete(id); }
     for (const [id, w] of want) if (!this.built.has(id)) { const obj = w.make(); this.items.add(obj); this.built.set(id, { sig: w.sig, obj }); }
     for (const q of p.parts) this.built.get(q.uuid)!.obj.userData.control?.(q.control ?? defOf(q.def).control?.default ?? 0);
-    this.setMeter(p.meter);
+    this.setProbes(p.instruments); this.select(this.chosen);
   }
+  display(uuid: string, s: SupplyState) { this.built.get(uuid)?.obj.userData.display?.(s); }
   glow(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.glow?.(x); }
   burn(uuid: string) { const b = this.built.get(uuid); if (b && !b.sig.startsWith('!')) { b.obj.userData.glow?.(0); char(b.obj); b.sig = `!${b.sig}`; } }
 
   select(uuid?: string) {
-    this.outline?.removeFromParent(); this.outline?.dispose(); this.outline = undefined;
-    const b = uuid && this.built.get(uuid);
-    if (!b) return;
-    const box = new THREE.Box3();
-    b.obj.updateWorldMatrix(true, true); b.obj.traverse((o) => { if (o instanceof THREE.Mesh) box.expandByObject(o); });
-    box.min.y = Math.max(box.min.y, H);
-    this.outline = new THREE.Box3Helper(box, new THREE.Color('#ff8a00')); this.outline.raycast = () => {}; this.scene.add(this.outline);
+    this.chosen = uuid;
+    for (const h of this.hull) h.removeFromParent();
+    (this.hull[0]?.material as THREE.Material | undefined)?.dispose();
+    const b = uuid ? this.built.get(uuid) : undefined;
+    this.hull = b ? outline(b.obj) : [];
   }
   /** ერთმანეთთან შეერთებული ხვრელების მონიშვნა. */
   hint(hole?: string, handles: string[] = []) {
@@ -121,18 +127,35 @@ export class BoardScene {
     if (sig === this.ghostSig) return;
     this.ghostSig = sig; dispose(this.ghostBox); this.ghostBox.clear();
     if (!project) return;
-    const g = 'def' in project ? makePart(project) : makeJumper(project);
-    g.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = false; const m = o.material as THREE.MeshStandardMaterial; m.transparent = true; m.opacity = 0.6; if (!ok) { m.color.set('#e02d20'); m.map = null; } } });
+    const g = 'def' in project ? makePart(project, this.mode) : makeJumper(project);
+    g.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.mark) { o.castShadow = false; const m = o.material as THREE.MeshStandardMaterial; m.transparent = true; m.opacity = 0.6; if (!ok) { m.color.set('#e02d20'); m.map = null; } } });
     this.ghostBox.add(g);
   }
-  setMeter(m?: Meter) {
+  /** შუპები: მულტიმეტრისა ნომრით, ოსცილოსკოპისა არხის ფერით. */
+  setProbes(list: Instrument[]) {
     dispose(this.probes); this.probes.clear();
-    for (const [hole, color] of [[m?.red, '#d8261c'], [m?.black, '#1a1c1f']] as const) if (hole) {
-      const h = holeOf(hole), g = new THREE.Group(), s = color === '#1a1c1f' ? 1 : -1;
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.15, 7, 10), new THREE.MeshStandardMaterial({ color: '#d5d8da', metalness: 0.9, roughness: 0.25 })), grip = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.9, 17, 14), std(color, 0.4));
-      tip.position.y = 2; grip.position.y = 13; tip.castShadow = grip.castShadow = true;
-      g.add(tip, grip); g.position.set(h.x, H, h.z); g.rotation.set(0.45, 0, s * -0.35); this.probes.add(g);
+    let n = 0;
+    for (const q of list) {
+      if (q.kind === 'meter') { n++; this.probe(q.red, '#d8261c', String(n), 1); this.probe(q.black, '#1a1c1f', String(n), -1); }
+      else q.channels.forEach((c, i) => {
+        if (c.source === 'V') { this.probe(c.red, channelColors[i], `${i + 1}+`, 1); this.probe(c.black, channelColors[i], `${i + 1}−`, -1); }
+        else { const part = this.project?.parts.find((x) => x.uuid === c.part); if (part) this.probe(part.board[clampPin(part)][0], channelColors[i], `${i + 1}A`, 1); }
+      });
     }
+  }
+  private probe(hole: string | undefined, color: string, text: string, side: 1 | -1) {
+    if (!hole) return;
+    const h = holeOf(hole), g = new THREE.Group(), top = this.mode === 'top';
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.15, 5, 10), new THREE.MeshStandardMaterial({ color: '#d5d8da', metalness: 0.9, roughness: 0.25 })), grip = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.7, 9, 14), std(color, 0.4));
+    tip.position.y = 2; grip.position.y = 8.6; tip.castShadow = grip.castShadow = true;
+    const c = document.createElement('canvas'); c.width = 128; c.height = 96;
+    const x = c.getContext('2d')!; x.fillStyle = color; x.beginPath(); x.roundRect(2, 2, 124, 92, 30); x.fill(); x.lineWidth = 6; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = color === '#1a1c1f' || color === '#d8261c' ? '#fff' : '#101614'; x.font = '700 62px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 64, 51);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false })); tag.scale.set(4.4, 3.3, 1); tag.position.y = 13.6; tag.renderOrder = 6;
+    g.add(tip, grip, tag); g.position.set(h.x, H, h.z);
+    // ზედხედში შუპი დაფაზე წევს და წვერით ხვრელს უჩვენებს
+    g.rotation.set(top ? 1.35 : 0.5, 0, 0); g.rotation.order = 'YXZ'; g.rotation.y = side * (top ? 0.62 : 0.5);
+    this.probes.add(g);
   }
 
   private aim(clientX: number, clientY: number) {
@@ -173,14 +196,14 @@ export function thumbnails(): Record<string, string> {
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(168, 120); r.toneMapping = THREE.ACESFilmicToneMapping;
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1.4, 1, 1000); lights(scene, r);
     const boards: Record<string, Record<string, string[]>> = {
-      supply: { '+': ['BP1', 'FP1'], '-': ['BN1', 'FN1'] }, potentiometer: { 1: ['c14'], W: ['c15'], 2: ['c16'] }, npn: { E: ['c14'], B: ['c15'], C: ['c16'] }, pnp: { E: ['c14'], B: ['c15'], C: ['c16'] }, nmos: { S: ['c14'], G: ['c15'], D: ['c16'] },
+      potentiometer: { 1: ['c14'], W: ['c15'], 2: ['c16'] }, npn: { E: ['c14'], B: ['c15'], C: ['c16'] }, pnp: { E: ['c14'], B: ['c15'], C: ['c16'] }, nmos: { S: ['c14'], G: ['c15'], D: ['c16'] },
       switch: { 1: ['e15'], 2: ['f15'] }, button: { 1: ['e14', 'f14'], 2: ['e16', 'f16'] }, led: { A: ['c14'], K: ['c15'] }, 'capacitor-pol': { '+': ['c14'], '-': ['c15'] }, capacitor: { 1: ['c14'], 2: ['c16'] }, photoresistor: { 1: ['c14'], 2: ['c16'] }, diode: { A: ['c13'], K: ['c16'] },
     };
     for (const d of library.values()) {
-      const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), board: boards[d.id] ?? { 1: ['c13'], 2: ['c17'] } });
+      const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), board: d.place.kind === 'leads' ? {} : boards[d.id] ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
       scene.add(g);
       const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
-      cam.position.copy(c).add(new THREE.Vector3(-0.35, 0.75, 1).normalize().multiplyScalar(s * (d.id === 'supply' ? 1.7 : 2.05))); cam.lookAt(c);
+      cam.position.copy(c).add(new THREE.Vector3(-0.35, d.id === 'supply' ? 0.3 : 0.75, 1).normalize().multiplyScalar(s * (d.id === 'supply' ? 1.9 : 2.05))); cam.lookAt(c);
       r.render(scene, cam); out[d.id] = r.domElement.toDataURL(); g.removeFromParent(); dispose(g);
     }
     r.dispose(); r.forceContextLoss();

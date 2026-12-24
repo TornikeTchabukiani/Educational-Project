@@ -146,7 +146,10 @@ export class Circuit {
         const N = e.node, s = this.state.get(e.key)!;
         switch (e.k) {
           case 'R': this.g(N.a, N.b, 1 / e.r); break;
-          case 'V': this.g(N.a, N.b, 1 / e.r); this.src(N.a, N.b, (-e.v * scale) / e.r); break;
+          case 'V': {
+            const v = this.v(N.a) - this.v(N.b), [i, g] = source(e, v, scale);
+            this.g(N.a, N.b, g); this.src(N.a, N.b, i - g * v); break;
+          }
           case 'C': case 'L': { const [g, i] = this.companion(e, h); this.g(N.a, N.b, g); this.src(N.a, N.b, i); break; }
           case 'D': {
             const vt = e.n * VT, raw = this.v(N.a) - this.v(N.b), v = limitJunction(raw, s.vj[0], vt, e.is);
@@ -194,7 +197,7 @@ export class Circuit {
       let c: number[] = [];
       switch (e.k) {
         case 'R': { const i = (this.v(N.a) - this.v(N.b)) / e.r; c = [i, -i]; break; }
-        case 'V': { const i = (this.v(N.a) - this.v(N.b) - e.v) / e.r; c = [i, -i]; break; }
+        case 'V': { const [i] = source(e, this.v(N.a) - this.v(N.b)); c = [i, -i]; break; }
         case 'C': case 'L': {
           const [g, ieq] = this.companion(e, h), v = this.v(N.a) - this.v(N.b), i = g * v + ieq;
           s.x2 = h === 0 ? 0 : s.x1;
@@ -216,6 +219,14 @@ export class Circuit {
   }
 }
 
+/** წყაროს დენი a-დან b-სკენ და მისი წარმოებული. CV-დან CC-ში გადასვლა ოდნავ მომრგვალებულია, რომ მეთოდი იკრიბებოდეს. */
+function source(e: Extract<Placed, { k: 'V' }>, v: number, scale = 1): [number, number] {
+  const out = (e.v * scale - v) / e.r;
+  if (e.lim === undefined) return [-out, 1 / e.r];
+  const w = e.lim * 1e-3, z = (e.lim - out) / w;
+  const soft = z > 40 ? z : z < -40 ? 0 : Math.log1p(Math.exp(z)), slope = z > 40 ? 1 : z < -40 ? 0 : 1 / (1 + Math.exp(-z));
+  return [-(e.lim - w * soft), slope / e.r + GMIN];
+}
 function junction(v: number, vt: number, is: number): [number, number] {
   const u = v / vt;
   if (u > 80) { const e = Math.exp(80); return [is * (e * (1 + u - 80) - 1), (is * e) / vt]; }

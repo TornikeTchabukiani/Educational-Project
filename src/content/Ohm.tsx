@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { eng } from '../model/library';
 import type { Project } from '../model/types';
 import { LiveBoard } from '../ui/LiveBoard';
+import { OhmAnalysis } from './Analysis';
 import { circuits } from './circuits';
 import { Book, F } from './Formula';
 
@@ -11,7 +12,7 @@ function OhmBoard() {
   const [u, setU] = useState(5), [k, setK] = useState(4), r = values[k], p = (u * u) / r;
   const project: Project = { ...circuits.ohm, parts: circuits.ohm.parts.map((q) => ({ ...q, params: q.def === 'supply' ? { ...q.params, voltage: u } : { ...q.params, resistance: r } })) };
   return (
-    <LiveBoard initial={project}>
+    <LiveBoard initial={project} origin={{ id: 'ohm', title: 'ომის კანონი' }}>
       <label className="field range"><span>ძაბვა <b>{u.toFixed(1)} V</b></span><input type="range" min="0" max="12" step="0.5" value={u} onChange={(e) => setU(+e.target.value)} /></label>
       <label className="field range"><span>წინაღობა <b>{eng(r, 'Ω')}</b></span><input type="range" min="0" max={values.length - 1} step="1" value={k} onChange={(e) => setK(+e.target.value)} /></label>
       <p className="calc">ფორმულით: {u.toFixed(1)} V / {eng(r, 'Ω')} = <b>{eng(u / r, 'A')}</b></p>
@@ -27,7 +28,7 @@ export function Ohm() {
       <div className="brief"><h2>მოკლედ</h2><p>წარმოვიდგინოთ წყლის მილი. რაც უფრო ძლიერია ტუმბო, მით მეტი წყალი გადის მილში, ხოლო რაც უფრო მეტი კენჭი ყრია შიგნით, მით ნაკლები. ელექტრულ წრედში ტუმბო ბატარეაა, კენჭები - წინაღობა, წყლის ნაკადი კი - დენი.</p></div>
 
       <h2>ფიზიკური შინაარსი</h2>
-      <p>ჩვენ უკვე ვიცით, რა არის ძაბვა, დენი და წინაღობა. ჩნდება ლოგიკური კითხვა: თუ ერთ-ერთ მათგანს შევცვლით, რა მოუვა დანარჩენებს?</p>
+      <p>წინა სტატიებში გავეცანით ძაბვას, დენსა და წინაღობას. ჩნდება ლოგიკური კითხვა: თუ ერთ-ერთ მათგანს შევცვლით, რა მოუვა დანარჩენებს?</p>
       <p>განვიხილოთ ლითონის გამტარი. მასში თავისუფალი ელექტრონები ქაოსურად მოძრაობენ და არცერთ მიმართულებას არ ანიჭებენ უპირატესობას. როგორც კი გამტარის ბოლოებზე ძაბვას მოვდებთ, ელექტრული ველი ელექტრონებს ერთი მიმართულებით აამოძრავებს. გზად ისინი დაბრკოლებებს ხვდებიან, რის გამოც მათი სვლა მუდმივად ფერხდება და გამტარი თბება.</p>
       <p>თუ ძაბვას გავაორმაგებთ, ველიც ორჯერ გაძლიერდება, ელექტრონების მიმართული მოძრაობის სიჩქარე ორჯერ გაიზრდება და დენის ძალაც ორჯერ მეტი იქნება. თუ ამის ნაცვლად წინაღობას გავაორმაგებთ, იგივე ძაბვა მხოლოდ ნახევარ დენს შექმნის. სწორედ ეს კანონზომიერება აღმოაჩინა ცდებით გერმანელმა მეცნიერმა გეორგ ომმა XIX საუკუნეში.</p>
 
@@ -41,8 +42,9 @@ export function Ohm() {
       <F block>{'I = \\frac{5\\ \\mathrm{V}}{1000\\ \\Omega} = 0.005\\ \\mathrm{A} = 5\\ \\mathrm{mA}'}</F>
 
       <h2>ცოცხალი წრედი</h2>
-      <p>მოცემული სქემა შედგება: კვების მოდულის, ერთი რეზისტორისა და ამპერმეტრისაგან. პლიუსიდან წამოსული დენი რეზისტორში გაივლის და ამპერმეტრის შუპებით მინუსს უბრუნდება. შევცვალოთ ჯერ ძაბვა, შემდეგ წინაღობა და შევადაროთ ამპერმეტრის ჩვენება ფორმულით მიღებულ პასუხს.</p>
+      <p>მოცემული სქემა შედგება: კვების ბლოკის, ერთი რეზისტორისა და ამპერმეტრისაგან. პლიუსიდან წამოსული დენი რეზისტორში გაივლის და ამპერმეტრის შუპებით მინუსს უბრუნდება. შევცვალოთ ჯერ ძაბვა, შემდეგ წინაღობა და შევადაროთ ამპერმეტრის ჩვენება ფორმულით მიღებულ პასუხს.</p>
       <OhmBoard />
+      <OhmAnalysis />
 
       <h2>სად გამოიყენება</h2>
       <p>ომის კანონი ყველგან გვჭირდება, სადაც დენის ძალა უნდა შევარჩიოთ. მაგალითად, გვინდა, რომ 12 ვოლტიან წყაროსთან მიერთებულ გამათბობელში 2 A გაიაროს. საჭირო წინაღობაა:</p>
@@ -56,7 +58,7 @@ export function Ohm() {
       <h2>შევამოწმოთ თავი</h2>
       <details><summary>რეზისტორზე 12 V ეცემა და მასში 20 mA გადის. რისი ტოლია წინაღობა?</summary><p>R = 12 V / 0.02 A = 600 Ω.</p></details>
       <details><summary>ძაბვა სამჯერ გავზარდეთ, წინაღობაც სამჯერ. რა მოუვა დენს?</summary><p>არ შეიცვლება: მრიცხველიც და მნიშვნელიც ერთნაირად გაიზარდა.</p></details>
-      <footer><b>წყაროები.</b> <Book pages="20–31" /> დამატებით: <a href="https://openstax.org/books/university-physics-volume-2/pages/9-4-ohms-law" target="_blank" rel="noreferrer">OpenStax, University Physics, ტ. 2, §9.4</a>.</footer>
+      <footer><b>წყაროები.</b> <Book pages="27–31" /> დამატებით: <a href="https://openstax.org/books/university-physics-volume-2/pages/9-4-ohms-law" target="_blank" rel="noreferrer">OpenStax, University Physics, ტ. 2, §9.4</a>.</footer>
     </article>
   );
 }

@@ -1,26 +1,73 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Trace } from '../engine/simulation';
 import { eng } from '../model/library';
+import type { Channel, Scope as ScopeModel } from '../model/types';
+import { channelColors } from '../three/scene';
 
-/** ოსცილოსკოპის ეკრანი: ბოლო window წამი, ავტომატური ვერტიკალური მასშტაბით. */
-export function Scope({ trace, window: span, unit }: { trace: { t: number[]; y: number[] }; window: number; unit: string }) {
-  const W = 300, H = 150, end = trace.t.at(-1) ?? 0, start = Math.max(0, end - span);
-  let from = 0; while (from < trace.t.length && trace.t[from] < start) from++;
-  const y = trace.y.slice(from), t = trace.t.slice(from);
-  let lo = Math.min(0, ...y), hi = Math.max(0, ...y);
-  if (hi - lo < 1e-9) { hi += unit === 'V' ? 1 : 1e-3; }
-  const step = nice((hi - lo) / 4); lo = Math.floor(lo / step + 1e-6) * step; hi = Math.ceil(hi / step - 1e-6) * step;
-  const px = (v: number) => ((v - start) / span) * W, py = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 22);
-  // ერთ პიქსელზე უდიდესსა და უმცირესს ვტოვებთ, რომ მოკლე იმპულსი არ დაიკარგოს
-  const n = Math.max(1, Math.floor(t.length / 300)); let d = '';
-  for (let i = 0; i < t.length; i += n) { const a = y.slice(i, i + n), p = [Math.min(...a), Math.max(...a)]; for (const v of n > 1 ? p : [a[0]]) d += `${d ? 'L' : 'M'}${px(t[i]).toFixed(1)} ${py(v).toFixed(1)}`; }
-  const lines = Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => lo + i * step);
-  return (
-    <figure className="scope">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="ოსცილოსკოპის ეკრანი">
-        {lines.map((v, i) => <g key={i}><line x1="0" x2={W} y1={py(v)} y2={py(v)} className={Math.abs(v) < step / 100 ? 'zero' : ''} /><text x="4" y={py(v) - 3}>{eng(Math.abs(v) < step / 100 ? 0 : v, unit)}</text></g>)}
-        <path d={d} />
-      </svg>
-      <figcaption>ეკრანის სიგანე {eng(span, 's')}</figcaption>
-    </figure>
-  );
-}
+const DIV = 6;
+interface Axis { lo: number; step: number }
 function nice(x: number) { const p = 10 ** Math.floor(Math.log10(x)); return ([1, 2, 5, 10].find((k) => k * p >= x * 0.999) ?? 10) * p; }
+/** ღერძი ექვს დანაყოფად: ყველა მნიშვნელობა ეტევა და ნული ბადის ხაზზეა. */
+function axis(values: number[][], floor: number): Axis {
+  let lo = 0, hi = 0;
+  for (const a of values) for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  for (let step = nice(Math.max(hi - lo, floor) / DIV); ; step = nice(step * 1.5)) { const from = Math.floor(lo / step + 1e-6) * step; if (from + DIV * step >= hi - step * 1e-6) return { lo: from, step }; }
+}
+const label = (v: number, a: Axis, unit: string) => eng(Math.abs(v) < a.step / 1000 ? 0 : v, unit);
+
+export interface Stats { min: number; max: number; mean: number; freq?: number }
+export function stats(t: number[], y: number[]): Stats | undefined {
+  if (y.length < 2 || Number.isNaN(y[y.length - 1])) return undefined;
+  let min = Infinity, max = -Infinity, sum = 0; for (const v of y) { if (v < min) min = v; if (v > max) max = v; sum += v; }
+  const mean = sum / y.length, mid = (min + max) / 2, gap = (max - min) * 0.1, ups: number[] = []; let low = false;
+  if (max - min > 1e-3 * Math.max(Math.abs(max), Math.abs(min), 1e-6)) for (let i = 0; i < y.length; i++) { if (y[i] < mid - gap) low = true; else if (low && y[i] > mid + gap) { ups.push(t[i]); low = false; } }
+  return { min, max, mean, freq: ups.length > 2 ? (ups.length - 1) / (ups[ups.length - 1] - ups[0]) : undefined };
+}
+
+/** ბოლო span წამის ამონარიდი. */
+export function cut(trace: Trace, span: number, channels: Channel[]) {
+  const end = trace.t[trace.t.length - 1] ?? 0; let from = 0, hi = trace.t.length;
+  while (from < hi) { const m = (from + hi) >> 1; if (trace.t[m] < end - span) from = m + 1; else hi = m; }
+  return { t: trace.t.slice(from), y: channels.map((c) => trace.y.get(c.id)?.slice(from) ?? []), start: Math.max(0, end - span) };
+}
+
+export function ScopeScreen({ scope, trace, speed }: { scope: ScopeModel; trace: Trace; speed: number }) {
+  const box = useRef<HTMLDivElement>(null), [[W, H], setSize] = useState([300, 190]);
+  useEffect(() => {
+    const el = box.current!, View = el.ownerDocument.defaultView!;
+    const ro = new (View as unknown as typeof globalThis).ResizeObserver(() => { if (el.clientWidth) setSize([el.clientWidth, el.clientHeight]); });
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
+  const span = scope.span * speed, { t, y, start } = cut(trace, span, scope.channels), unit = (c?: Channel) => (c?.source === 'A' ? 'A' : 'V');
+  const L = 6, T = 8, w = W - 12, h = H - 16, floor = (u: string) => (u === 'V' ? 0.1 : 1e-4), py = (v: number, a: Axis) => T + h - ((v - a.lo) / (DIV * a.step)) * h;
+  const grid = Array.from({ length: DIV + 1 }, (_, i) => i);
+  let content;
+  if (scope.view === 'xy') {
+    const [cx, cy] = scope.channels, [x, v] = y;
+    if (!cx || !cy) content = <text x={W / 2} y={H / 2} textAnchor="middle">XY რეჟიმს ორი არხი სჭირდება</text>;
+    else {
+      const ax = axis([x], floor(unit(cx))), ay = axis([v], floor(unit(cy))), px = (q: number) => L + ((q - ax.lo) / (DIV * ax.step)) * w, n = Math.max(1, Math.floor(x.length / 1500));
+      let d = ''; for (let i = 0; i < x.length; i += n) if (!Number.isNaN(x[i]) && !Number.isNaN(v[i])) d += `${d ? 'L' : 'M'}${px(x[i]).toFixed(1)} ${py(v[i], ay).toFixed(1)}`;
+      const e = x.length - 1;
+      content = <>
+        {grid.map((i) => <g key={i}><line x1={L + (i / DIV) * w} x2={L + (i / DIV) * w} y1={T} y2={T + h} className={Math.abs(ax.lo + i * ax.step) < ax.step / 100 ? 'zero' : ''} /><line x1={L} x2={L + w} y1={py(ay.lo + i * ay.step, ay)} y2={py(ay.lo + i * ay.step, ay)} className={Math.abs(ay.lo + i * ay.step) < ay.step / 100 ? 'zero' : ''} />
+          {i > 0 && i < DIV && <><text x={L + (i / DIV) * w + 3} y={T + h - 3} style={{ fill: channelColors[0] }}>{label(ax.lo + i * ax.step, ax, unit(cx))}</text><text x={L + 3} y={py(ay.lo + i * ay.step, ay) - 3} style={{ fill: channelColors[1] }}>{label(ay.lo + i * ay.step, ay, unit(cy))}</text></>}</g>)}
+        <path d={d} stroke="#5ff0a8" />{e >= 0 && !Number.isNaN(x[e]) && !Number.isNaN(v[e]) && <circle cx={px(x[e])} cy={py(v[e], ay)} r="4" fill="#fff" />}
+      </>;
+    }
+  } else {
+    const used = (['V', 'A'] as const).filter((u) => scope.channels.some((c) => unit(c) === u)), axes = Object.fromEntries(used.map((u) => [u, axis(y.filter((_, i) => unit(scope.channels[i]) === u), floor(u))]));
+    const px = (q: number) => L + ((q - start) / span) * w, n = Math.max(1, Math.floor(t.length / Math.max(100, w)));
+    content = <>
+      {grid.map((i) => <g key={i}><line x1={L + (i / DIV) * w} x2={L + (i / DIV) * w} y1={T} y2={T + h} /><line x1={L} x2={L + w} y1={T + (i / DIV) * h} y2={T + (i / DIV) * h} /></g>)}
+      {used.map((u, k) => { const a = axes[u]; return <g key={u}>{a.lo <= 0 && a.lo + DIV * a.step >= 0 && <line x1={L} x2={L + w} y1={py(0, a)} y2={py(0, a)} className="zero" />}{grid.slice(1, -1).map((i) => <text key={i} x={k ? L + w - 3 : L + 3} y={py(a.lo + i * a.step, a) - 3} textAnchor={k ? 'end' : 'start'}>{label(a.lo + i * a.step, a, u)}</text>)}</g>; })}
+      {scope.channels.map((c, k) => {
+        // ერთ პიქსელზე უდიდესსა და უმცირესს ვტოვებთ, რომ მოკლე იმპულსი არ დაიკარგოს
+        const a = axes[unit(c)], q = y[k]; let d = '', pen = false;
+        for (let i = 0; i < q.length; i += n) { let lo = Infinity, hi = -Infinity; for (let j = i; j < Math.min(q.length, i + n); j++) { if (q[j] < lo) lo = q[j]; if (q[j] > hi) hi = q[j]; } if (lo === Infinity) { pen = false; continue; } for (const v of n > 1 ? [lo, hi] : [lo]) { d += `${pen ? 'L' : 'M'}${px(t[i]).toFixed(1)} ${py(v, a).toFixed(1)}`; pen = true; } }
+        return <path key={c.id} d={d} stroke={channelColors[k]} />;
+      })}
+    </>;
+  }
+  return <div className="screen" ref={box}><svg width={W} height={H} role="img" aria-label="ოსცილოსკოპის ეკრანი">{content}</svg></div>;
+}

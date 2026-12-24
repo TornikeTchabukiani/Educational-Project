@@ -15,7 +15,7 @@ const quick: Record<string, number[]> = {
   resistance: [100, 220, 330, 1000, 10000, 100000], capacitance: [1e-7, 1e-6, 1e-5, 1e-4, 4.7e-4, 1e-3], voltage: [3.3, 5, 9, 12],
 };
 
-export function ParamField({ def, value, set, presets }: { def: ParamDef; value: number; set: (v: number) => void; presets?: boolean }) {
+export function ParamField({ def, value, set, presets, slider }: { def: ParamDef; value: number; set: (v: number) => void; presets?: boolean; slider?: boolean }) {
   const show = (v: number) => eng(v, def.unit).trim();
   const [text, setText] = useState(show(value)), [error, setError] = useState('');
   useEffect(() => { setText(show(value)); setError(''); }, [value]);
@@ -30,6 +30,7 @@ export function ParamField({ def, value, set, presets }: { def: ParamDef; value:
   return (
     <div className="field">
       <label><span>{def.label}</span><input value={text} inputMode="text" aria-invalid={!!error} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} /></label>
+      {slider && <input type="range" aria-label={def.label} min={def.min} max={def.max} step={(def.max - def.min) / 300} value={value} onChange={(e) => set(Number((+e.target.value).toPrecision(3)))} />}
       {list && <div className="chips">{list.map((v) => <button key={v} type="button" aria-pressed={v === value} onClick={() => set(v)}>{show(v)}</button>)}</div>}
       {error && <p className="warn" role="alert">{error}</p>}
     </div>

@@ -1,5 +1,5 @@
 import { wireColors } from '../model/board';
-import { defOf, eng, trustLabel } from '../model/library';
+import { defOf, eng, trustLabel, visibleAt } from '../model/library';
 import type { Jumper, Level, Params, Part, Reading } from '../model/types';
 import { colorCode } from '../three/parts';
 import { ParamField } from './Num';
@@ -26,12 +26,12 @@ export function Inspector(p: Props) {
   );
   if (!p.part) return (
     <section className="panel"><h2>როგორ ავაწყოთ</h2>
-      <ol><li>გადმოიტანეთ კომპონენტი დაფაზე.</li><li>დააჭირეთ „სადენს“ და შეაერთეთ ორი ხვრელი.</li><li>დააჭირეთ „ჩართვას“.</li></ol>
+      <ol><li>გახსენით ჯგუფი მარცხნივ და გადმოიტანეთ კომპონენტი დაფაზე.</li><li>დააჭირეთ „სადენს“ და შეაერთეთ ორი ხვრელი.</li><li>დააჭირეთ „ჩართვას“.</li></ol>
       <p>მიუახლოვეთ კურსორი ხვრელს: მწვანედ მონიშნული ხვრელები დაფის შიგნით ერთმანეთთანაა შეერთებული.</p>
     </section>
   );
   const { part, level, reading } = p, d = defOf(part.def), pins = d.pins;
-  const params = d.params.filter((q) => q.main || level !== 'child');
+  const params = d.params.filter((q) => visibleAt(q.level, level));
   return (
     <section className="panel">
       <h2>{d.name} <small>{part.ref}</small></h2>
@@ -44,10 +44,10 @@ export function Inspector(p: Props) {
         <div><dt>{part.def === 'supply' ? 'გასცემს' : 'მოიხმარს'}</dt><dd>{eng(Math.abs(reading.power), 'W')}</dd></div>
         {level !== 'child' && d.limits.map((l) => { const v = l.value(reading, part.params), m = l.max(part.params); return v < m * 0.005 ? null : <div key={l.label} className={v > m * 1.02 ? 'over' : ''}><dt>დატვირთვა ({l.label.toLowerCase()})</dt><dd>{Math.round((v / m) * 100)}%</dd></div>; })}
       </dl>}
-      {params.map((q) => <ParamField key={part.uuid + q.key} def={q} value={part.params[q.key]} presets={q.main} set={(v) => p.onParams({ ...part.params, [q.key]: v })} />)}
+      {params.map((q) => <ParamField key={part.uuid + q.key} def={q} value={part.params[q.key]} presets={q.level === 'child'} slider={d.place.kind === 'leads'} set={(v) => p.onParams({ ...part.params, [q.key]: v })} />)}
       {part.def === 'resistor' && <p className="bands" aria-hidden="true">{colorCode(part.params.resistance).map((c, i) => <i key={i} style={{ background: c }} />)}</p>}
-      {level !== 'child' && <p className="fine">{pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id} (${part.board[q.id][0]})`).join(', ')}.<br /></>}მოდელი: {trustLabel[d.trust]}. {d.source}.</p>}
-      {!p.running && <div className="row">{d.place.kind !== 'rails' && <button onClick={p.onRotate} title="R">შემობრუნება</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
+      {level !== 'child' && <p className="fine">{pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id} (${part.board[q.id][0]})`).join(', ')}.</>}{level === 'pro' && <><br />მოდელი: {trustLabel[d.trust]}. {d.source}.</>}</p>}
+      {!p.running && <div className="row">{d.place.kind !== 'leads' && <button onClick={p.onRotate} title="R">შემობრუნება</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
     </section>
   );
 }

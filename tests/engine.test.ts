@@ -35,7 +35,7 @@ describe('ანალიტიკურ ამოხსნებთან', () 
 describe('მუდმივი რეჟიმი ngspice-თან, ზღვარი 1%', () => {
   const cases: [string, Project][] = [['ohm', circuits.ohm], ['led', circuits.led], ['divider', circuits.divider], ['delay', on(circuits.delay, { SW1: 1 })], ['night-dark', on(circuits.night, { R3: 0 })], ['night-dusk', on(circuits.night, { R3: 1.3 })], ['night-light', on(circuits.night, { R3: 3 })]];
   it.each(cases)('%s', async (_, p) => {
-    const { els } = build(p, { meter: p.meter });
+    const { els } = build(p, { instruments: p.instruments });
     const c = new Circuit(); c.setElements(els);
     expect(c.operatingPoint()).toBe(true);
     const ref = await spice(els, ['.op']);
@@ -63,7 +63,7 @@ describe('მუდმივი რეჟიმი ngspice-თან, ზღვ�
 
 describe('დროში ngspice-თან', () => {
   it('დაყოვნების წრედი', async () => {
-    const p = on(circuits.delay, { SW1: 1 }), { els, con } = build(p, { meter: p.meter }), base = con.netOfPin(p.parts[6].uuid, 'B');
+    const p = on(circuits.delay, { SW1: 1 }), { els, con } = build(p, { instruments: p.instruments }), base = con.netOfPin(p.parts[6].uuid, 'B');
     const c = new Circuit(); c.setElements(els);
     const ref = await spice(els, ['.tran 1m 2 0 1m UIC']), v = ref.v(base);
     let worst = 0;
@@ -71,7 +71,7 @@ describe('დროში ngspice-თან', () => {
     expect(worst).toBeLessThan(0.01);
   });
   it('მულტივიბრატორის პერიოდი', async () => {
-    const p = circuits.blinker, { els, con } = build(p, {}), node = con.netOfPin(p.parts[7].uuid, 'C');
+    const p: Project = { ...circuits.blinker, instruments: [] }, { els, con } = build(p), node = con.netOfPin(p.parts[7].uuid, 'C');
     const crossings = (t: number[], y: number[]) => { const a: number[] = []; for (let i = 1; i < t.length; i++) if (t[i] > 1 && y[i - 1] < 1 && y[i] >= 1) a.push(t[i]); return a; };
     const sim = new Simulation(p), t: number[] = [], y: number[] = [];
     for (let i = 0; i < 6000; i++) { sim.tick(1e-3); t.push(sim.circuit.time); y.push(sim.circuit.voltage(node)); }
@@ -90,20 +90,30 @@ describe('დროში ngspice-თან', () => {
 describe('ხელსაწყოები და დაზიანება', () => {
   const run = (p: Project, s: number) => { const sim = new Simulation(p); for (let i = 0; i < s * 1000; i++) sim.tick(1e-3); return sim; };
   it('ამპერმეტრი და ვოლტმეტრი', () => {
-    expect(run(circuits.ohm, 0.1).meter()).toBeCloseTo(0.005, 5);
-    expect(run(circuits.divider, 0.1).meter()).toBeCloseTo(3.333, 2);
+    expect([...run(circuits.ohm, 0.1).meters().values()][0]).toBeCloseTo(0.005, 5);
+    expect([...run(circuits.divider, 0.1).meters().values()][0]).toBeCloseTo(3.333, 2);
   });
   it('ომმეტრი წინაღობას ზომავს', () => {
-    expect(measureResistance({ ...circuits.divider, meter: { mode: 'R', red: 'a10', black: 'b15' } })! / 2000).toBeCloseTo(1, 3);
-    expect(measureResistance({ ...circuits.divider, meter: { mode: 'R', red: 'a20', black: 'b15' } })).toBeUndefined();
+    expect(measureResistance(circuits.divider, { kind: 'meter', uuid: 'm', mode: 'R', red: 'a10', black: 'b15' })! / 2000).toBeCloseTo(1, 3);
+    expect(measureResistance(circuits.divider, { kind: 'meter', uuid: 'm', mode: 'R', red: 'a20', black: 'b15' })).toBeUndefined();
   });
   it('შუქდიოდი რეზისტორის გარეშე იწვის, რეზისტორით არა', () => {
     expect(run(circuits.led, 5).failures).toEqual([]);
     const bare = { ...circuits.led, parts: circuits.led.parts.filter((q) => q.def !== 'resistor'), jumpers: [...circuits.led.jumpers, { uuid: 'j', from: 'b5', to: 'b10', color: '#000' }] };
     expect(run(bare, 1).failures.map((f) => f.ref)).toEqual(['D1']);
   });
-  it('მოკლე ჩართვას დაცვა თიშავს', () => {
-    const s = run({ ...circuits.ohm, meter: undefined, jumpers: [{ uuid: 'j', from: 'FP5', to: 'FN5', color: '#000' }], }, 0.1);
-    expect(s.tripped || s.circuit.voltage('VCC') === 0).toBe(true);
+  it('რამდენიმე ამპერმეტრი ერთსა და იმავე დენს აჩვენებს', () => { const [a, b] = [...run(circuits.current, 0.1).meters().values()]; expect(a).toBeCloseTo(b!, 8); expect(a!).toBeGreaterThan(0.008); });
+  it('მოკლე ჩართვისას კვების ბლოკი დენს ზღუდავს', () => {
+    const p = { ...circuits.ohm, instruments: [], jumpers: [{ uuid: 'j', from: 'FP5', to: 'a5', color: '#000000' }, { uuid: 'k', from: 'c5', to: 'c6', color: '#000000' }, { uuid: 'l', from: 'a6', to: 'FN5', color: '#000000' }] };
+    const s = run({ ...p, parts: p.parts.slice(0, 1) }, 0.1); expect(s.limiting || s.readings.get(p.parts[0].uuid)!.i['+'] < -0.49).toBe(true);
+  });
+  it('CC რეჟიმი: შუქდიოდი რეზისტორის გარეშეც უვნებელია, თუ დენი 15 mA-ზეა შეზღუდული', async () => {
+    const p: Project = { ...circuits.led, parts: circuits.led.parts.map((q) => (q.ref === 'V1' ? { ...q, params: { voltage: 5, current: 0.015 } } : q.ref === 'R1' ? { ...q, params: { ...q.params, resistance: 1 } } : q)) };
+    const s = run(p, 1); expect(s.failures).toEqual([]); expect(s.limiting).toBe(true); expect(s.readings.get(p.parts[2].uuid)!.i.A).toBeCloseTo(0.015, 4);
+    const { els } = build(p), ref = await spice(els, ['.op']), top = els.find((e) => e.k === 'V')!.node.a; expect(Math.abs(s.circuit.voltage(top) / ref.v(top)[0] - 1)).toBeLessThan(0.01);
+  });
+  it('ოსცილოსკოპი ძაბვასა და დენს ერთად წერს', () => {
+    const r1 = circuits.divider.parts[1].uuid, s = run({ ...circuits.divider, instruments: [{ kind: 'scope', uuid: 's', view: 'xy', span: 1, channels: [{ id: 'v', source: 'V', red: 'b10', black: 'FN13' }, { id: 'i', source: 'A', part: r1 }] }] }, 0.2);
+    expect(s.trace.t).toHaveLength(200); expect(s.trace.y.get('v')!.at(-1)).toBeCloseTo(3.333, 2); expect(s.trace.y.get('i')!.at(-1)).toBeCloseTo(5 / 3000, 6);
   });
 });

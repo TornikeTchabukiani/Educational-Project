@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { circuits } from '../src/content/circuits';
-import { compareBoard, connections, fits, holeOf, holes, placeAt, rotate, shift, stripHoles } from '../src/model/board';
+import { compareBoard, connections, defaultLeads, fits, holeOf, holes, placeAt, rotate, shift, stripHoles } from '../src/model/board';
+import { computeAll } from '../src/content/Analysis';
 import { colorCode } from '../src/three/parts';
 import { defOf, library } from '../src/model/library';
 import { toKicad } from '../src/kicad/export';
@@ -16,9 +17,9 @@ describe('სამაკეტო დაფა', () => {
   it('ყოველი კომპონენტი ეტევა, ტრიალდება და გადაიტანება', () => {
     for (const d of library.values()) {
       const p = { ...circuits.ohm, parts: [], jumpers: [] };
+      if (d.place.kind === 'leads') { expect(defaultLeads(p)).toEqual({ '+': ['FP1'], '-': ['FN1'] }); continue; }
       const board = placeAt(d, holeOf('e10'), 0)!;
       expect(board, d.id).toBeDefined(); expect(fits(p, d, board), d.id).toBe(true);
-      if (d.place.kind === 'rails') continue;
       expect(shift(d, board, holeOf('e10'), holeOf('e12')), d.id).toBeDefined();
       if (d.place.kind === 'flex') { let b = board; for (let i = 0; i < 4; i++) b = rotate(d, b) ?? b; expect(Object.keys(b)).toEqual(Object.keys(board)); }
     }
@@ -46,6 +47,20 @@ describe('შეყვანა და ფაილები', () => {
     const bad = (f: (p: any) => void) => () => { const p = JSON.parse(JSON.stringify(circuits.led)); f(p); return parseProject(JSON.stringify(p)); };
     expect(bad((p) => { p.parts[1].board['1'] = ['z99']; })).toThrow(); expect(bad((p) => { p.parts[1].params.resistance = -5; })).toThrow();
     expect(bad((p) => { p.parts[1].def = '__proto__'; })).toThrow(); expect(bad((p) => { p.parts[1].params.resistance = null; })).toThrow(); expect(() => parseProject('null')).toThrow();
+  });
+});
+
+describe('ძველი ფაილი და ანალიზი', () => {
+  it('ვერსია 1 იხსნება და შეერთებები იგივე რჩება', () => {
+    const v2 = circuits.delay, old = { ...v2, version: 1, instruments: undefined, meter: { mode: 'V', red: 'c11', black: 'FN14' }, parts: v2.parts.map((q) => (q.def === 'supply' ? { ...q, params: { voltage: 9, rInt: 0.1, iMax: 1 }, board: { '+': ['BP1', 'FP1'], '-': ['BN1', 'FN1'] } } : q)) };
+    const p = parseProject(JSON.stringify(old)), nets = (x: typeof p) => connections(x).nets.map((n) => n.pins.map((c) => c.part + c.pin).sort().join()).sort();
+    expect(nets(p)).toEqual(nets(v2)); expect(p.parts[0].params).toEqual({ voltage: 9, current: 1 }); expect(p.instruments).toHaveLength(1);
+  });
+  it('ცნობარის გამოთვლები', () => {
+    const a = computeAll(), row = (k: keyof typeof a, n: number) => a[k].rows[n][1];
+    for (const [k, r] of Object.entries(a)) for (const s of r.chart.series) expect(s.y.every(Number.isFinite), k).toBe(true);
+    expect(row('coulomb', 0)).toBe('899 mN'); expect(row('drift', 1)).toBe('3.8 საათში'); expect(row('wire', 0)).toBe('336 mΩ'); expect(row('divider', 0)).toBe('3.33 V');
+    expect(row('ohm', 0)).toBe('0.01%-ზე ნაკლები'); expect(row('blink', 0)).toBe('829 ms'); expect(parseFloat(row('charge', 2))).toBeCloseTo(parseFloat(row('charge', 3)), -1);
   });
 });
 
