@@ -25,7 +25,7 @@ export const Rubbing = fig({
     for (let i = 0; i < 8; i++) { p.ball(82 + i * 27, 77, 8, ink.plus, '+'); p.electron(95 + i * 27, 77 + (i % 2 ? 0 : 0), 7); const a = Math.PI * (1.13 + i * 0.106), x = 480 + Math.cos(a) * 78, y = 200 + Math.sin(a) * 66; p.ball(x, y, 8, ink.plus, '+'); if (i >= v.n) p.electron(x + 12, y + 7, 7); else p.electron(76 + i * 30, 118 + (i % 2) * 16, 7); }
     p.text(v.n ? `სავარცხელი: −${v.n}e` : 'სავარცხელი: 0', 175, 32, { bold: true, color: v.n ? ink.minus : ink.text }); p.text(v.n ? `თმა: +${v.n}e` : 'თმა: 0', 480, 32, { bold: true, color: v.n ? ink.plus : ink.text });
   },
-  note: (v) => <>სულ მუხტი ისევ ნულია: {v.n ? `−${v.n}e + ${v.n}e = 0` : '0 + 0 = 0'}. ელექტრონი არ ჩნდება და არ ქრება, მხოლოდ სხვა სხეულზე გადადის. თმის ღერები ერთნაირი ნიშნითაა დამუხტული, ამიტომ ერთმანეთს განიზიდავს.</>,
+  note: (v) => <>საერთო მუხტი ისევ ნულია: {v.n ? `−${v.n}e + ${v.n}e = 0` : '0 + 0 = 0'}. ელექტრონი არ ჩნდება და არ ქრება, მხოლოდ სხვა სხეულზე გადადის. თმის ღერები ერთნაირი ნიშნითაა დამუხტული, ამიტომ ერთმანეთს განიზიდავს.</>,
 });
 export const Polarize = fig({
   h: 210, label: 'დამუხტული სავარცხელი ნეიტრალურ ქაღალდს იზიდავს', knobs: [{ key: 'd', label: 'მანძილი', min: 0, max: 1, def: 0.35, show: (v) => (v < 0.33 ? 'ახლოს' : v < 0.7 ? 'საშუალო' : 'შორს') }],
@@ -89,13 +89,13 @@ export const ThreeMaterials = fig({
   note: (v) => v.on ? 'პლიუსი მარცხნივაა. გამტარში თავისუფალი ელექტრონების მთელი ღრუბელი მისკენ მიდის. ნახევარგამტარში მხოლოდ რამდენიმეა თავისუფალი. იზოლატორში ელექტრონი ატომს ვერ ტოვებს, მხოლოდ ოდნავ იწევა.' : 'ძაბვის გარეშე თავისუფალი ელექტრონები ქაოსურად მოძრაობს და დენი არსად არ არის.',
 });
 export const Shield = fig({
-  h: 250, label: 'ლითონი ელექტრულ ველში: შიგნით ველი ნულდება', knobs: [{ key: 'm', label: 'ველში მოთავსებულია', min: 0, max: 1, def: 0, options: ['ლითონი', 'იზოლატორი'] }],
+  h: 264, label: 'ლითონი ელექტრულ ველში: შიგნით ველი ნულდება', knobs: [{ key: 'm', label: 'ველში მოთავსებულია', min: 0, max: 1, def: 0, options: ['ლითონი', 'იზოლატორი'] }],
   draw(p, t, v) {
     const k = p.ease('k', v.m ? 0 : 1, 2), ys = [30, 62, 94, 125, 156, 188, 220];
     ys.forEach((y, i) => { const inside = y > 55 && y < 195; if (!inside) p.arrow(20, y, 620, y, { color: '#9db0a9', w: 2 }); else { p.arrow(20, y, 206, y, { color: '#9db0a9', w: 2 }); p.arrow(434, y, 620, y, { color: '#9db0a9', w: 2 }); if (v.m && i % 2) p.arrow(225, y, 415, y, { color: '#9db0a9', w: 2 }); } });
     p.rect(210, 50, 220, 150, v.m ? '#eef0ec' : ink.metal, ink.grey, 10);
     for (let i = 0; i < 5; i++) { const y = 68 + i * 28; if (!v.m) { p.ball(420, y, 9, ink.plus, '+', k); p.electron(318 - 97 * k + Math.sin(t * 3 + i) * 2, y, 8); } else for (let j = 0; j < 4; j++) { const x = 240 + j * 53; p.ball(x + 6, y, 6, ink.plus, '+'); p.electron(x - 6, y, 6); } }
-    p.text(v.m ? 'E შემცირდა' : 'E = 0', 320, 125, { bold: true, size: 24, color: ink.green }); p.text('გარე ველი', 80, 14, { size: 15 });
+    p.text(v.m ? 'შიგნით ველი შემცირდა' : 'E = 0', 320, v.m ? 248 : 125, { bold: true, size: v.m ? 17 : 24, color: ink.green }); p.text('გარე ველი', 80, 14, { size: 15 });
   },
   note: (v) => v.m ? 'იზოლატორში მუხტები მხოლოდ მცირედ იძვრება, ანუ პოლარიზდება. ისინი გარე ველს ასუსტებს, მაგრამ ვერ აბათილებს.' : 'თავისუფალი ელექტრონები ველის საპირისპირო მხარეს გროვდება, სანამ მათი საკუთარი ველი გარეს სრულად არ გააბათილებს. ამიტომ ლითონის შიგნით ველი ნულია. ასე იცავს ავტომობილის კორპუსი მეხისგან.',
 });
@@ -107,10 +107,10 @@ export const Thermal = fig({
       const id = r * 9 + c, x = 72 + c * 62 + Math.sin(t * 13 + id * 2) * A * 0.7, y = 35 + r * 60 + Math.cos(t * 11 + id * 3) * A * 0.7;
       if (c < 8) { p.line(x + 12, y - 4, x + 50, y - 4, { color: ink.line }); p.line(x + 12, y + 4, x + 50, y + 4, { color: ink.line }); const broken = Math.floor(rnd(id + 5) * 24) < n; if (broken) p.hole(x + 24, y, 7); else p.electron(x + 24, y, 5); p.electron(x + 38, y, 5); }
       if (r < 3) { p.line(x - 4, y + 12, x - 4, y + 48, { color: ink.line }); p.line(x + 4, y + 12, x + 4, y + 48, { color: ink.line }); p.electron(x, y + 24, 5); p.electron(x, y + 37, 5); }
-      p.ball(x, y, 13, '#7d8fb3'); p.text('Si', x, y + 1, { size: 13, color: '#fff', bold: true });
     }
     const s = (p.store.f ??= Array.from({ length: 24 }, (_, i) => ({ x: rnd(i) * 600, y: rnd(i + 40) * 220, a: i })));
     let k = 0; for (let id = 0; id < 36; id++) if (id % 9 < 8 && Math.floor(rnd(id + 5) * 24) < n && k < 24) { const q = s[k++]; if (Math.random() < p.dt * 3) q.a = Math.random() * 7; q.x = (q.x + Math.cos(q.a) * 80 * p.dt + 600) % 600; q.y = (q.y + Math.sin(q.a) * 80 * p.dt + 220) % 220; p.ball(20 + q.x, 15 + q.y, 7.5, ink.orange, '-'); }
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) { const id = r * 9 + c, x = 72 + c * 62 + Math.sin(t * 13 + id * 2) * A * 0.7, y = 35 + r * 60 + Math.cos(t * 11 + id * 3) * A * 0.7; p.ball(x, y, 13, '#7d8fb3'); p.text('Si', x, y + 1, { size: 13, color: '#fff', bold: true }); }
   },
   note: 'ხაზები ატომებს შორის კავშირია, რომელსაც ორი ელექტრონი ქმნის. სითბო ზოგ კავშირს წყვეტს: ელექტრონი თავისუფლდება (ნარინჯისფერი), მის ადგილას კი ხვრელი რჩება (წითელი რგოლი). რაც მეტია სითბო, მით მეტია თავისუფალი მუხტი. სურათი პირობითია: სინამდვილეში ატომების ძალიან მცირე ნაწილი კარგავს ელექტრონს.',
 });
@@ -127,7 +127,7 @@ export const ChargeLift = fig({
     for (let k = 0; k <= v.u; k += 2) { p.line(52, base + 12 - k * 16, 62, base + 12 - k * 16, { color: ink.soft }); p.text(`${k}`, 38, base + 12 - k * 16, { size: 14 }); } p.text('φ, V', 38, base - v.u * 16 - 14, { size: 15 });
     p.arrow(560, base + 8, 560, top + 14, { color: ink.purple, w: 3 }); p.text(`U = ${v.u} V`, 560, top - 6, { color: ink.purple, bold: true });
   },
-  note: (v) => <>წყარო ყოველ კულონ მუხტს {v.u} J ენერგიას აძლევს, თითქოს ლიფტით მაღლა ადის. დატვირთვაში მუხტი „ჩამოდის“ და ზუსტად ამდენივე ენერგიას გასცემს. სურათზე დადებითი მუხტია ნაჩვენები, დენის მიღებული მიმართულებით.</>,
+  note: (v) => <>წყარო ყოველ კულონ მუხტს {v.u} J ენერგიას აძლევს, თითქოს ლიფტით მაღლა აჰყავს. დატვირთვაში მუხტი „ჩამოდის“ და ზუსტად ამდენივე ენერგიას გასცემს. სურათზე დადებითი მუხტია ნაჩვენები, დენის მიღებული მიმართულებით.</>,
 });
 export const WaterPump = fig({
   h: 260, label: 'წყლის წრედი: ტუმბო წნევათა სხვაობას ქმნის, ონკანი დინებას წყვეტს', knobs: [{ key: 'on', label: 'ონკანი', min: 0, max: 1, def: 1, options: ['დაკეტილი', 'ღია'] }, { key: 'u', label: 'ტუმბოს წნევა', min: 1, max: 5, step: 1, def: 3 }],
@@ -181,7 +181,7 @@ export const Scattering = fig({
     p.curve(s.trail, { color: ink.minus, w: 2, alpha: 0.55 }); s.hits = s.hits.filter((h: number[]) => t - h[2] < 1.2 && t >= h[2]); for (const [x, y, h] of s.hits) p.glow(x, y, 30, '#ff8a00', 0.9 * (1 - (t - h) / 1.2)); p.electron(s.x, s.y, 9);
     p.text('+', 24, 222, { color: ink.plus, bold: true, size: 22 }); p.text('−', 616, 222, { color: ink.minus, bold: true, size: 22 }); p.text('ყოველი გაბნევისას ელექტრონი ენერგიას კრისტალს გადასცემს', 320, 222, { size: 16 });
   },
-  note: 'ელექტრონს ველი პლიუსისკენ აჩქარებს, მაგრამ მალე კრისტალის რხევაზე იბნევა და მიმართულებას კარგავს. რაც უფრო ცხელია ლითონი, მით უფრო ხშირია გაბნევა და მით მეტია წინაღობა.',
+  note: 'ელექტრონს ველი პლიუსისკენ აჩქარებს, მაგრამ ის მალე კრისტალის რხევის გამო იბნევა და მიმართულებას კარგავს. რაც უფრო ცხელია ლითონი, მით უფრო ხშირია გაბნევა და მით მეტია წინაღობა.',
 });
 export const WireShape = fig({
   h: 210, still: true, label: 'წინაღობის დამოკიდებულება სიგრძესა და განიკვეთზე', knobs: [{ key: 'l', label: 'სიგრძე', min: 1, max: 4, step: 1, def: 2, show: (v) => `${v} m` }, { key: 's', label: 'განიკვეთი', min: 1, max: 4, step: 1, def: 1, show: (v) => `${v} mm²` }],
@@ -213,7 +213,7 @@ export const EnergyCarriers = fig({
     p.rect(66, 90, 68, 80, '#dfe3e1', ink.grey); p.text('წყარო', 100, 130, { bold: true, size: 15 }); p.glow(540, 130, 100, '#ff6a00', Math.min(0.95, P / 26)); p.rect(506, 90, 68, 80, '#fff', ink.text); p.text('ღუმელი', 540, 130, { bold: true, size: 13 });
     p.text(`P = U · I = ${v.u} · ${v.i} = ${P} W`, 320, 120, { size: 23, bold: true, color: ink.text }); p.text(`10 წუთში: ${eng(P * 600, 'J')}`, 320, 152, { color: ink.orange, bold: true }); p.text('ყვითელი სვეტი: ერთი კულონის ენერგია', 320, 240, { size: 16 });
   },
-  note: 'სიმძლავრე ორ რამეზეა დამოკიდებული: რამდენ ენერგიას ატარებს თითოეული კულონი (ძაბვა) და წამში რამდენი კულონი მოდის (დენი). დატვირთვის შემდეგ მუხტი ისევ არსებობს, მხოლოდ ენერგია აქვს გაცემული.',
+  note: 'სიმძლავრე ორ რამეზეა დამოკიდებული: რამდენ ენერგიას ატარებს თითოეული კულონი (ძაბვა) და წამში რამდენი კულონი გადის (დენი). დატვირთვის შემდეგ მუხტი ისევ არსებობს, მხოლოდ ენერგია აქვს გაცემული.',
 });
 
 /* ---------- შეერთებები ---------- */
@@ -228,12 +228,12 @@ export const PotTrack = fig({
   note: 'შავი რკალი გამტარი შრეა, ნაცრისფერი ისარი მცოცი კონტაქტი. ნარინჯისფერი ის ნაწილია, რომელსაც დენი გაივლის 1 და W ფეხებს შორის. ორი ნაწილის ჯამი ყოველთვის ერთი და იგივეა.',
 });
 export const SeriesStairs = fig({
-  h: 290, label: 'პოტენციალის კიბე სამ მიმდევრობით რეზისტორზე', knobs: [{ key: 'a', label: 'R1', min: 1, max: 5, step: 1, def: 1, show: (v) => `${v} kΩ` }, { key: 'b', label: 'R2', min: 1, max: 5, step: 1, def: 2, show: (v) => `${v} kΩ` }, { key: 'c', label: 'R3', min: 1, max: 5, step: 1, def: 3, show: (v) => `${v} kΩ` }],
+  h: 297, label: 'პოტენციალის კიბე სამ მიმდევრობით რეზისტორზე', knobs: [{ key: 'a', label: 'R1', min: 1, max: 5, step: 1, def: 1, show: (v) => `${v} kΩ` }, { key: 'b', label: 'R2', min: 1, max: 5, step: 1, def: 2, show: (v) => `${v} kΩ` }, { key: 'c', label: 'R3', min: 1, max: 5, step: 1, def: 3, show: (v) => `${v} kΩ` }],
   draw(p, _t, v) {
     const R = [v.a, v.b, v.c], S = v.a + v.b + v.c, U = 6, I = U / S, y0 = 235, k = 28; let x = 90, u = U; const pts: P2[] = [[40, y0 - u * k], [90, y0 - u * k]];
-    R.forEach((r, i) => { const d = (U * r) / S; p.shape([[x, y0], [x, y0 - u * k], [x + 100, y0 - (u - d) * k], [x + 100, y0]], [ink.pale, '#fdebd3', '#dfe8f5'][i]); p.text(`R${i + 1}`, x + 50, y0 + 20, { bold: true }); p.text(`${Number(d.toFixed(2))} V`, x + 62, y0 - (u - d / 2) * k - 20, { bold: true, color: [ink.green, ink.orange, ink.minus][i] }); u -= d; pts.push([x + 100, y0 - u * k]); x += 100; if (i < 2) { pts.push([x + 50, y0 - u * k]); p.shape([[x, y0], [x, y0 - u * k], [x + 50, y0 - u * k], [x + 50, y0]], '#f4f6f5'); x += 50; } });
+    R.forEach((r, i) => { const d = (U * r) / S; p.shape([[x, y0], [x, y0 - u * k], [x + 100, y0 - (u - d) * k], [x + 100, y0]], [ink.pale, '#fdebd3', '#dfe8f5'][i]); p.text(`R${i + 1}: ${Number(d.toFixed(2))} V`, x + 50, y0 + 20, { bold: true, color: [ink.green, ink.orange, ink.minus][i] }); u -= d; pts.push([x + 100, y0 - u * k]); x += 100; if (i < 2) { pts.push([x + 50, y0 - u * k]); p.shape([[x, y0], [x, y0 - u * k], [x + 50, y0 - u * k], [x + 50, y0]], '#f4f6f5'); x += 50; } });
     pts.push([600, y0]); p.curve(pts, { color: ink.text, w: 3 }); p.line(30, y0, 610, y0, { color: ink.soft }); for (let i = 0; i < 9; i++) { const [a, b] = Pen.on(pts, p.acc('s', 0.05 * I) + i / 9); p.ball(a, b - 9, 8, ink.plus, '+'); }
-    p.text('6 V', 22, y0 - 6 * k, { size: 15 }); p.text('0', 22, y0 - 2, { size: 15 }); p.text(`I = 6 V / ${S} kΩ = ${I.toFixed(2)} mA, ყველგან ერთი`, 320, 276, { bold: true, color: ink.text });
+    p.text('6 V', 22, y0 - 6 * k, { size: 15 }); p.text('0', 22, y0 - 2, { size: 15 }); p.text(`I = 6 V / ${S} kΩ = ${I.toFixed(2)} mA, ყველგან ერთი`, 320, 283, { bold: true, color: ink.text });
   },
   note: 'სიმაღლე პოტენციალია. ყოველ რეზისტორზე მუხტი „ჩამოდის“ და რაც მეტია წინაღობა, მით მაღალია საფეხური. საფეხურების ჯამი ყოველთვის 6 V-ია, დენი კი სამივეში ერთი და იგივე.',
 });
@@ -253,7 +253,7 @@ export const Branches = fig({
     const f = i1 / (i1 + i2), s = p.acc('s', 0.018 * Math.sqrt(i1 + i2)), N = 34; let acc = 0;
     for (let i = 0; i < N; i++) { acc += f; const first = Math.floor(acc) > Math.floor(acc - f), [x, y] = Pen.on(first ? up : dn, s + i / N); p.ball(x, y, 6.5, first ? ink.orange : ink.purple, '+'); }
     for (const [y, r, n, c] of [[60, v.a, 1, ink.orange], [220, v.b, 2, ink.purple]] as const) { p.rect(270, y - 22, 100, 44, '#fff', ink.text, 4); p.text(`R${n} = ${r} kΩ`, 320, y, { bold: true, size: 15, color: ink.text }); p.text(`I${n} = ${Number((U / r).toFixed(2))} mA`, 320, y === 60 ? 22 : 258, { bold: true, color: c }); }
-    p.text('A', 180, 172, { bold: true }); p.text('B', 460, 172, { bold: true }); p.text(`I = I₁ + I₂ = ${Number((i1 + i2).toFixed(2))} mA`, 320, 140, { bold: true, size: 19, color: ink.text });
+    p.text('A', 152, 112, { bold: true, size: 20 }); p.text('B', 488, 112, { bold: true, size: 20 }); p.text(`I = I₁ + I₂ = ${Number((i1 + i2).toFixed(2))} mA`, 320, 140, { bold: true, size: 19, color: ink.text });
   },
   note: 'ორივე რეზისტორზე ერთი და იგივე 6 V-ია, ამიტომ მცირე წინაღობაში მეტი დენი გადის. A კვანძში შემოსული ყოველი მუხტი B კვანძიდან გადის: მუხტი არსად გროვდება.',
 });
@@ -265,7 +265,7 @@ export const Galvanic = fig({
     for (let i = 0; i < 8; i++) p.electron(...Pen.on(w, t * 0.12 + i / 8), 6); for (let i = 0; i < 5; i++) { const a = (t * 0.16 + i / 5) % 1; p.ball(250 + a * 60, 130 + i * 24 + Math.sin(t + i) * 5, 9, ink.plus, '+', 1 - a * 0.7); p.ball(388 - (1 - a) * 60, 140 + i * 22 + Math.cos(t + i) * 5, 9, '#5b9c86', '+', 0.3 + a * 0.7); }
     p.text('−', 180, 70, { size: 28, bold: true, color: ink.minus }); p.text('+', 460, 70, { size: 28, bold: true, color: ink.plus }); p.text('თუთია იონებად', 74, 140, { size: 14 }); p.text('იხსნება და', 74, 160, { size: 14 }); p.text('ელექტრონს ტოვებს', 74, 180, { size: 14 }); p.text('იონები', 566, 140, { size: 14 }); p.text('ელექტრონებს', 566, 160, { size: 14 }); p.text('იღებს', 566, 180, { size: 14 });
   },
-  note: 'თუთიის ატომი ხსნარში დადებით იონად გადადის, ელექტრონები კი ფირფიტაზე რჩება: ის უარყოფითი ხდება. სპილენძთან პირიქით, იონები ელექტრონებს ითვისებს. გარე სადენი ელექტრონებს ერთი ფირფიტიდან მეორეზე ატარებს. როცა თუთია ან იონები გამოილევა, ელემენტი დაცლილია.',
+  note: 'თუთიის ატომი ხსნარში დადებით იონად გადადის, ელექტრონები კი ფირფიტაზე რჩება: ის უარყოფითი ხდება. სპილენძთან პირიქით, იონები ელექტრონებს ითვისებს. ელექტრონები გარე სადენით ერთი ფირფიტიდან მეორეზე გადადის. როცა თუთია ან იონები გამოილევა, ელემენტი დაცლილია.',
 });
 export const CellStack = fig({
   h: 250, label: 'ელემენტების მიმდევრობითი და პარალელური შეერთება', knobs: [{ key: 'k', label: 'შეერთება', min: 0, max: 1, def: 0, options: ['მიმდევრობითი', 'პარალელური'] }, { key: 'n', label: 'ელემენტები', min: 1, max: 4, step: 1, def: 3 }],
@@ -274,5 +274,5 @@ export const CellStack = fig({
     if (!v.k) { const w = n * 78; for (let i = 0; i < n; i++) cell(190 - w / 2 + i * 78, 110); p.line(190 - w / 2 - 14, 127, 190 - w / 2, 127, { w: 4 }); } else { const h = n * 46; for (let i = 0; i < n; i++) { const y = 127 - h / 2 + i * 46; cell(150, y); p.line(128, y + 17, 150, y + 17, { w: 4 }); p.line(226, y + 17, 250, y + 17, { w: 4 }); } p.line(128, 127 - h / 2 + 17, 128, 127 - h / 2 + 17 + (n - 1) * 46, { w: 4 }); p.line(250, 127 - h / 2 + 17, 250, 127 - h / 2 + 17 + (n - 1) * 46, { w: 4 }); }
     const U = v.k ? 1.5 : 1.5 * n, Q = v.k ? 2 * n : 2; for (const [x, val, max, name, c] of [[440, U, 6, `${U} V`, ink.green], [550, Q, 8, `${Q} Ah`, ink.orange]] as const) { p.rect(x - 28, 200 - 160, 56, 160, '#f4f6f5', ink.line, 3); p.rect(x - 28, 200 - (160 * val) / max, 56, (160 * val) / max, c, undefined, 3); p.text(name, x, 22, { bold: true, color: ink.text }); } p.text('ძაბვა', 440, 222); p.text('ტევადობა', 550, 222);
   },
-  note: (v) => v.k ? 'გვერდიგვერდ დადგმული ელემენტები დენს იყოფს: ძაბვა უცვლელია, მარაგი კი იკრიბება.' : 'ერთმანეთის მიყოლებით შეერთებული ელემენტები მუხტს საფეხურ-საფეხურ ადის მაღლა: ძაბვები იკრიბება. ყველა ელემენტში ერთი და იგივე მუხტი გადის, ამიტომ ტევადობა უცვლელია.',
+  note: (v) => v.k ? 'გვერდიგვერდ დადგმული ელემენტები დენს იყოფს: ძაბვა უცვლელია, მარაგი კი იკრიბება.' : 'ერთმანეთის მიყოლებით შეერთებული ელემენტები მუხტს საფეხურ-საფეხურ სწევს მაღლა: ძაბვები იკრიბება. ყველა ელემენტში ერთი და იგივე მუხტი გადის, ამიტომ ტევადობა უცვლელია.',
 });

@@ -14,9 +14,9 @@ export const CapPlates = fig({
     else for (let i = 0; i < Math.min(12, Math.max(2, Math.round(n * 0.6))); i++) { const m = Math.min(12, Math.max(2, Math.round(n * 0.6))), y = y0 + (h * (i + 0.5)) / m; p.arrow(x0 + 4, y, x1 - 4, y, { color: '#9db0a9', w: 1.7 }); }
     p.line(60, 130, x0 - 50, 130, { w: 3 }); p.line(x1 + 50, 130, 410, 130, { w: 3 }); p.rect(x0 - 50, y0, 50, h, '#dfe3e6', ink.grey, 2); p.rect(x1, y0, 50, h, '#dfe3e6', ink.grey, 2);
     const per = Math.floor((h - 4) / 12); for (let i = 0; i < n; i++) { const col = Math.floor(i / per), y = y0 + (h * ((i % per) + 0.5)) / Math.min(per, Math.max(1, n - col * per)); p.ball(x0 - 6 - col * 12, y, 5, N, '+'); p.electron(x1 + 6 + col * 12, y, 5); } void t;
-    p.rect(470, 230 - C * 21, 70, C * 21, ink.orange, undefined, 3); p.line(450, 230, 560, 230, { color: ink.soft }); p.text(`C = ${Number(C.toFixed(2))} · C₀`, 505, 252, { bold: true, color: ink.text }); p.text('ერთი და იგივე ძაბვაზე', 235, 262, { size: 15 });
+    p.rect(470, 230 - C * 21, 70, C * 21, ink.orange, undefined, 3); p.line(450, 230, 560, 230, { color: ink.soft }); p.text(`C = ${Number(C.toFixed(2))} · C₀`, 505, 252, { bold: true, color: ink.text }); p.text('ძაბვა უცვლელია', 235, 262, { size: 15 });
   },
-  note: (v) => `${v.k ? 'დიელექტრიკის მოლეკულები ველში მობრუნდა და ფირფიტების ველს ნაწილობრივ აბათილებს. იგივე ძაბვის შესანარჩუნებლად ფირფიტებზე სამჯერ მეტი მუხტი ეტევა.' : 'დიდ ფირფიტაზე მეტ მუხტს აქვს ადგილი. ახლოს მდგომ ფირფიტებზე საპირისპირო მუხტები ერთმანეთს ძლიერად იზიდავს და მეტი მუხტი ჩერდება.'}`,
+  note: (v) => `${v.k ? 'დიელექტრიკის მოლეკულები ველში მობრუნდა და ფირფიტების ველს ნაწილობრივ აბათილებს. იმავე ძაბვაზე ფირფიტებზე ახლა სამჯერ მეტი მუხტი ეტევა.' : 'დიდ ფირფიტაზე მეტი მუხტი ეტევა. როცა ფირფიტები ახლოსაა, საპირისპირო მუხტები ერთმანეთს უფრო ძლიერად იზიდავს და მეტი მუხტი გროვდება.'}`,
 });
 export const RcCharge = fig({
   h: 300, label: 'კონდენსატორის დამუხტვა და განმუხტვა დროში', knobs: [{ key: 'm', label: 'ჩამრთველი', min: 0, max: 1, def: 0, options: ['დამუხტვა', 'განმუხტვა'] }, { key: 'R', label: 'წინაღობა', min: 0.5, max: 2, step: 0.5, def: 1, show: (v) => `${v} R₀` }],
@@ -39,7 +39,7 @@ export const CapPairs = fig({
     if (!v.k) { p.curve([[120, 78], [120, 40], [250, 40], [250, 78]], { w: 3 }); p.curve([[120, 150], [120, 195], [250, 195], [250, 150]], { w: 3 }); for (const x of [70, 200]) { plate(x, 78, 100, true); plate(x, 132, 100, false); } p.text('=', 345, 114, { size: 34, bold: true }); plate(400, 78, 200, true); plate(400, 132, 200, false); p.text('ფართობი ჯამდება: 2C', 500, 205, { bold: true, color: ink.green }); }
     else { p.line(180, 15, 180, 35, { w: 3 }); p.line(180, 88, 180, 125, { w: 3 }); p.line(180, 178, 180, 210, { w: 3 }); for (const y of [35, 125]) { plate(130, y, 100, true); plate(130, y + 35, 100, false); } p.ring(180, 106, 84, 46, { color: ink.orange, dash: [5, 5] }); p.text('ჯამი 0', 300, 106, { color: ink.orange }); p.text('=', 365, 106, { size: 34, bold: true }); plate(430, 55, 100, true); plate(430, 139, 100, false); p.text('მანძილი ჯამდება: C/2', 480, 205, { bold: true, color: ink.green }); }
   },
-  note: (v) => v.k ? 'შუა ორი ფირფიტა და მათ შორის სადენი იზოლირებულია, მათი ჯამური მუხტი ნული რჩება. წყარო მხოლოდ განაპირა ფირფიტებს ემსახურება, ამიტომ ორივე კონდენსატორზე ერთი და იგივე მუხტია.' : 'ორივე კონდენსატორი ერთსა და იმავე ძაბვაზეა და თითოეული თავის მუხტს აგროვებს. ეს ერთი, ორჯერ დიდი ფირფიტის ტოლფასია.',
+  note: (v) => v.k ? 'შუა ორი ფირფიტა და მათ შორის სადენი იზოლირებულია, მათი ჯამური მუხტი ნული რჩება. წყაროსთან მხოლოდ განაპირა ფირფიტებია შეერთებული, ამიტომ ორივე კონდენსატორზე ერთი და იგივე მუხტია.' : 'ორივე კონდენსატორი ერთსა და იმავე ძაბვაზეა და თითოეული თავის მუხტს აგროვებს. ერთად ისინი ორჯერ დიდი ფართობის ერთ კონდენსატორს უდრის.',
 });
 
 /* ---------- მაგნიტი ---------- */
@@ -77,18 +77,18 @@ export const RingField = fig({
   h: 300, label: 'დენიანი ხვიის მაგნიტური ველი განივ ჭრილში', knobs: [{ key: 'd', label: 'დენის მიმართულება', min: 0, max: 1, def: 0, options: ['პირველი', 'შებრუნებული'] }],
   draw(p, t, v) {
     const s = v.d ? -1 : 1; for (const l of ringLines) { p.curve(l, { color: '#7f938c', w: 1.8 }); const q = Pen.on(l, s * t * 0.02 + 0.5), r = Pen.on(l, s * t * 0.02 + 0.5 + s * 0.004); p.head(q[0], q[1], Math.atan2(r[1] - q[1], r[0] - q[0]), { color: '#5c7069' }, 12); }
-    p.ring(320, 150, 20, 65, { color: ink.copper, w: 4, dash: [6, 6], alpha: 0.6 }); mark(p, 320, 85, s > 0); mark(p, 320, 215, s < 0); p.arrow(320 - s * 50, 150, 320 + s * 62, 150, { color: ink.purple, w: 5 }); p.text('B', 320 + s * 82, 150, { bold: true, color: ink.purple, size: 22 });
+    p.ring(320, 150, 20, 65, { color: ink.copper, w: 4, dash: [6, 6], alpha: 0.6 }); mark(p, 320, 85, s > 0); mark(p, 320, 215, s < 0); p.arrow(320 - s * 50, 150, 320 + s * 62, 150, { color: ink.purple, w: 5 }); p.text('B', 320 + s * 88, 127, { bold: true, color: ink.purple, size: 22 });
   },
   note: 'ხვიას შუაზე ვჭრით და გვერდიდან ვუყურებთ. წერტილი ჩვენკენ მომავალ დენს ნიშნავს, ჯვარი ჩვენგან წასულს. ზედა და ქვედა მონაკვეთის ველი ხვიის შიგნით ერთ მხარესაა მიმართული და იკრიბება.',
 });
 export const Solenoid = fig({
-  h: 310, label: 'სოლენოიდის მაგნიტური ველი განივ ჭრილში', knobs: [{ key: 'i', label: 'დენი', min: -2, max: 2, step: 0.5, def: 1, show: (v) => `${v} A` }, { key: 'c', label: 'გულარი', min: 0, max: 1, def: 0, options: ['ჰაერი', 'რკინა'] }],
+  h: 338, label: 'სოლენოიდის მაგნიტური ველი განივ ჭრილში', knobs: [{ key: 'i', label: 'დენი', min: -2, max: 2, step: 0.5, def: 1, show: (v) => `${v} A` }, { key: 'c', label: 'გულარი', min: 0, max: 1, def: 0, options: ['ჰაერი', 'რკინა'] }],
   draw(p, t, v) {
     const s = Math.sign(v.i), a = Math.abs(v.i); if (v.c) p.rect(150, 112, 340, 76, '#c4cbd0', ink.grey, 3);
     if (a) for (const [k, l] of solLines.entries()) { if (a < 1 && k % 2) continue; p.curve(l, { color: v.c ? '#4f6a8f' : '#7f938c', w: 1.1 + a * 0.6 + (v.c ? 1.4 : 0) }); for (const o of [0.2, 0.5, 0.8]) { const u = (((o + s * t * 0.012) % 1) + 1) % 1, q = Pen.on(l, u), r = Pen.on(l, u + s * 0.002); if (Math.hypot(r[0] - q[0], r[1] - q[1]) < 40) p.head(q[0], q[1], Math.atan2(r[1] - q[1], r[0] - q[0]), { color: '#43566b' }, 11); } }
     for (const [x, y, i] of sol) mark(p, x, y, a ? i * s > 0 : true); if (!a) for (const [x, y] of sol) p.ball(x, y, 11, ink.copper);
-    if (a) { p.text(s > 0 ? 'S' : 'N', 122, 151, { size: 30, bold: true, color: s > 0 ? S : N }); p.text(s > 0 ? 'N' : 'S', 518, 151, { size: 30, bold: true, color: s > 0 ? N : S }); }
-    for (const [x, y] of [[590, 151], [50, 151], [320, 285], [320, 24]] as P2[]) { const [bx, by] = a ? wires(sol, x, y) : [0, -1]; compass(p, x, y, Math.atan2(by * (s || 1), bx * (s || 1)), 19); } if (v.c || !a) p.rect(150, 248, 340, 25, '#ffffffee'); p.text(v.c ? 'ველი ასჯერ და მეტად ძლიერია' : a ? '' : 'დენი არ გადის: ველი არ არის', 320, 260, { bold: true, color: ink.purple });
+    if (a) { p.ball(122, 151, 19, '#fff'); p.ball(518, 151, 19, '#fff'); p.text(s > 0 ? 'S' : 'N', 122, 151, { size: 30, bold: true, color: s > 0 ? S : N }); p.text(s > 0 ? 'N' : 'S', 518, 151, { size: 30, bold: true, color: s > 0 ? N : S }); }
+    for (const [x, y] of [[590, 151], [50, 151], [320, 285], [320, 24]] as P2[]) { const [bx, by] = a ? wires(sol, x, y) : [0, -1]; compass(p, x, y, Math.atan2(by * (s || 1), bx * (s || 1)), 19); } if (v.c || !a) p.rect(100, 311, 440, 27, '#fff'); p.text(v.c ? 'ველი ასჯერ და მეტად ძლიერია' : a ? '' : 'დენი არ გადის: ველი არ არის', 320, 325, { bold: true, color: ink.purple });
   },
   note: 'ხვიების ველები შიგნით ერთ მხარესაა მიმართული და იკრიბება, ამიტომ სოლენოიდის შიგნით ძალწირები მჭიდრო და თითქმის პარალელურია. გარეთ ველი სუსტია და ზოლოვანი მაგნიტის ველს ჰგავს. დენის მიმართულების შეცვლა პოლუსებს ცვლის.',
 });
@@ -99,21 +99,21 @@ export const WireForce = fig({
   h: 270, label: 'მაგნიტურ ველში მოთავსებულ დენიან სადენზე მოქმედი ძალა', knobs: [{ key: 'i', label: 'დენი', min: -3, max: 3, step: 1, def: 2, show: (v) => (v ? `${Math.abs(v)} A, ${v > 0 ? 'ჩვენკენ' : 'ჩვენგან'}` : '0 A') }, { key: 'b', label: 'მაგნიტი', min: 1, max: 2, step: 1, def: 1, show: (v) => (v > 1 ? 'ძლიერი' : 'სუსტი') }],
   draw(p, _t, v) {
     p.rect(20, 60, 100, 150, N, undefined, 4); p.rect(520, 60, 100, 150, S, undefined, 4); p.text('N', 70, 136, { size: 34, bold: true, color: '#fff' }); p.text('S', 570, 136, { size: 34, bold: true, color: '#fff' }); for (let y = 72; y <= 200; y += v.b > 1 ? 18 : 32) p.arrow(126, y, 514, y, { color: '#c5b5d3', w: 1.8 });
-    const F = v.i * v.b, y = 135 - p.ease('y', F * 9, 5); p.line(320, 0, 320, y - 14, { color: ink.grey, w: 1.5, dash: [4, 5] }); if (F) p.arrow(320, y, 320, y - Math.sign(F) * (20 + Math.abs(F) * 9), { color: ink.orange, w: 6 }); if (v.i) mark(p, 320, y, v.i > 0); else p.ball(320, y, 11, ink.copper); p.text(F ? `F = B · I · l   (${Math.abs(F)} პირობითი ერთეული)` : 'დენი არ არის, ძალაც არ არის', 320, 248, { bold: true, color: ink.orange });
+    const F = v.i * v.b, y = 135 - p.ease('y', F * 6, 5); p.line(320, 0, 320, y - 14, { color: ink.grey, w: 1.5, dash: [4, 5] }); if (F) p.arrow(320, y, 320, y - Math.sign(F) * (18 + Math.abs(F) * 5), { color: ink.orange, w: 6 }); if (v.i) mark(p, 320, y, v.i > 0); else p.ball(320, y, 11, ink.copper); p.text(F ? `F = B · I · l   (${Math.abs(F)} პირობითი ერთეული)` : 'დენი არ არის, ძალაც არ არის', 320, 248, { bold: true, color: ink.orange });
   },
-  note: 'იისფერი ხაზები მაგნიტის ველია, სპილენძისფერი წრე სადენის ჭრილი. ძალა ერთდროულად ველის და დენის მართობულია: ამიტომ სადენი მაგნიტისკენ კი არ მიიზიდება, არამედ ზემოთ ან ქვემოთ იხრება.',
+  note: 'იისფერი ხაზები მაგნიტის ველია, სპილენძისფერი წრე სადენის ჭრილი. ძალა ველის მართობულიცაა და დენისაც, ამიტომ სადენი მაგნიტისკენ კი არ მიიზიდება, არამედ ზემოთ ან ქვემოთ იხრება.',
 });
 export const Motor = fig({
-  h: 290, label: 'მუდმივი დენის ძრავა: ჩარჩო მაგნიტურ ველში ბრუნავს', knobs: [{ key: 'i', label: 'დენი', min: 0, max: 3, step: 0.5, def: 1.5, show: (v) => `${v} A` }, { key: 'k', label: 'კოლექტორი', min: 0, max: 1, def: 1, options: ['არ არის', 'არის'] }],
+  h: 302, label: 'მუდმივი დენის ძრავა: ჩარჩო მაგნიტურ ველში ბრუნავს', knobs: [{ key: 'i', label: 'დენი', min: 0, max: 3, step: 0.5, def: 1.5, show: (v) => `${v} A` }, { key: 'k', label: 'კოლექტორი', min: 0, max: 1, def: 1, options: ['არ არის', 'არის'] }],
   draw(p, _t, v) {
     p.rect(20, 50, 90, 180, N, undefined, 4); p.rect(530, 50, 90, 180, S, undefined, 4); p.text('N', 65, 141, { size: 34, bold: true, color: '#fff' }); p.text('S', 575, 141, { size: 34, bold: true, color: '#fff' }); field(p, 65, 215, 116, 524);
     // a: ჩარჩოს კუთხე; ეკრანზე დადებითი მიმართულება საათის ისრისაა
     const s = p.store, sideOut = (a: number) => (v.k ? Math.cos(a) < 0 : true); s.a ??= 0.6; s.w ??= 0; const torque = v.k ? Math.abs(Math.cos(s.a)) : -Math.cos(s.a); s.w += (torque * v.i * 7 - s.w * 1.3) * p.dt; s.a += s.w * p.dt;
     const R = 88, x = Math.cos(s.a) * R, y = Math.sin(s.a) * R, ax = 320, ay = 140; p.line(ax - x, ay - y, ax + x, ay + y, { color: ink.grey, w: 7 }); p.ball(ax, ay, 11, '#5c7069');
-    for (const [px, py, a] of [[x, y, s.a], [-x, -y, s.a + Math.PI]] as const) { const out = v.k ? sideOut(a) : a === s.a; mark(p, ax + px, ay + py, out); if (v.i) p.arrow(ax + px, ay + py + (out ? -13 : 13), ax + px, ay + py + (out ? -1 : 1) * (22 + v.i * 14), { color: ink.orange, w: 5 }); }
-    p.text(v.k ? `ბრუნვა: ${Math.round((s.w / (2 * Math.PI)) * 60)} ბრ/წთ (შენელებულად)` : 'ჩარჩო ირხევა და ჩერდება', 320, 270, { bold: true, color: ink.text });
+    for (const [px, py, a] of [[x, y, s.a], [-x, -y, s.a + Math.PI]] as const) { const out = v.k ? sideOut(a) : a === s.a; mark(p, ax + px, ay + py, out); if (v.i) p.arrow(ax + px, ay + py + (out ? -13 : 13), ax + px, ay + py + (out ? -1 : 1) * (20 + v.i * 7), { color: ink.orange, w: 5 }); }
+    p.text(v.k ? `ბრუნვა: ${Math.round((s.w / (2 * Math.PI)) * 60)} ბრ/წთ (შენელებულად)` : 'ჩარჩო ირხევა და ჩერდება', 320, 285, { bold: true, color: ink.text });
   },
-  note: (v) => v.k ? 'მარცხენა მხარეს ძალა ზემოთაა, მარჯვენას ქვემოთ და ჩარჩო ბრუნავს. ყოველ ნახევარ ბრუნზე კოლექტორი დენის მიმართულებას ცვლის, ამიტომ ძალები სულ ერთ მხარეს აბრუნებს.' : 'კოლექტორის გარეშე ნახევარი ბრუნის შემდეგ ძალები უკან ექაჩება. ჩარჩო ვერტიკალურ მდგომარეობასთან ირხევა და ჩერდება.',
+  note: (v) => v.k ? 'მარცხენა მხარეს ძალა ზემოთაა, მარჯვენას ქვემოთ და ჩარჩო ბრუნავს. ყოველ ნახევარ ბრუნზე კოლექტორი დენის მიმართულებას ცვლის, ამიტომ ძალები ჩარჩოს სულ ერთ მხარეს აბრუნებს.' : 'კოლექტორის გარეშე ძალები ჩარჩოს ვერტიკალური მდგომარეობის გადავლის შემდეგ უკან აბრუნებს. ის ამ მდგომარეობასთან ირხევა და ბოლოს ჩერდება.',
 });
 export const Lorentz = fig({
   h: 260, label: 'დამუხტული ნაწილაკის წრიული მოძრაობა მაგნიტურ ველში', knobs: [{ key: 'v', label: 'სიჩქარე', min: 1, max: 3, step: 0.5, def: 2 }, { key: 'b', label: 'ველი', min: 1, max: 3, step: 0.5, def: 1.5 }],
@@ -123,7 +123,7 @@ export const Lorentz = fig({
     const r = (v.v / v.b) * 42, a = p.acc('a', v.b * 1.3), x = 320 + Math.cos(a) * r, y = 130 - Math.sin(a) * r; p.ring(320, 130, r, r, { color: ink.line, w: 2, dash: [5, 6] }); p.arrow(x, y, x - Math.sin(a) * 24 * v.v, y - Math.cos(a) * 24 * v.v, { color: ink.green, w: 4 }); p.arrow(x, y, x - Math.cos(a) * 12 * v.v * Math.sqrt(v.b), y + Math.sin(a) * 12 * v.v * Math.sqrt(v.b), { color: ink.orange, w: 4 }); p.ball(x, y, 11, N, '+');
     p.rect(505, 44, 130, 62, '#ffffffee'); p.rect(478, 194, 160, 32, '#ffffffee'); p.text('სიჩქარე', 570, 60, { color: ink.green, bold: true }); p.text('ძალა', 570, 90, { color: ink.orange, bold: true }); p.text(`რადიუსი: ${Number((v.v / v.b).toFixed(2))}`, 560, 210, { bold: true, color: ink.text });
   },
-  note: 'ჯვრები ჩვენგან მიმართულ ველს აღნიშნავს. ძალა ყოველთვის სიჩქარის მართობულია, ამიტომ ნაწილაკს არ აჩქარებს, მხოლოდ აბრუნებს. სწრაფი ნაწილაკი დიდ წრეს შემოწერს, ძლიერი ველი კი მცირეს.',
+  note: 'ჯვრები ჩვენგან მიმართულ ველს აღნიშნავს. ძალა ყოველთვის სიჩქარის მართობულია, ამიტომ სიჩქარის სიდიდეს არ ცვლის, მხოლოდ მიმართულებას. სწრაფი ნაწილაკი დიდ წრეს შემოწერს, ძლიერი ველი კი მცირეს.',
 });
 
 /* ---------- ინდუქცია ---------- */
@@ -134,10 +134,10 @@ export const MagnetCoil = fig({
     for (let i = 0; i < v.n; i++) p.ring(360 - (v.n - 1) * 8 + i * 16, 110, 13, 62, { color: ink.copper, w: 6 }, Math.PI / 2, 1.5 * Math.PI); p.rect(x - 70, 86, 70, 48, S, undefined, 3); p.rect(x, 86, 70, 48, N, undefined, 3); p.text('S', x - 35, 111, { size: 24, bold: true, color: '#fff' }); p.text('N', x + 35, 111, { size: 24, bold: true, color: '#fff' }); for (const k of [-0.5, 0, 0.5]) p.curve(Array.from({ length: 12 }, (_, i): P2 => [x + 74 + i * 11, 110 + k * (28 + i * i * 0.75)]), { color: '#b8a5cb', w: 1.8, dash: [6, 5] });
     for (let i = 0; i < v.n; i++) p.ring(360 - (v.n - 1) * 8 + i * 16, 110, 13, 62, { color: ink.copper, w: 6 }, -Math.PI / 2, Math.PI / 2);
     const V = Math.cos(a) * v.w; if (Math.abs(V) > 0.12) p.arrow(x, 66, x + V * 55, 66, { color: ink.text }); p.curve([[360 - (v.n - 1) * 8, 172], [360 - (v.n - 1) * 8, 235], [500, 235]], { color: ink.copper, w: 4 }); p.curve([[360 + (v.n - 1) * 8, 172], [360 + (v.n - 1) * 8, 205], [500, 205]], { color: ink.copper, w: 4 });
-    p.ball(550, 210, 58, '#fff'); p.ring(550, 210, 58, 58, { color: ink.grey, w: 3 }); for (let i = -4; i <= 4; i++) { const q = -Math.PI / 2 + i * 0.24; p.line(550 + Math.cos(q) * 50, 228 + Math.sin(q) * 50, 550 + Math.cos(q) * 58, 228 + Math.sin(q) * 58, { color: ink.soft, w: 2 }); } const q = -Math.PI / 2 + Math.max(-1, Math.min(1, emf * 0.75)); p.line(550, 238, 550 + Math.cos(q) * 56, 238 + Math.sin(q) * 56, { color: ink.plus, w: 4 }); p.text('ნაკადი', 60, 215, { size: 15, align: 'left' }); p.rect(60, 228, 180, 14, '#eef2f0', ink.line, 4); p.rect(60, 228, 180 * flux, 14, ink.purple, undefined, 4); p.text('0', 550, 165, { size: 14 });
+    p.ball(550, 210, 58, '#fff'); p.ring(550, 210, 58, 58, { color: ink.grey, w: 3 }); for (let i = -4; i <= 4; i++) { const q = -Math.PI / 2 + i * 0.24; p.line(550 + Math.cos(q) * 50, 228 + Math.sin(q) * 50, 550 + Math.cos(q) * 58, 228 + Math.sin(q) * 58, { color: ink.soft, w: 2 }); } const q = -Math.PI / 2 + Math.max(-1, Math.min(1, emf * 0.75)); p.line(550, 238, 550 + Math.cos(q) * 56, 238 + Math.sin(q) * 56, { color: ink.plus, w: 4 }); p.text('ნაკადი', 60, 215, { size: 15, align: 'left' }); p.rect(60, 228, 180, 14, '#eef2f0', ink.line, 4); p.rect(60, 228, 180 * flux, 14, ink.purple, undefined, 4); p.text('0', 550, 161, { size: 13 });
     if (Math.abs(emf) > 0.12) { const near = emf < 0; p.text(near ? 'N' : 'S', 330 - v.n * 8 + 4, 28, { bold: true, color: near ? N : S, size: 22 }); p.text('კოჭის მარცხენა ბოლო', 330 - v.n * 8 - 105, 28, { size: 14 }); }
   },
-  note: (v) => v.w === 0 ? 'მაგნიტი დგას. ნაკადი კოჭაში არის, მაგრამ არ იცვლება, ამიტომ ისარი ნულზეა.' : 'ისარი მხოლოდ მაშინ იხრება, როცა ნაკადი იცვლება. მიახლოებისას ერთ მხარეს, დაშორებისას მეორეს. მოახლოებულ N პოლუსს კოჭა თავისი N პოლუსით ხვდება და განიზიდავს: ეს ლენცის წესია.',
+  note: (v) => v.w === 0 ? 'მაგნიტი უძრავია. ნაკადი კოჭაში არის, მაგრამ არ იცვლება, ამიტომ ისარი ნულზეა.' : 'ისარი მხოლოდ მაშინ იხრება, როცა ნაკადი იცვლება. მიახლოებისას ერთ მხარეს, დაშორებისას მეორეს. მოახლოებულ N პოლუსს კოჭა თავისი N პოლუსით ხვდება და განიზიდავს: ეს ლენცის წესია.',
 });
 export const Generator = fig({
   h: 270, label: 'გენერატორი: მაგნიტურ ველში მბრუნავი ჩარჩო სინუსოიდურ ძაბვას ქმნის', knobs: [{ key: 'f', label: 'ბრუნვის სიხშირე', min: 0.2, max: 1, step: 0.1, def: 0.4, show: (v) => `${v.toFixed(1)} ბრ/წმ` }],
@@ -186,7 +186,7 @@ export const Phasor = fig({
   h: 260, label: 'მბრუნავი ისარი და სინუსოიდა', knobs: [{ key: 'f', label: 'სიხშირე', min: 0.2, max: 1, step: 0.1, def: 0.4, show: (v) => `${v.toFixed(1)} Hz` }, { key: 'a', label: 'ამპლიტუდა', min: 2, max: 10, step: 1, def: 8, show: (v) => `${v} V` }],
   draw(p, _t, v) {
     const R = v.a * 9.5, a = p.acc('a', v.f * 2 * Math.PI), y = Math.sin(a) * R, px = 62; p.ring(130, 120, R, R, { color: ink.line, w: 2 }); p.line(20, 120, 240, 120, { color: ink.line }); p.arrow(130, 120, 130 + Math.cos(a) * R, 120 - y, { color: ink.orange, w: 5 }); p.line(130 + Math.cos(a) * R, 120 - y, 290, 120 - y, { color: ink.orange, w: 1.5, dash: [4, 5] }); p.line(290, 120, 630, 120, { color: ink.soft });
-    p.curve(Array.from({ length: 171 }, (_, i): P2 => [290 + i * 2, 120 - Math.sin(a - ((i * 2) / px) * v.f * 2 * Math.PI) * R]), { color: ink.green, w: 3 }); p.ball(290, 120 - y, 7, ink.orange); const rms = R / Math.SQRT2; p.line(290, 120 - rms, 630, 120 - rms, { color: ink.purple, w: 1.8, dash: [7, 6] }); p.text(`RMS ${(v.a / Math.SQRT2).toFixed(1)} V`, 580, 120 - rms - 13, { color: ink.purple, size: 15, bold: true });
+    p.curve(Array.from({ length: 171 }, (_, i): P2 => [290 + i * 2, 120 - Math.sin(a - ((i * 2) / px) * v.f * 2 * Math.PI) * R]), { color: ink.green, w: 3 }); p.ball(290, 120 - y, 7, ink.orange); const rms = R / Math.SQRT2; p.line(290, 120 - rms, 630, 120 - rms, { color: ink.purple, w: 1.8, dash: [7, 6] }); p.text(`წყვეტილი: RMS ${(v.a / Math.SQRT2).toFixed(1)} V`, 130, 238, { color: ink.purple, size: 16, bold: true });
     const L = px / v.f; if (L < 330) { p.arrow(300, 232, 300 + L, 232, { color: ink.soft, w: 2 }); p.arrow(300 + L, 232, 300, 232, { color: ink.soft, w: 2 }); p.text(`T = ${(1 / v.f).toFixed(1)} s`, 300 + L / 2, 249, { bold: true }); }
   },
   note: 'თანაბრად მბრუნავი ისრის სიმაღლე დროში სინუსოიდას ხატავს. ისრის სიგრძე ამპლიტუდაა, ერთი სრული ბრუნი კი პერიოდი. ასე ბრუნავს გენერატორის ჩარჩოც.',
@@ -196,7 +196,7 @@ export const AcDc = fig({
   draw(p, t) {
     ([['მუდმივი დენი', 50, () => p.acc('d', 34)], ['ცვლადი დენი', 150, () => Math.sin(t * 3) * 16]] as const).forEach(([name, y, s]) => { const q = s(); p.rect(150, y - 26, 350, 52, ink.metal, ink.copper, 26); for (let i = 0; i < 11; i++) { const x = (((i * 31 - q) % 341) + 341) % 341; p.electron(155 + Math.max(4, Math.min(336, x)), y - 9 + (i % 3) * 9, 6.5); } p.text(name, 72, y, { bold: true, color: ink.text, size: 16 }); const heat = name[0] === 'მ' ? 0.7 : Math.abs(Math.cos(t * 3)) * 0.95; p.glow(565, y, 48, '#ff6a00', heat); p.rect(545, y - 15, 40, 30, '#fff', ink.text, 3); }); p.text('რეზისტორი ორივე შემთხვევაში თბება', 320, 208);
   },
-  note: 'ცვლადი დენის დროს ელექტრონი ადგილზე ირხევა და შორს არასდროს მიდის. ენერგია მაინც გადაეცემა: ხეხვა ხელს ათბობს, მიუხედავად იმისა, რომ ხელი წინ და უკან მოძრაობს.',
+  note: 'ცვლადი დენის დროს ელექტრონი ადგილზე ირხევა და შორს არასდროს მიდის. ენერგია მაინც გადაეცემა. ასევე თბება ხელები ხახუნისას, თუმცა ისინი მხოლოდ წინ და უკან მოძრაობს.',
 });
 export const FilterMix = fig({
   h: 290, label: 'ფილტრი დაბალი და მაღალი სიხშირის ჯამს ცვლის', knobs: [{ key: 'k', label: 'ფილტრი', min: 0, max: 1, def: 0, options: ['დაბალი სიხშირის გამტარი', 'მაღალი სიხშირის გამტარი'] }, { key: 'c', label: 'ზღვრული სიხშირე', min: 0, max: 1, def: 0.5, show: (v) => eng(Number((50 * 100 ** v).toPrecision(2)), 'Hz') }],

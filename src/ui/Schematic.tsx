@@ -20,11 +20,12 @@ export function Schematic({ project, drawing, flip = [] }: { project: Project; d
         {project.parts.map((q) => {
           const d = defOf(q.def), p = placed(drawing.parts[q.ref], flip.includes(q.ref) ? 180 : 0), T = (v: XY) => at(p, v[0], v[1]), side = p.rot % 180 === 90 && d.pins.length === 2, flat = d.id === 'switch' || d.id === 'button', wide = side !== flat;
           const value = d.id === 'led' || d.id === 'switch' || d.id === 'button' ? undefined : d.id === 'photoresistor' ? 'LDR' : d.valueText(q.params);
-          const dx = d.id === 'relay' ? 5.9 : d.id === 'potentiometer' ? -0.8 : d.pins.length === 3 ? (p.mirror ? -1.7 : 1.9) : d.id === 'led' || d.id === 'generator' ? 1.6 : 1.15, end = dx < 0;
+          const up = d.id === 'button' || d.group === 'წყაროები' ? 1.6 : d.id.startsWith('capacitor') ? 1.55 : 0.95, dy = d.id === 'relay' ? 3.2 : 0;
+          const dx = d.id === 'relay' ? -3.5 : d.id === 'button' ? 2.1 : d.id === 'potentiometer' ? -0.8 : d.pins.length === 3 ? (p.mirror ? -1.7 : 1.9) : d.id === 'led' || d.id === 'generator' ? 1.6 : 1.15, end = dx < 0 && !dy;
           return <g key={q.uuid}>
             {d.pins.map((pin) => { const rad = (pin.dir * Math.PI) / 180; return <path key={pin.id} d={path([T([pin.x, pin.y]), T([pin.x + Math.cos(rad) * pin.length, pin.y + Math.sin(rad) * pin.length])])} />; })}
             {d.graphics.map((g, i) => g.t === 'poly' ? <path key={i} d={path(g.pts.map(T))} className={g.fill ? 'fill' : undefined} /> : g.t === 'rect' ? <path key={i} d={`${path([T(g.a), T([g.b[0], g.a[1]]), T(g.b), T([g.a[0], g.b[1]])])}Z`} className="box" /> : <circle key={i} cx={T(g.c)[0] * U} cy={T(g.c)[1] * U} r={(g.r / 2.54) * U} />)}
-            {wide ? text(p.x, p.y - 0.95, q.ref, value, 'middle') : text(p.x + dx, p.y - (value ? 0.25 : -0.25), q.ref, value, end ? 'end' : 'start')}
+            {wide ? text(p.x, p.y - up, q.ref, value, 'middle') : text(p.x + dx, p.y + dy - (value ? 0.25 : -0.25), q.ref, value, end ? 'end' : 'start')}
           </g>;
         })}
         {project.instruments.map((q, i) => {
