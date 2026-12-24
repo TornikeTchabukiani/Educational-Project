@@ -239,12 +239,19 @@ function bentPath(points: V3[], radius = 2.6) {
 const tube = (path: THREE.Curve<V3>, r: number, color: string, per = 0.7) => mesh(new THREE.TubeGeometry(path, Math.min(400, Math.max(24, Math.ceil(path.getLength() / per))), r, 8), mat(color, 0.45));
 const lay = (q: Point, y: number) => new THREE.Vector3(q[0], H + y, q[1]);
 
+/** დაფის მარჯვნივ მდგომ წყაროს მომჭერები სარკისებურად აქვს, რომ პლიუსი დაფასთან ახლოს იყოს და სადენები არ გადაიკვეთოს. */
+const facing = (x: number) => (x > 45 ? -1 : 1);
 /** წყაროს სადენი მომჭერიდან ხვრელამდე. მონიშვნისთვის და მოღუნვისთვის ახსოვს, რომელ კონტაქტს ეკუთვნის. */
 function cord(g: THREE.Group, p: Part, pin: string, from: V3, out: V3, color: string) {
   (g.userData.posts ??= {})[pin] = [out.x, out.z] satisfies Point;
   if (!p.board[pin]?.length) return;
   const to = at(p.board[pin][0]), via = p.via?.[pin] ?? [], peak = up(to, 7 + from.distanceTo(to) * 0.06);
-  const path = via.length ? bentPath([from, out, ...via.map((q) => lay(q, 4)), up(to, 4), under(to)]) : new THREE.CatmullRomCurve3([from, out, out.clone().lerp(peak, 0.6), peak, up(to, 1), under(to)], false, 'catmullrom', 0.35);
+  // დაფის გვერდით მდგომი წყაროდან სადენი სწორი კუთხით გადის; უკანა ზოლისკენ ის დაფასა და წყაროს შორის მიუყვება
+  const beside = Math.abs(from.x) > 45 && Math.abs(p.at?.[1] ?? 0) < 40, P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), side = Math.sign(from.x), front = from.z + (pin === '-' ? 5 : 2.5), gap = side * (pin === '-' ? 43.6 : 46);
+  // ჯერ მაგიდაზე მიდის, შემდეგ კი დაფის კიდესთან ადის; ზედხედში მოწყობილობის ზედაპირს მიუყვება
+  const low = from.y > 8 ? from.y : 1.6, edge = side * 44;
+  const tidy = to.z > from.z + 1.5 ? [P(from.x, low, to.z), P(edge, low, to.z), P(edge, H + 4, to.z)] : [P(from.x, low, front), P(gap, low, front), P(gap, H + 4, to.z)];
+  const path = via.length ? bentPath([from, out, ...via.map((q) => lay(q, 4)), up(to, 4), under(to)]) : beside ? bentPath([from, ...tidy, up(to, 4), under(to)]) : new THREE.CatmullRomCurve3([from, out, out.clone().lerp(peak, 0.6), peak, up(to, 1), under(to)], false, 'catmullrom', 0.35);
   const m = tube(path, 0.75, color, 1); m.userData.pin = pin; g.add(m);
 }
 const RED = '#c62f2f', BLACK = '#22262b';
@@ -260,7 +267,7 @@ function bench(p: Part, pose: Pose, size: [number, number], knobs: [number, numb
   body.add(shell, panel, screen);
   for (const [x, share] of knobs) { const k = new THREE.Group(), b = mesh(cyl(4.2, 4.5), mat('#c9cfcc', 0.4, 0.3)), m = mesh(box(0.8, 0.3, 3.4), mat(RED)); m.position.set(0, 2.3, -1.9); k.add(b, m); k.rotation.order = 'ZXY'; k.rotation.x = Math.PI / 2; k.rotation.y = (0.5 - share) * 4.7; k.position.set(x, 16 - HY / 2, 3); body.add(k); }
   const posts: Record<string, V3> = {};
-  for (const [pin, x, color] of [['-', -9, '#1d1f22'], ['+', 9, RED]] as const) { const b = mesh(cyl(2.3, 5), mat(color, 0.45)); b.rotation.x = Math.PI / 2; b.position.set(x, 6 - HY / 2, 3); body.add(b); posts[pin] = new THREE.Vector3(x, 6 - HY / 2, 5.5); }
+  for (const [pin, x, color] of [['-', -9 * facing(x0), '#1d1f22'], ['+', 9 * facing(x0), RED]] as const) { const b = mesh(cyl(2.3, 5), mat(color, 0.45)); b.rotation.x = Math.PI / 2; b.position.set(x, 6 - HY / 2, 3); body.add(b); posts[pin] = new THREE.Vector3(x, 6 - HY / 2, 5.5); }
   if (pose === 'top') { body.rotation.x = -Math.PI / 2; body.position.set(x0, 6, z0); shell.scale.z = 0.24; shell.position.z = -2.9; } else body.position.set(x0, HY / 2, z0 + 4);
   g.add(body); body.updateMatrixWorld(true);
   for (const [pin, color] of [['-', BLACK], ['+', RED]] as const) { const from = posts[pin].clone().applyMatrix4(body.matrixWorld); cord(g, p, pin, from, from.clone().add(pose === 'top' ? new THREE.Vector3(1, 3, 6) : new THREE.Vector3(2, -2, 12)), color); }
@@ -296,18 +303,18 @@ function cells(p: Part) {
   let color: [string, string] = [RED, BLACK];
   if (p.def === 'cell-aa') {
     const n = p.params.count, w = n * 15.4 + 3; tray(w, 58);
-    for (let i = 0; i < n; i++) round((i - (n - 1) / 2) * 15.4, 7.1, 50, i % 2 ? 1 : -1, '#2a2d31', '#c98b3c', 'AA');
-    ends['-'].set(-w / 2 + 3, 6, 29); ends['+'].set(w / 2 - 3, 6, 29);
-  } else if (p.def === 'cell-liion') { tray(22, 75); round(0, 9.2, 65, -1, '#2f7d5b', '#3f9a72', '18650'); ends['-'].set(-6, 6, 37.5); ends['+'].set(6, 6, 37.5); }
+    for (let i = 0; i < n; i++) round((i - (n - 1) / 2) * 15.4 * facing(x), 7.1, 50, i % 2 ? 1 : -1, '#2a2d31', '#c98b3c', 'AA');
+    ends['-'].set((-w / 2 + 3) * facing(x), 6, 29); ends['+'].set((w / 2 - 3) * facing(x), 6, 29);
+  } else if (p.def === 'cell-liion') { tray(22, 75); round(0, 9.2, 65, -1, '#2f7d5b', '#3f9a72', '18650'); ends['-'].set(-6 * facing(x), 6, 37.5); ends['+'].set(6 * facing(x), 6, 37.5); }
   else if (p.def === 'battery-9v') {
     const b = mesh(box(26.5, 17, 46), mat('#23272a', 0.4)), band2 = mesh(box(26.6, 17.1, 12), mat('#c98b3c', 0.3, 0.5)), clip = mesh(box(24, 13, 3), mat('#17181a', 0.7)); b.position.y = band2.position.y = clip.position.y = 8.6; band2.position.z = 17.1; clip.position.z = 26.2;
     const tag = print(22, 26, '#23272a', '#f4f4f2', [['9 V', 0.5, 120]]); tag.position.set(0, 17.2, -4); base.add(b, band2, clip, tag);
-    for (const [q, dx] of [['−', -6.5], ['+', 6.5]] as const) { const t = print(6, 6, '#c98b3c', '#17181a', [[q, 0.5, 80]]); t.position.set(dx, 17.25, 17); base.add(t); }
-    ends['-'].set(-6.5, 9, 28); ends['+'].set(6.5, 9, 28);
+    for (const [q, dx] of [['−', -6.5], ['+', 6.5]] as const) { const t = print(6, 6, '#c98b3c', '#17181a', [[q, 0.5, 80]]); t.position.set(dx * facing(x), 17.25, 17); base.add(t); }
+    ends['-'].set(-6.5 * facing(x), 9, 28); ends['+'].set(6.5 * facing(x), 9, 28);
   } else {
     const hold = mesh(box(23, 3, 23), mat('#23272a', 0.7)), coin = mesh(cyl(10, 3.2, 48), steel()); hold.position.y = 1.5; coin.position.y = 4.4;
     const tag = print(11, 11, '#cfd3d6', '#3a4044', [['+', 0.3, 80], ['CR2032', 0.68, 34]]); tag.position.y = 6.1; const strap = mesh(box(4, 0.5, 9), steel()); strap.position.set(6, 6.4, 8);
-    base.add(hold, coin, tag, strap); ends['-'].set(-6, 3, 11.5); ends['+'].set(6, 4, 11.5);
+    base.add(hold, coin, tag, strap); ends['-'].set(-6 * facing(x), 3, 11.5); ends['+'].set(6 * facing(x), 4, 11.5);
   }
   base.updateMatrixWorld(true);
   for (const [pin, c] of [['-', color[1]], ['+', color[0]]] as const) { const from = ends[pin].applyMatrix4(base.matrixWorld); cord(g, p, pin, from, from.clone().add(new THREE.Vector3(0, 1, 5)), c); }

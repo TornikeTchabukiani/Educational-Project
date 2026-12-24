@@ -17,7 +17,7 @@ function printed() {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#4b493f'; g.font = '600 42px sans-serif';
   for (const row of 'abcdefghij') for (const s of [-1, 1]) g.fillText(row, px(s * 15.6 * P), pz(holeOf(`${row}1`).z));
   for (let n = 1; n <= COLS; n += n === 1 ? 4 : 5) for (const row of ['a', 'j']) { const q = holeOf(`${row}${n}`); g.fillText(String(n), px(q.x), pz(q.z + (row === 'a' ? 2 : -2))); }
-  for (const [row, off] of [['FP', 1.7], ['FN', -1.7], ['BP', 1.7], ['BN', -1.7]] as const) {
+  for (const [row, off] of [['FP', -1.7], ['FN', 1.7], ['BP', -1.7], ['BN', 1.7]] as const) {
     const z = holeOf(`${row}1`).z; g.fillStyle = row[1] === 'P' ? '#c62f2f' : '#2b5c9e'; g.fillRect(px(-37), pz(z + off) - 4, 74 * k, 8);
     g.font = '700 58px sans-serif'; for (const s of [-1, 1]) g.fillText(row[1] === 'P' ? '+' : '−', px(s * 39.3), pz(z));
   }

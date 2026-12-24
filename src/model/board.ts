@@ -9,7 +9,8 @@ import { isSource } from './library';
 export const PITCH = 2.54, COLS = 30, RAIL = 25;
 const ROWS = 'abcdefghij';
 const RAILS = ['FP', 'FN', 'BP', 'BN'] as const;
-const railZ = { FP: 9 * PITCH + 1.2, FN: 8 * PITCH + 1.2, BP: -8 * PITCH - 1.2, BN: -9 * PITCH - 1.2 };
+/** წინა მხარეს მინუსი გარეთაა: მარცხნივ მდგომი წყაროს ორი სადენი ასე პარალელურად ჯდება. */
+const railZ = { FP: 8 * PITCH + 1.2, FN: 9 * PITCH + 1.2, BP: -9 * PITCH - 1.2, BN: -8 * PITCH - 1.2 };
 
 export interface Hole { id: string; x: number; z: number; strip: string }
 
