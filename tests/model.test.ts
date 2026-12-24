@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { circuits } from '../src/content/circuits';
+import { basics } from '../src/content/Basics';
+import { capacitors } from '../src/content/Capacitor';
 import { chapters, introduced } from '../src/content/chapters';
+import { direct } from '../src/content/Direct';
+import { magnetism } from '../src/content/Magnetism';
+import { ohmLaw } from '../src/content/Ohm';
+import { semiconductors } from '../src/content/Semiconductor';
+import { standard } from '../src/content/Standard';
 import type { Project } from '../src/model/types';
 import { alignBend, bendIndex, compareBoard, connections, defaultLeads, fits, freeSpot, holeOf, holes, placeAt, rotate, shift, stripHoles } from '../src/model/board';
 import { computeAll } from '../src/content/Analysis';
@@ -93,6 +100,7 @@ describe('წყაროები, მოღუნული სადენე�
     const order = chapters.flatMap((c) => c.pages.map((q) => q.id)), at = (id: string) => order.indexOf(id);
     expect(new Set(order).size).toBe(order.length);
     for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
+    for (const e of [...basics, ...ohmLaw, ...direct, ...capacitors, ...magnetism, ...semiconductors, ...standard]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
     for (const [id, p] of Object.entries(circuits)) { expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
     expect(chapters.map((c) => c.title)).toEqual(['მუდმივი დენი', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები']);
   });

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { defOf } from '../model/library';
 import type { Meter, Project } from '../model/types';
 import { BoardScene } from '../three/scene';
+import { drawings } from '../content/schematics';
 import { Control } from './Inspector';
+import { Schematic } from './Schematic';
 import { display } from './Instruments';
 import { store, type Origin } from './store';
 import { useSimulation } from './useSimulation';
@@ -11,7 +13,7 @@ const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტ�
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
-export function LiveBoard({ initial, origin, children, off }: { initial: Project; origin: Origin; children?: React.ReactNode; off?: boolean }) {
+export function LiveBoard({ initial, origin, children, off, flip }: { initial: Project; origin: Origin; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
   const [control, setControl] = useState<Record<string, number>>({}), [failed, setFailed] = useState(false), [visible, setVisible] = useState(true), [view, setView] = useState<'angle' | 'top'>('angle');
   const project: Project = { ...initial, parts: initial.parts.map((p) => (p.uuid in control ? { ...p, control: control[p.uuid] } : p)) };
@@ -52,6 +54,7 @@ export function LiveBoard({ initial, origin, children, off }: { initial: Project
         {meters.map((m, i) => <div className="reads" key={m.uuid}><span>{names[m.mode]}{meters.length > 1 ? ` ${i + 1}` : ''}</span><output className="lcd">{display(m, current, snap)}</output></div>)}
         <button className="primary" onClick={open}>გახსენი სახელოსნოში</button>
       </div>
+      {drawings[origin.id] && <Schematic project={current} drawing={drawings[origin.id]} flip={flip} />}
     </div>
   );
 }

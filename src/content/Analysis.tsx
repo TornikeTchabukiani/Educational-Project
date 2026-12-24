@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { nodeName } from '../engine/build';
 import { Circuit, waveAt } from '../engine/circuit';
 import { rcCharge, rcTimeTo, rlCurrent } from '../engine/reference';
@@ -260,9 +260,10 @@ const gainCurve = (p: Params): Result => {
 };
 const TransistorAnalysis = () => <Analysis title="ანალიზი: რამდენად აძლიერებს ტრანზისტორი" intro="სანამ ბაზის დენი მცირეა, კოლექტორის დენი მას β-ჯერ აჭარბებს. შემდეგ დენს უკვე R2 და შუქდიოდი ზღუდავს და მრუდი ჰორიზონტალური ხდება: ტრანზისტორი ბოლომდე გაიხსნა." params={[P('u', 'კვების ძაბვა', 'V', 5, 3, 24), P('b', 'გაძლიერება β', '', 200, 10, 800), P('r1', 'R1 ბაზასთან', 'Ω', 100000, 1000, 1e7), P('r2', 'R2 კოლექტორთან', 'Ω', 220, 50, 1e5)]} compute={gainCurve} />;
 
-export const analyses = {
+export const analyses: Record<string, (() => ReactElement) | undefined> = {
+  charge: CoulombAnalysis, voltage: BatteryAnalysis, current: DriftAnalysis, resistance: WireAnalysis, ohm: OhmAnalysis,
   rheostat: RheostatAnalysis, series: SeriesAnalysis, divider: DividerAnalysis, parallel: ParallelAnalysis, sources: SourcesAnalysis, capacitor: PlatesAnalysis, rc: ChargeAnalysis, capjoin: CapjoinAnalysis,
-  magnet: FieldAnalysis, coil: CoilAnalysis, relay: RelayAnalysis, ac: AcAnalysis, filter: FilterAnalysis, photo: PhotoAnalysis, diode: DiodeAnalysis, rectifier: RectifierAnalysis, led: LedAnalysis, transistor: TransistorAnalysis, delay: DelayAnalysis, night: NightAnalysis, blinker: BlinkAnalysis,
+  fieldcurrent: FieldAnalysis, coil: CoilAnalysis, relay: RelayAnalysis, ac: AcAnalysis, filter: FilterAnalysis, photo: PhotoAnalysis, diode: DiodeAnalysis, rectifier: RectifierAnalysis, led: LedAnalysis, transistor: TransistorAnalysis, delay: DelayAnalysis, night: NightAnalysis, blinker: BlinkAnalysis,
 };
 /** ტესტისთვის: ყველა გამოთვლა საწყისი მნიშვნელობებით. */
 export const computeAll = () => ({ coulomb: coulomb({ q1: 1e-6, q2: 1e-6, r: 0.1 }), battery: battery({ q: 2, i: 0.1, u: 3.7 }), drift: drift({ i: 1, s: 1 }), wire: resistance({ m: 1, l: 10, s: 0.5 }), ohm: ohm({ r: 1000 }), led: led({ u: 5, r: 330, color: 0 }), divider: divider({ u: 5, r1: 1000, r2: 2000 }), charge: delay({ u: 5, r: 47000, c: 1e-4 }), night: night({ r2: 10000 }), blink: blink({ c1: 1e-4, c2: 1e-4, r: 10000 }),

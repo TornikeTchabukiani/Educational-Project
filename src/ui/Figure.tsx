@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+export const ink = { text: '#17231f', soft: '#4f5f59', line: '#cdd6d2', plus: '#c62f2f', minus: '#2463b5', green: '#0b6b4f', orange: '#d9822b', metal: '#f3e3d2', copper: '#c98f5a', pale: '#e0ece7', yellow: '#f2c230', purple: '#7a3f98', grey: '#9aa8a2' };
+interface Style { color?: string; w?: number; dash?: number[]; alpha?: number }
+type P2 = [number, number];
+
+/** სახატავი: ანიმაციების საერთო ელემენტები. კოორდინატები 640 ერთეულ სიგანეზეა. */
+export class Pen {
+  /** ანიმაციის მდგომარეობა კადრებს შორის. */
+  store: Record<string, any> = {};
+  dt = 0;
+  constructor(readonly c: CanvasRenderingContext2D) {}
+  /** სიდიდე, რომელიც rate სიჩქარით იზრდება; სახელურის შეცვლისას ნახტომი არ ჩნდება. */
+  acc(key: string, rate: number) { return (this.store[key] = (this.store[key] ?? 0) + rate * this.dt); }
+  /** მნიშვნელობა მიზანს თანდათან უახლოვდება. */
+  ease(key: string, goal: number, speed = 6) { const v = this.store[key] ?? goal; return (this.store[key] = v + (goal - v) * Math.min(1, this.dt * speed)); }
+  private set({ color = ink.text, w = 2, dash = [], alpha = 1 }: Style) { const c = this.c; c.strokeStyle = color; c.fillStyle = color; c.lineWidth = w; c.setLineDash(dash); c.globalAlpha = alpha; c.lineCap = 'round'; c.lineJoin = 'round'; }
+  curve(pts: P2[], s: Style = {}) { if (pts.length < 2) return; this.set(s); const c = this.c; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x, y)); c.stroke(); c.globalAlpha = 1; }
+  line(x1: number, y1: number, x2: number, y2: number, s: Style = {}) { this.curve([[x1, y1], [x2, y2]], s); }
+  shape(pts: P2[], fill: string, alpha = 1) { const c = this.c; c.globalAlpha = alpha; c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); c.globalAlpha = 1; }
+  head(x: number, y: number, angle: number, s: Style = {}, size = 9) { this.set(s); const c = this.c; c.save(); c.translate(x, y); c.rotate(angle); c.beginPath(); c.moveTo(0, 0); c.lineTo(-size, -size * 0.55); c.lineTo(-size, size * 0.55); c.closePath(); c.fill(); c.restore(); c.globalAlpha = 1; }
+  arrow(x1: number, y1: number, x2: number, y2: number, s: Style = {}) {
+    const L = Math.hypot(x2 - x1, y2 - y1); if (L < 3) return; const a = Math.atan2(y2 - y1, x2 - x1), size = Math.min(L * 0.7, 7 + (s.w ?? 3) * 1.8);
+    this.line(x1, y1, x2 - Math.cos(a) * size * 0.8, y2 - Math.sin(a) * size * 0.8, { w: 3, ...s }); this.head(x2, y2, a, s, size);
+  }
+  text(t: string, x: number, y: number, { size = 17, color = ink.soft, align = 'center' as CanvasTextAlign, bold = false } = {}) { const c = this.c; c.globalAlpha = 1; c.fillStyle = color; c.font = `${bold ? 700 : 450} ${size}px "Noto Sans Georgian Variable", "Segoe UI", Sylfaen, sans-serif`; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y); }
+  rect(x: number, y: number, w: number, h: number, fill?: string, stroke?: string, r = 6, lw = 2) { const c = this.c; c.globalAlpha = 1; c.setLineDash([]); c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); } }
+  ball(x: number, y: number, r: number, color: string, sign = '', alpha = 1) { const c = this.c; c.globalAlpha = alpha; c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); if (sign) { c.globalAlpha = alpha; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.4, r * 0.24); c.setLineDash([]); c.beginPath(); c.moveTo(x - r * 0.5, y); c.lineTo(x + r * 0.5, y); if (sign === '+') { c.moveTo(x, y - r * 0.5); c.lineTo(x, y + r * 0.5); } c.stroke(); } c.globalAlpha = 1; }
+  electron(x: number, y: number, r = 6) { this.ball(x, y, r, ink.minus, '-'); }
+  ion(x: number, y: number, r = 9) { this.ball(x, y, r, '#e0a878', '+'); }
+  hole(x: number, y: number, r = 6.5) { const c = this.c; c.globalAlpha = 1; c.setLineDash([]); c.fillStyle = '#fff'; c.strokeStyle = ink.plus; c.lineWidth = 2.4; c.beginPath(); c.arc(x, y, r - 1, 0, 7); c.fill(); c.stroke(); }
+  ring(x: number, y: number, rx: number, ry: number, s: Style = {}, from = 0, to = 7, turn = 0) { this.set(s); const c = this.c; c.beginPath(); c.ellipse(x, y, rx, ry, turn, from, to); c.stroke(); c.globalAlpha = 1; }
+  glow(x: number, y: number, r: number, color: string, alpha: number) { if (alpha <= 0.01) return; const c = this.c, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, `${color}00`); c.globalAlpha = Math.min(1, alpha); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.globalAlpha = 1; }
+  /** წერტილი ჩაკეტილ ტეხილზე; s სიგრძის ნაწილია. */
+  static on(path: P2[], s: number): P2 {
+    let L = 0; const d = path.slice(1).map((p, i) => { const q = Math.hypot(p[0] - path[i][0], p[1] - path[i][1]); L += q; return q; }); let left = (((s % 1) + 1) % 1) * L;
+    for (let i = 0; i < d.length; i++) { if (left <= d[i]) { const k = left / (d[i] || 1); return [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k]; } left -= d[i]; }
+    return path[path.length - 1];
+  }
+}
+/** განმეორებადი „შემთხვევითი“ რიცხვი 0-დან 1-მდე. */
+export const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+type Values = Record<string, number>;
+export interface Knob { key: string; label: string; min: number; max: number; def: number; step?: number; show?: (v: number) => string; /** ჩამონათვალი ღილაკებად; მნიშვნელობა ნომერია. */ options?: string[] }
+export interface Scene {
+  h: number; label: string; knobs?: Knob[];
+  draw(p: Pen, t: number, v: Values): void;
+  /** განმარტება, რომელიც სახელურის მდგომარეობას მიჰყვება. */
+  note?: ReactNode | ((v: Values) => ReactNode);
+  /** უძრავი ნახაზი: გაჩერების ღილაკი არ სჭირდება. */
+  still?: boolean;
+}
+
+export function Figure({ h, label, knobs = [], draw, note, still }: Scene) {
+  const canvas = useRef<HTMLCanvasElement>(null), [v, set] = useState<Values>(() => Object.fromEntries(knobs.map((k) => [k.key, k.def]))), [run, setRun] = useState(() => !still && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const live = useRef({ v, run, draw }), pen = useRef<{ pen: Pen; t: number }>(undefined), paint = useRef<(dt: number) => void>(undefined); live.current = { v, run, draw };
+  useEffect(() => {
+    const el = canvas.current!, c = el.getContext('2d'); if (!c) return;
+    const s = (pen.current ??= { pen: new Pen(c), t: 1.2 }); let id = 0, last = 0, seen = true;
+    paint.current = (dt) => {
+      const w = el.clientWidth, k = Math.min(2, devicePixelRatio || 1); if (!w) return;
+      const W = Math.round(w * k), H = Math.round(((w * h) / 640) * k); if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
+      s.t += dt; s.pen.dt = dt; c.setTransform(W / 640, 0, 0, W / 640, 0, 0); c.clearRect(0, 0, 640, h); live.current.draw(s.pen, s.t, live.current.v);
+    };
+    const loop = (now: number) => { if (live.current.run && seen) paint.current!(Math.min(0.05, (now - (last || now)) / 1000)); last = now; id = requestAnimationFrame(loop); };
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) paint.current!(0); }), ro = new ResizeObserver(() => paint.current!(0)); io.observe(el); ro.observe(el);
+    void document.fonts?.ready.then(() => paint.current?.(0)); if (!still) id = requestAnimationFrame(loop);
+    return () => { cancelAnimationFrame(id); io.disconnect(); ro.disconnect(); paint.current = undefined; };
+  }, [h, still]);
+  useEffect(() => { if (!run) paint.current?.(0.35); }, [v, run]);
+  const text = typeof note === 'function' ? note(v) : note;
+  return (
+    <figure className="figure">
+      <canvas ref={canvas} style={{ aspectRatio: `640 / ${h}` }} role="img" aria-label={label} />
+      {(!still || knobs.length > 0) && <div className="knobrow">
+        {knobs.map((k) => k.options ? <div key={k.key} className="field"><span>{k.label}</span><div className="chips" role="group" aria-label={k.label}>{k.options.map((o, i) => <button key={o} aria-pressed={v[k.key] === i} onClick={() => set((q) => ({ ...q, [k.key]: i }))}>{o}</button>)}</div></div>
+          : <label key={k.key} className="field range"><span>{k.label} <b>{k.show ? k.show(v[k.key]) : v[k.key]}</b></span><input type="range" min={k.min} max={k.max} step={k.step ?? (k.max - k.min) / 100} value={v[k.key]} onChange={(e) => set((q) => ({ ...q, [k.key]: +e.target.value }))} /></label>)}
+        {!still && <button className="play" onClick={() => setRun(!run)}>{run ? '❚❚ გაჩერება' : '▶ გაშვება'}</button>}
+      </div>}
+      {text && <figcaption>{text}</figcaption>}
+    </figure>
+  );
+}
