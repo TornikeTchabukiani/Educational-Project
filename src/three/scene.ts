@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { COLS, PITCH as P, holeOf, holes, nearestHole, stripHoles, type Hole } from '../model/board';
+import { COLS, HOME, PITCH as P, holeOf, holes, nearestHole, stripHoles, type Hole } from '../model/board';
 import { clampPin } from '../engine/simulation';
-import { defOf, defaults, library } from '../model/library';
-import type { Instrument, Project } from '../model/types';
+import { defOf, defaults, isSource, library } from '../model/library';
+import type { Instrument, Point, Project } from '../model/types';
 import { H, char, dispose, makeJumper, makePart, outline, type Pose, type SupplyState } from './parts';
 
 const W = 82.5, D = 54.5;
@@ -80,11 +80,14 @@ export class BoardScene {
   view(v: Pose) {
     const turned = this.mode !== v, top = v === 'top'; this.mode = v;
     // ზედხედი თითქმის პარალელური პროექციაა, რომ მაღალი კომპონენტი ხვრელს არ ასცდეს
-    const { aspect } = this.camera, k = Math.max(1, 1.86 / aspect);
+    // კადრში დაფაც ეტევა და მის გარშემო მდგომი ყველა მოწყობილობაც
+    let [x0, x1, z0, z1] = [-42, 42, -28, 28]; const devices = this.project?.parts.filter((q) => isSource(q.def)) ?? [];
+    for (const [[x, z], d] of devices.length ? devices.map((q) => [q.at ?? HOME, q.def === 'cell-liion' ? 12 : 0] as const) : [[HOME, 0] as const]) { x0 = Math.min(x0, x - 21); x1 = Math.max(x1, x + 21); z0 = Math.min(z0, z - 27 - d); z1 = Math.max(z1, z + 32 + d); }
+    const { aspect } = this.camera, k = Math.max(1, (x1 - x0 + 17) / 79 / aspect, (z1 - z0 + 18) / (top ? 79 : 92)), cx = (x0 + x1) / 2, cz = z1 - z0 > 70 ? (z0 + z1) / 2 : 0;
     this.camera.fov = top ? 8 : 30; this.camera.updateProjectionMatrix();
-    this.controls.maxDistance = top ? 1400 : 600;
-    this.controls.target.set(-23, top ? 4 : 12, top ? 0 : 2);
-    this.camera.position.set(top ? -23 : -23 + 14 * k, top ? 4 + 565 * k : 12 + 92 * k, top ? 0.1 : 128 * k);
+    this.controls.maxDistance = top ? 3000 : 900;
+    this.controls.target.set(cx, top ? 4 : 12, top ? cz : cz + 2);
+    this.camera.position.set(top ? cx : cx + 14 * k, top ? 4 + 565 * k : 12 + 92 * k, top ? cz + 0.1 : cz + 128 * k);
     this.controls.enableRotate = !top;
     this.controls.mouseButtons.LEFT = top ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
     this.controls.touches.ONE = top ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
@@ -95,13 +98,16 @@ export class BoardScene {
   setProject(p: Project) {
     this.project = p;
     const want = new Map<string, { sig: string; make: () => THREE.Group }>();
-    for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board]), make: () => makePart(q, this.mode) });
+    for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board, q.at, q.via]), make: () => makePart(q, this.mode) });
     for (const j of p.jumpers) want.set(j.uuid, { sig: JSON.stringify(j), make: () => makeJumper(j) });
     for (const [id, b] of this.built) if (want.get(id)?.sig !== b.sig) { b.obj.removeFromParent(); dispose(b.obj); this.built.delete(id); }
     for (const [id, w] of want) if (!this.built.has(id)) { const obj = w.make(); this.items.add(obj); this.built.set(id, { sig: w.sig, obj }); }
-    for (const q of p.parts) this.built.get(q.uuid)!.obj.userData.control?.(q.control ?? defOf(q.def).control?.default ?? 0);
+    for (const q of p.parts) { const c = defOf(q.def).control; if (c) this.built.get(q.uuid)!.obj.userData.control?.(q.control ?? c.default); }
     this.setProbes(p.instruments); this.select(this.chosen);
   }
+  /** სად იწყება მოწყობილობის სადენი; მოღუნვის წერტილის ჩასასმელად. */
+  post(uuid: string, pin: string): Point | undefined { return this.built.get(uuid)?.obj.userData.posts?.[pin]; }
+  control(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.control?.(x); }
   display(uuid: string, s: SupplyState) { this.built.get(uuid)?.obj.userData.display?.(s); }
   glow(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.glow?.(x); }
   burn(uuid: string) { const b = this.built.get(uuid); if (b && !b.sig.startsWith('!')) { b.obj.userData.glow?.(0); char(b.obj); b.sig = `!${b.sig}`; } }
@@ -114,13 +120,14 @@ export class BoardScene {
     this.hull = b ? outline(b.obj) : [];
   }
   /** ერთმანეთთან შეერთებული ხვრელების მონიშვნა. */
-  hint(hole?: string, handles: string[] = []) {
-    const sig = `${hole}|${handles}`;
+  hint(hole?: string, handles: string[] = [], bends: Point[] = []) {
+    const sig = `${hole}|${handles}|${bends}`;
     if (sig === this.hintSig) return;
     this.hintSig = sig; dispose(this.overlay); this.overlay.clear();
     const disc = (id: string, r: number, color: string, y: number) => { const h = holeOf(id), m = new THREE.Mesh(new THREE.CircleGeometry(r, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.9 })); m.position.set(h.x, y, h.z); m.renderOrder = 5; this.overlay.add(m); };
     if (hole) { for (const h of stripHoles(hole)) disc(h.id, 0.75, '#37d08a', H + 0.06); disc(hole, 1.15, '#ff8a00', H + 0.08); }
     for (const id of handles) disc(id, 1.3, '#ff8a00', H + 0.1);
+    for (const [x, z] of bends) for (const [r, color] of [[1.7, '#ff8a00'], [1.05, '#fff']] as const) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, toneMapped: false })); m.position.set(x, H + 3, z); m.renderOrder = r > 1.5 ? 6 : 7; this.overlay.add(m); }
   }
   ghost(project?: Pick2, ok = true) {
     const sig = project ? JSON.stringify([project, ok]) : '';
@@ -168,11 +175,19 @@ export class BoardScene {
     const q = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -H), new THREE.Vector3());
     return q ? nearestHole(q.x, q.z, tolerance) : undefined;
   }
-  itemAt(clientX: number, clientY: number): string | undefined {
+  /** წერტილი დაფის ზედაპირის ოდნავ ზემოთ, სადაც მოღუნული სადენი გადის. */
+  pointAt(clientX: number, clientY: number): Point | undefined {
     this.aim(clientX, clientY);
-    let o: THREE.Object3D | null = this.ray.intersectObjects(this.items.children, true)[0]?.object ?? null;
+    const q = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -H - 3), new THREE.Vector3());
+    return q ? [q.x, q.z] : undefined;
+  }
+  itemAt(clientX: number, clientY: number): string | undefined { return this.hitAt(clientX, clientY)?.id; }
+  /** pin ივსება, როცა მოწყობილობის სადენს მოვხვდით და არა კორპუსს. */
+  hitAt(clientX: number, clientY: number): { id: string; pin?: string } | undefined {
+    this.aim(clientX, clientY);
+    let o: THREE.Object3D | null = this.ray.intersectObjects(this.items.children, true)[0]?.object ?? null; const pin = o?.userData.pin as string | undefined;
     while (o && !o.userData.uuid) o = o.parent;
-    return o?.userData.uuid;
+    return o ? { id: o.userData.uuid, pin } : undefined;
   }
   private resize() {
     const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return;
@@ -197,13 +212,13 @@ export function thumbnails(): Record<string, string> {
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1.4, 1, 1000); lights(scene, r);
     const boards: Record<string, Record<string, string[]>> = {
       potentiometer: { 1: ['c14'], W: ['c15'], 2: ['c16'] }, npn: { E: ['c14'], B: ['c15'], C: ['c16'] }, pnp: { E: ['c14'], B: ['c15'], C: ['c16'] }, nmos: { S: ['c14'], G: ['c15'], D: ['c16'] },
-      switch: { 1: ['e15'], 2: ['f15'] }, button: { 1: ['e14', 'f14'], 2: ['e16', 'f16'] }, led: { A: ['c14'], K: ['c15'] }, 'capacitor-pol': { '+': ['c14'], '-': ['c15'] }, capacitor: { 1: ['c14'], 2: ['c16'] }, photoresistor: { 1: ['c14'], 2: ['c16'] }, diode: { A: ['c13'], K: ['c16'] },
+      switch: { 1: ['e15'], 2: ['f15'] }, button: { 1: ['e14', 'f14'], 2: ['e16', 'f16'] }, led: { A: ['c14'], K: ['c15'] }, 'capacitor-pol': { '+': ['c14'], '-': ['c15'] }, capacitor: { 1: ['c14'], 2: ['c16'] }, photoresistor: { 1: ['c14'], 2: ['c16'] }, diode: { A: ['c13'], K: ['c16'] }, relay: { A1: ['e12'], C1: ['e15'], NC1: ['e17'], NO1: ['e19'], A2: ['f12'], C2: ['f15'], NC2: ['f17'], NO2: ['f19'] },
     };
     for (const d of library.values()) {
       const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), board: d.place.kind === 'leads' ? {} : boards[d.id] ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
       scene.add(g);
       const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
-      cam.position.copy(c).add(new THREE.Vector3(-0.35, d.id === 'supply' ? 0.3 : 0.75, 1).normalize().multiplyScalar(s * (d.id === 'supply' ? 1.9 : 2.05))); cam.lookAt(c);
+      cam.position.copy(c).add(new THREE.Vector3(-0.35, d.id === 'supply' || d.id === 'generator' ? 0.3 : d.id === 'relay' || isSource(d.id) ? 1.1 : 0.75, 1).normalize().multiplyScalar(s * (isSource(d.id) ? 1.9 : 2.05))); cam.lookAt(c);
       r.render(scene, cam); out[d.id] = r.domElement.toDataURL(); g.removeFromParent(); dispose(g);
     }
     r.dispose(); r.forceContextLoss();

@@ -1,8 +1,8 @@
 import { newId } from '../model/uuid';
 import { useSyncExternalStore } from 'react';
-import { isHole } from '../model/board';
-import { defaults, library } from '../model/library';
-import type { Channel, Instrument, Level, Project } from '../model/types';
+import { HOME, isHole } from '../model/board';
+import { defaults, isSource, library } from '../model/library';
+import type { Channel, Instrument, Level, Point, Project } from '../model/types';
 
 const KEY = 'wredebi.project', LEVEL = 'wredebi.level', ORIGIN = 'wredebi.origin';
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -25,6 +25,9 @@ function migrate(j: any): any {
   return { ...j, version: 2, parts, jumpers, instruments: j.meter ? [{ ...j.meter, kind: 'meter', uuid: newId() }] : [] };
 }
 
+/** ოსცილოსკოპის ეკრანის სიგრძეები, წამი. */
+export const spans = [1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10];
+
 /** ფაილის შემოწმება: უცნობ ან დაზიანებულ მონაცემს არ ვუშვებთ. */
 export function parseProject(text: string): Project {
   const bad = (why: string) => new Error(`ფაილი ვერ გაიხსნა: ${why}`);
@@ -36,24 +39,25 @@ export function parseProject(text: string): Project {
   const used = new Set<string>(), ids = new Set<string>();
   const id = (v: unknown) => { const s = String(v); if (typeof v !== 'string' || ids.has(s)) throw bad('კომპონენტების ნომრები დაზიანებულია.'); ids.add(s); return s; };
   const hole = (v: unknown) => { if (typeof v !== 'string' || !isHole(v) || used.has(v)) throw bad('კომპონენტების ადგილები დაზიანებულია.'); used.add(v); return v; };
+  const point = (v: unknown): v is Point => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && Math.abs(x) <= 1000);
+  const bends = (v: unknown): Point[] => (Array.isArray(v) ? v.filter(point).slice(0, 40) : []);
   const parts = j.parts.map((p) => {
     const d = library.get(p?.def);
     if (!d) throw bad(`უცნობი კომპონენტი „${String(p?.def).slice(0, 40)}“.`);
     const params = defaults(d);
-    for (const q of d.params) { const v = p.params?.[q.key]; if (v !== undefined) { if (typeof v !== 'number' || !(v >= q.min && v <= q.max)) throw bad(`${d.name}: დაუშვებელი მნიშვნელობა (${q.label}).`); params[q.key] = v; } }
-    if (params.color !== undefined) params.color = Math.round(params.color);
+    for (const q of d.params) { const v = p.params?.[q.key]; if (v !== undefined) { if (typeof v !== 'number' || !(v >= q.min && v <= q.max)) throw bad(`${d.name}: დაუშვებელი მნიშვნელობა (${q.label}).`); params[q.key] = q.options ? q.options.reduce((a, o) => (Math.abs(o.value - v) < Math.abs(a - v) ? o.value : a), q.default) : v; } }
     const board = Object.fromEntries(d.pins.map((pin) => { const h = p.board?.[pin.id]; if (!Array.isArray(h) || !h.length || h.length > 2) throw bad('კომპონენტების ადგილები დაზიანებულია.'); return [pin.id, h.map(hole)]; }));
     const control = d.control && typeof p.control === 'number' ? Math.min(d.control.max, Math.max(d.control.min, p.control)) : undefined;
-    return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }) };
+    const cords = isSource(d.id) ? Object.fromEntries(d.pins.map((pin) => [pin.id, bends(p.via?.[pin.id])] as const).filter(([, v]) => v.length)) : {};
+    return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }), ...(isSource(d.id) && point(p.at) && p.at.join() !== HOME.join() ? { at: p.at } : {}), ...(Object.keys(cords).length ? { via: cords } : {}) };
   });
-  if (parts.filter((p) => p.def === 'supply').length > 1) throw bad('წრედს მხოლოდ ერთი კვების ბლოკი შეიძლება ჰქონდეს.');
-  const jumpers = j.jumpers.map((w) => ({ uuid: id(w.uuid), from: hole(w.from), to: hole(w.to), color: /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : '#22262b' }));
+  const jumpers = j.jumpers.map((w) => ({ uuid: id(w.uuid), from: hole(w.from), to: hole(w.to), color: /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : '#22262b', ...(bends(w.via).length ? { via: bends(w.via) } : {}) }));
   const spot = (v: unknown) => (typeof v === 'string' && isHole(v) ? v : undefined), own = new Set(parts.map((p) => p.uuid));
   const instruments = (Array.isArray(j.instruments) ? j.instruments : []).slice(0, 12).flatMap((q: Instrument): Instrument[] => {
-    if (q?.kind === 'meter') return [{ kind: 'meter', uuid: id(q.uuid), mode: (['V', 'A', 'R'] as const).find((m) => m === q.mode) ?? 'V', red: spot(q.red), black: spot(q.black) }];
+    if (q?.kind === 'meter') return [{ kind: 'meter', uuid: id(q.uuid), mode: (['V', 'A', 'R', 'V~', 'A~'] as const).find((m) => m === q.mode) ?? 'V', red: spot(q.red), black: spot(q.black) }];
     if (q?.kind !== 'scope' || !Array.isArray(q.channels)) return [];
     const channels = q.channels.slice(0, 4).map((c): Channel => ({ id: id(c.id), source: c.source === 'A' ? 'A' : 'V', red: spot(c.red), black: spot(c.black), part: own.has(c.part!) ? c.part : undefined }));
-    return [{ kind: 'scope', uuid: id(q.uuid), view: q.view === 'xy' ? 'xy' : 'yt', span: [0.5, 1, 2, 5, 10].includes(q.span) ? q.span : 2, channels }];
+    return [{ kind: 'scope', uuid: id(q.uuid), view: q.view === 'xy' ? 'xy' : 'yt', span: spans.includes(q.span) ? q.span : 2, channels }];
   });
   return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: 'board', parts, jumpers, instruments };
 }

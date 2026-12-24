@@ -8,10 +8,30 @@ export interface Failure { uuid: string; ref: string; label: string; value: numb
 /** ოსცილოსკოპის ჩანაწერი: საერთო დრო და ყოველი არხის მნიშვნელობები. */
 export interface Trace { t: number[]; y: Map<string, number[]> }
 
-/** წამში ამდენ სიმულაციურ ნაბიჯს ვაკეთებთ ნებისმიერ სიჩქარეზე. */
+/** რეალურ წამში ამდენ სიმულაციურ ნაბიჯს ვაკეთებთ; გენერატორი უფრო წვრილ ნაბიჯს ითხოვს. */
 const STEPS_PER_SECOND = 1000;
-/** ოსცილოსკოპის მეხსიერება: 10 წამი რეალურ დროში. */
-const MEMORY = 10000;
+/** ცვლადი ძაბვის ერთ პერიოდზე ნაბიჯების უმცირესი რაოდენობა. */
+const PER_PERIOD = 40;
+/** ოსცილოსკოპის მეხსიერება წერტილებში. */
+const MEMORY = 30000;
+/** ხელსაწყოს ჩვენება რეალურ დროში ამდენ წამში ერთხელ ახლდება. */
+const REFRESH = 0.1;
+/** ერთ კადრზე გამოთვლას ამაზე მეტი დრო არ მიაქვს (ms); თუ არ ეყო, სიმულაცია უფრო ნელა მიდის. */
+const BUDGET = 12;
+/** რელეს ჩართვის და გამორთვის დენი ნომინალურის ნაწილად და გადართვის დრო. */
+const PULL = 0.75, DROP = 0.1, TRAVEL = 5e-3;
+
+class Mean {
+  private s = 0; private q = 0; private n = 0;
+  add(x: number) { this.s += x; this.q += x * x; this.n++; }
+  get count() { return this.n; }
+  get mean() { return this.n ? this.s / this.n : 0; }
+  get square() { return this.n ? this.q / this.n : 0; }
+  /** ცვლადი ნაწილის მოქმედი მნიშვნელობა. */
+  get ac() { return Math.sqrt(Math.max(0, this.square - this.mean ** 2)); }
+}
+/** მონიშნული კომპონენტის გასაშუალოებული მდგომარეობა; uac და iac მხოლოდ ორფეხიანისთვისაა. */
+export interface Detail { uuid: string; reading: Reading; uac: number; iac: number }
 
 /** გაშვებული წრედი: დრო, მართვა, გაზომვა და დაზიანება. */
 export class Simulation {
@@ -20,13 +40,27 @@ export class Simulation {
   trace: Trace = { t: [], y: new Map() };
   warnings: Failure[] = [];
   readings = new Map<string, Reading>();
-  /** კვების ბლოკი დენის შეზღუდვის რეჟიმშია. */
-  limiting = false;
+  /** კვების ბლოკები, რომლებიც დენის შეზღუდვის რეჟიმშია. */
+  limiting = new Set<string>();
+  /** კომპონენტი, რომლის საშუალო მნიშვნელობებიც გვაინტერესებს. */
+  focus?: string;
+  detail?: Detail;
+  /** მიღწეული სიჩქარის წილი არჩეულთან; 1-ზე ნაკლებია, როცა კომპიუტერი ვერ ასწრებს. */
+  pace = 1;
   stuck = false;
   private con!: Connections;
   private broken = new Set<string>();
   private stress = new Map<string, number>();
   private debt = 0;
+  private speed = 1;
+  private relays = new Map<string, number>();
+  private moving = new Map<string, number>();
+  private elapsed = 0;
+  private sums = new Map<string, Mean>();
+  private shown = new Map<string, Mean>();
+  private light = new Map<string, Mean>();
+  /** კონტაქტი ახლახან გადაირთო: პირველი ნაბიჯები ძალიან წვრილი უნდა იყოს. */
+  private jolt = false;
 
   constructor(private project: Project) { this.rebuild(); this.watch(); }
 
@@ -34,7 +68,7 @@ export class Simulation {
   update(project: Project) {
     const channels = (p: Project) => JSON.stringify(p.instruments.flatMap((q) => (q.kind === 'scope' ? q.channels : [])));
     const changed = channels(project) !== channels(this.project);
-    this.project = project; this.rebuild();
+    this.project = project; this.rebuild(); this.jolt = true;
     if (changed) this.watch();
   }
   private watch() { this.trace = { t: [], y: new Map(this.channels().map((c) => [c.id, []])) }; }
@@ -42,32 +76,85 @@ export class Simulation {
   private rebuild() {
     // ომმეტრი მხოლოდ გამორთულ წრედში მუშაობს
     const instruments = this.project.instruments.filter((q) => q.kind !== 'meter' || q.mode !== 'R');
-    const { els, con } = build(this.project, { broken: this.broken, instruments });
+    const { els, con } = build(this.project, { broken: this.broken, instruments, relays: this.relays });
     this.con = con; this.circuit.setElements(els);
   }
   isBroken(uuid: string) { return this.broken.has(uuid); }
-  meters(): Map<string, number | undefined> { return new Map(this.project.instruments.filter((q): q is Meter => q.kind === 'meter').map((m) => [m.uuid, readMeter(this.circuit, this.con, m)])); }
+  relay(uuid: string) { return this.relays.get(uuid) ?? 0; }
+  /** შუქდიოდის საშუალო დენი წინა კადრის შემდეგ: სწრაფ ციმციმს თვალი საშუალოდ აღიქვამს. */
+  brightness(uuid: string) { const m = this.light.get(uuid); if (m) this.light.delete(uuid); return m?.mean; }
+  meters(): Map<string, number | undefined> {
+    return new Map(this.project.instruments.filter((q): q is Meter => q.kind === 'meter').map((m) => {
+      if (readMeter(this.circuit, this.con, m) === undefined) return [m.uuid, undefined];
+      const k = `m${m.uuid}${m.mode[0]}${m.red}${m.black}`, q = this.shown.get(k) ?? this.sums.get(k); return [m.uuid, q && (m.mode[1] ? q.ac : q.mean)];
+    }));
+  }
+  private sample(key: string, x: number) { let m = this.sums.get(key); if (!m) this.sums.set(key, (m = new Mean())); m.add(x); }
+  private get waves() { return this.project.parts.filter((q) => q.def === 'generator').map((q) => q.params.frequency); }
   holeVoltage(hole: string): number { return this.circuit.voltage(nodeName(this.con.netOfHole(hole))); }
 
   /** real: გასული რეალური წამები, speed: დროის მასშტაბი. */
   advance(real: number, speed: number) {
-    const h = speed / STEPS_PER_SECOND;
-    this.debt = Math.min(this.debt + real * STEPS_PER_SECOND, 60);
-    for (; this.debt >= 1 && !this.stuck; this.debt--) this.tick(h);
+    const f = Math.max(0, ...this.waves), most = speed / STEPS_PER_SECOND;
+    // პერიოდი ნაბიჯების ლუწ რაოდენობად იყოფა, რომ მართკუთხა სიგნალის ფრონტი ზუსტად ნაბიჯზე მოხვდეს
+    const h = f ? 1 / (2 * Math.ceil(Math.max(PER_PERIOD, 1 / (f * most)) / 2) * f) : most, end = performance.now() + BUDGET;
+    this.speed = speed;
+    this.debt = Math.min(this.debt + real * speed, 0.06 * speed);
+    const due = this.debt;
+    while (this.debt >= h * 0.999 && !this.stuck) { this.tick(h); this.debt -= h; if (performance.now() > end) break; }
+    const late = this.debt >= h; this.pace += ((late ? 1 - this.debt / due : 1) - this.pace) * 0.05;
+    if (late) this.debt = 0;
   }
 
   tick(h: number) {
+    // გადართვის შემდეგ კოჭის ძაბვა მიკროწამებში იცვლება, ამიტომ ნაბიჯი 1 µs-დან იზრდება
+    if (this.jolt) { this.jolt = false; let done = 0; for (let k = 1e-6; done + k < h * 0.5; k *= 2) { if (!this.circuit.step(k)) { this.stuck = true; return; } done += k; this.record(); } h -= done; }
     if (!this.circuit.step(h)) { this.stuck = true; return; }
     let changed = false;
-    this.warnings = [];
     for (const part of this.project.parts) {
-      const broken = this.broken.has(part.uuid), r = readPart(this.circuit, this.con, part, broken);
+      const broken = this.broken.has(part.uuid), r = readPart(this.circuit, this.con, part, broken, this.relays.get(part.uuid));
       this.readings.set(part.uuid, r);
-      if (part.def === 'supply') this.limiting = -r.i['+'] > part.params.current * 0.99;
-      else if (!broken) changed = this.wear(part, r, h) || changed;
+      if (part.def === 'supply') { if (-r.i['+'] > part.params.current * 0.99) this.limiting.add(part.uuid); else this.limiting.delete(part.uuid); }
+      if (part.def === 'led') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(Math.max(0, r.i.A)); }
+      if (part.def === 'relay' && !broken) changed = this.armature(part, r, h) || changed;
+      if (!broken) changed = this.wear(part, r, h) || changed;
+      if (part.uuid === this.focus) this.watchDetail(part, r);
     }
+    for (const m of this.project.instruments) if (m.kind === 'meter') { const x = readMeter(this.circuit, this.con, m); if (x !== undefined) this.sample(`m${m.uuid}${m.mode[0]}${m.red}${m.black}`, x); }
     this.record();
-    if (changed) this.rebuild();
+    this.elapsed += h;
+    if (this.elapsed >= this.window - h / 2) this.publish();
+    if (changed) { this.rebuild(); this.jolt = true; }
+  }
+  /** გასაშუალოების დრო პერიოდების მთელ რიცხვს მოიცავს, თუ პერიოდი ძალიან გრძელი არ არის. */
+  private get window() { const w = REFRESH * this.speed, f = this.waves[0]; return f && 1 / f <= 5 * this.speed ? Math.ceil(w * f - 1e-9) / f : w; }
+  private publish() {
+    this.elapsed = 0; this.shown = this.sums; this.sums = new Map();
+    const get = (k: string) => this.shown.get(k);
+    this.warnings = [];
+    for (const part of this.project.parts) if (!this.broken.has(part.uuid)) defOf(part.def).limits.forEach((l, n) => {
+      const m = get(`l${part.uuid}:${n}`), max = l.max(part.params), value = m ? (l.unit === 'W' ? m.mean : Math.sqrt(m.square)) : 0;
+      if (value > max * 1.02) this.warnings.push({ uuid: part.uuid, ref: part.ref, label: l.label, value, max, unit: l.unit, fix: l.fix });
+    });
+    const part = this.project.parts.find((q) => q.uuid === this.focus), pins = part && defOf(part.def).pins.map((q) => q.id);
+    this.detail = part && pins && get(`dv${part.uuid}${pins[0]}`) ? {
+      uuid: part.uuid, uac: get(`du${part.uuid}`)?.ac ?? 0, iac: get(`di${part.uuid}${pins[0]}`)!.ac,
+      reading: { v: Object.fromEntries(pins.map((k) => [k, get(`dv${part.uuid}${k}`)!.mean])), i: Object.fromEntries(pins.map((k) => [k, get(`di${part.uuid}${k}`)!.mean])), power: get(`dp${part.uuid}`)!.mean },
+    } : undefined;
+  }
+  private watchDetail(part: Part, r: Reading) {
+    const pins = Object.keys(r.v);
+    for (const k of pins) { this.sample(`dv${part.uuid}${k}`, r.v[k]); this.sample(`di${part.uuid}${k}`, r.i[k]); }
+    if (pins.length === 2) this.sample(`du${part.uuid}`, r.v[pins[0]] - r.v[pins[1]]);
+    this.sample(`dp${part.uuid}`, r.power);
+  }
+  /** რელეს ღუზა: ჩასართავად მეტი დენი სჭირდება, ვიდრე შესაკავებლად, და გადართვას დრო მიაქვს. */
+  private armature(part: Part, r: Reading, h: number): boolean {
+    const on = this.relay(part.uuid), share = (Math.abs(r.i.A1) * part.params.resistance) / part.params.voltage, want = share >= PULL ? 1 : share < DROP ? 0 : on;
+    if (want === on) { this.moving.delete(part.uuid); return false; }
+    const t = (this.moving.get(part.uuid) ?? 0) + h;
+    if (t < TRAVEL) { this.moving.set(part.uuid, t); return false; }
+    this.moving.delete(part.uuid); this.relays.set(part.uuid, want); return true;
   }
   private record() {
     const list = this.channels();
@@ -87,7 +174,7 @@ export class Simulation {
     defOf(part.def).limits.forEach((l, n) => {
       const value = l.value(r, part.params), max = l.max(part.params), k = value / max, key = `${part.uuid}:${n}`;
       const info = { uuid: part.uuid, ref: part.ref, label: l.label, value, max, unit: l.unit, fix: l.fix };
-      if (k > 1.02) this.warnings.push(info);
+      this.sample(`l${key}`, value);
       const old = this.stress.get(key) ?? 0, s = old + (h / l.tau) * ((k / l.breakAt) ** 2 - old);
       this.stress.set(key, s);
       if (s > 0.99 && k > l.breakAt * 0.9 && !failed) { failed = true; this.broken.add(part.uuid); this.failures.push(info); }

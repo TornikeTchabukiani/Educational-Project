@@ -40,10 +40,13 @@ export type El =
   | { k: 'C'; a: string; b: string; c: number; esr: number }
   | { k: 'L'; a: string; b: string; l: number; dcr: number }
   /** lim: დენის შეზღუდვა; მის ზემოთ წყარო მუდმივ დენს იძლევა (CC რეჟიმი). */
-  | { k: 'V'; a: string; b: string; v: number; r: number; lim?: number }
+  | { k: 'V'; a: string; b: string; v: number; r: number; lim?: number; wave?: Wave }
   | { k: 'D'; a: string; b: string; is: number; n: number }
   | { k: 'Q'; c: string; b: string; e: string; is: number; bf: number; br: number; vaf: number; pnp: boolean }
   | { k: 'M'; d: string; g: string; s: string; vto: number; kp: number; lambda: number };
+
+/** ცვლადი ძაბვა მუდმივ დონეზე დადებული. shape: 0 სინუსი, 1 მართკუთხა, 2 სამკუთხა; amp: ამპლიტუდა, duty: მაღალი ნაწილის წილი. */
+export interface Wave { shape: number; f: number; amp: number; duty: number }
 
 /** v: კონტაქტების ძაბვა, i: კონტაქტში შემავალი დენი. */
 export interface Reading { v: Record<string, number>; i: Record<string, number>; power: number }
@@ -80,22 +83,30 @@ export interface ComponentDef {
   elements(p: Params, control: number): El[];
 }
 
+/** წერტილი დაფის სიბრტყეში: [x, z] მილიმეტრებში დაფის ცენტრიდან. */
+export type Point = [number, number];
 export interface Part {
   uuid: string; ref: string; def: string; params: Params;
   /** ჩამრთველის, სახელურის ან განათების მდგომარეობა. */
   control?: number;
   board: Record<string, string[]>;
+  /** დაფის გარეთ მდგომი მოწყობილობის ადგილი, mm. */
+  at?: Point;
+  /** მოწყობილობის სადენების მოღუნვის წერტილები კონტაქტების მიხედვით. */
+  via?: Record<string, Point[]>;
   sch?: { sheet: string; x: number; y: number; rot: 0 | 90 | 180 | 270 };
   /** შეივსება PCB-ის ეტაპზე. */
   pcb?: { x: number; y: number; rot: number; side: 'front' | 'back' };
 }
 
-export interface Jumper { uuid: string; from: string; to: string; color: string }
-export type MeterMode = 'V' | 'A' | 'R';
+/** via: მოღუნვის წერტილები from-იდან to-მდე. */
+export interface Jumper { uuid: string; from: string; to: string; color: string; via?: Point[] }
+/** V და A საშუალო მნიშვნელობას აჩვენებს, V~ და A~ კი ცვლადი ნაწილის მოქმედ (RMS) მნიშვნელობას. */
+export type MeterMode = 'V' | 'A' | 'R' | 'V~' | 'A~';
 export interface Meter { kind: 'meter'; uuid: string; mode: MeterMode; red?: string; black?: string }
 /** არხი ან ძაბვას ზომავს ორ შუპს შორის, ან კომპონენტის დენს მომჭერით, წრედის გაწყვეტის გარეშე. */
 export interface Channel { id: string; source: 'V' | 'A'; red?: string; black?: string; part?: string }
-export interface Scope { kind: 'scope'; uuid: string; view: 'yt' | 'xy'; span: number; channels: Channel[] }
+export interface Scope { kind: 'scope'; uuid: string; view: 'yt' | 'xy'; /** ეკრანის სიგრძე წამებში. */ span: number; channels: Channel[] }
 export type Instrument = Meter | Scope;
 
 export interface Net { name: string; pins: { part: string; pin: string }[] }

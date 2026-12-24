@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { circuits } from '../src/content/circuits';
-import { compareBoard, connections, defaultLeads, fits, holeOf, holes, placeAt, rotate, shift, stripHoles } from '../src/model/board';
+import { chapters, introduced } from '../src/content/chapters';
+import type { Project } from '../src/model/types';
+import { alignBend, bendIndex, compareBoard, connections, defaultLeads, fits, freeSpot, holeOf, holes, placeAt, rotate, shift, stripHoles } from '../src/model/board';
 import { computeAll } from '../src/content/Analysis';
 import { colorCode } from '../src/three/parts';
-import { defOf, library } from '../src/model/library';
+import { defOf, isSource, library } from '../src/model/library';
 import { toKicad } from '../src/kicad/export';
 import { parseValue } from '../src/ui/Num';
 import { parseProject } from '../src/ui/store';
@@ -71,4 +73,28 @@ describe('KiCad', () => {
       const ids = [...a['x.kicad_sch'].matchAll(/\(uuid "([^"]+)"\)/g)].map((m) => m[1]); expect(new Set(ids).size).toBe(ids.length);
     }
   });
+});
+
+describe('წყაროები, მოღუნული სადენები და ცნობარის თანმიმდევრობა', () => {
+  it('ყოველ ახალ წყაროს თავისი ადგილი და თავისი ზოლები აქვს', () => {
+    let p = { ...circuits.ohm, parts: [], jumpers: [], instruments: [] } as Project; const at: string[] = [];
+    for (let i = 0; i < 5; i++) { const spot = freeSpot(p), board = defaultLeads(p, spot)!; expect(board).toBeDefined(); at.push(spot.join()); p = { ...p, parts: [...p.parts, { uuid: `s${i}`, ref: `V${i}`, def: 'supply', params: { voltage: 5, current: 0.5 }, board, at: spot }] }; }
+    expect(new Set(at).size).toBe(5); expect(new Set(p.parts.flatMap((q) => Object.values(q.board).flat().map((h) => connections(p).netOfHole(h)))).size).toBe(10);
+  });
+  it('მოღუნული სადენი და მოწყობილობის ადგილი ფაილში ინახება და შეერთებას არ ცვლის', () => {
+    const p: Project = { ...circuits.led, jumpers: circuits.led.jumpers.map((j) => ({ ...j, via: [[-40, 30], [-40, 10]] as [number, number][] })), parts: circuits.led.parts.map((q) => (q.def === 'supply' ? { ...q, at: [10, 60], via: { '+': [[0, 40]] } } : q)) }, q = parseProject(JSON.stringify(p));
+    expect(q.jumpers).toEqual(p.jumpers); expect(q.parts).toEqual(p.parts); expect(connections(q).nets).toEqual(connections(circuits.led).nets);
+    const bad = parseProject(JSON.stringify({ ...p, jumpers: [{ ...p.jumpers[0], via: [[1, 'x'], [1e9, 0], [3, 4]] }] })); expect(bad.jumpers[0].via).toEqual([[3, 4]]);
+  });
+  it('მოღუნვის წერტილი სწორ მონაკვეთში ჯდება', () => {
+    expect(bendIndex([0, 0], [[10, 0], [10, 10]], [20, 10], [10.5, 5])).toBe(1); expect(bendIndex([0, 0], [], [20, 0], [5, 5])).toBe(0); expect(alignBend([10.8, 5], [[10, 0], [20, 10]])).toEqual([10, 5]);
+  });
+  it('სტატია მხოლოდ უკვე ახსნილ ცნებებსა და კომპონენტებს იყენებს', () => {
+    const order = chapters.flatMap((c) => c.pages.map((q) => q.id)), at = (id: string) => order.indexOf(id);
+    expect(new Set(order).size).toBe(order.length);
+    for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
+    for (const [id, p] of Object.entries(circuits)) { expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
+    expect(chapters.map((c) => c.title)).toEqual(['მუდმივი დენი', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები']);
+  });
+  it('ცნობარის წრედებში კვება ლაბორატორიული ბლოკიდან ან გენერატორიდან მოდის', () => { for (const [id, p] of Object.entries(circuits)) if (id !== 'resistance') for (const q of p.parts.filter((x) => isSource(x.def))) expect(['supply', 'generator'], id).toContain(q.def); });
 });

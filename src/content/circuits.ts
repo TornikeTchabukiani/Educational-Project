@@ -13,7 +13,7 @@ function make(no: number, title: string, rows: Row[], wires: [string, string, st
   return { format: 'electro-project', version: 2, uuid: uid(no, 0), title, source: 'board', parts, jumpers: wires.map(([from, to, color], i) => ({ uuid: uid(no, 100 + i), from, to, color })),
     instruments: meters.map(([mode, red, black], i) => ({ kind: 'meter', uuid: uid(no, 200 + i), mode, red, black })) };
 }
-const V: Row = ['V1', 'supply', { '+': 'FP1', '-': 'FN1' }], VB: Row = ['V1', 'supply', { '+': 'BP1', '-': 'FN1' }];
+const V: Row = ['V1', 'supply', { '+': 'FP1', '-': 'FN1' }], VB: Row = ['V1', 'supply', { '+': 'BP1', '-': 'FN1' }], G: Row = ['G1', 'generator', { '+': 'FP1', '-': 'FN1' }];
 
 export const circuits = {
   ohm: make(1, 'ომის კანონი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }]], [['FP5', 'a5', RED]], [['A', 'b10', 'FN10']]),
@@ -33,7 +33,28 @@ export const circuits = {
     ['D1', 'led', { A: 'e8', K: 'e9' }], ['D2', 'led', { A: 'e22', K: 'e23' }, { color: 3 }],
   ], [['b8', 'a12', YELLOW], ['a13', 'b21', GREEN], ['a16', 'b7', GREEN], ['a17', 'b22', YELLOW], ['FN5', 'b6', BLACK], ['FN7', 'a9', BLACK], ['FN16', 'b20', BLACK], ['FN19', 'a23', BLACK]], [['V', 'c8', 'FN8']]),
   voltage: make(7, 'ძაბვის გაზომვა', [V], [], [['V', 'FP10', 'FN10']]),
-  current: make(8, 'დენის გაზომვა', [V, ['R1', 'resistor', { 1: 'c10', 2: 'c15' }, { resistance: 330 }], ['D1', 'led', { A: 'e15', K: 'e16' }]], [['FP5', 'a5', RED], ['a21', 'FN18', BLACK]], [['A', 'b5', 'b10'], ['A', 'b16', 'b21']]),
+  current: make(8, 'დენის გაზომვა', [V, ['R1', 'resistor', { 1: 'c10', 2: 'c15' }, { resistance: 330 }], ['R2', 'resistor', { 1: 'd15', 2: 'd20' }, { resistance: 220 }]], [['FP5', 'a5', RED], ['a24', 'FN20', BLACK]], [['A', 'b5', 'b10'], ['A', 'b20', 'b24']]),
   resistance: make(9, 'წინაღობის გაზომვა', [['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 330 }], ['R2', 'resistor', { 1: 'c14', 2: 'c19' }, { resistance: 4700 }], ['R3', 'resistor', { 1: 'c23', 2: 'c28' }, { resistance: 100000 }]], [], [['R', 'a5', 'a10'], ['R', 'a14', 'a19'], ['R', 'a23', 'a28']]),
+  rheostat: make(10, 'რეოსტატი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 100 }], ['RV1', 'potentiometer', { 1: 'd10', W: 'd11', 2: 'd12' }, { resistance: 1000 }]], [['FP5', 'a5', RED]], [['A', 'a11', 'FN11']]),
+  series: make(11, 'მიმდევრობითი შეერთება', [[V[0], V[1], V[2], { voltage: 6 }], ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }], ['R2', 'resistor', { 1: 'd10', 2: 'd15' }, { resistance: 2000 }], ['R3', 'resistor', { 1: 'c15', 2: 'c20' }, { resistance: 3000 }]], [['FP5', 'a5', RED], ['a20', 'FN17', BLACK]], [['V', 'b5', 'b10'], ['V', 'a10', 'b15'], ['V', 'a15', 'b20']]),
+  parallel: make(12, 'პარალელური შეერთება', [VB, ['R1', 'resistor', { 1: 'FP5', 2: 'd5' }, { resistance: 1000 }], ['R2', 'resistor', { 1: 'FP10', 2: 'd11' }, { resistance: 2000 }], ['R3', 'resistor', { 1: 'FP15', 2: 'd17' }, { resistance: 4000 }]], [], [['A', 'b5', 'FN5'], ['A', 'b11', 'FN10'], ['A', 'b17', 'FN15'], ['A', 'BP22', 'FP22']]),
+  sources: make(13, 'წყაროების მიმდევრობითი შეერთება', [[V[0], V[1], V[2], { voltage: 1.5 }], ['V2', 'supply', { '+': 'j27', '-': 'FP25' }, { voltage: 3 }]], [], [['V', 'FP6', 'FN6'], ['V', 'g27', 'FP20'], ['V', 'h27', 'FN19']]),
+  capacitor: make(14, 'კონდენსატორი', [V, ['SW1', 'button', { 1: 'f4 e4', 2: 'f6 e6' }], ['R1', 'resistor', { 1: 'c6', 2: 'c11' }, { resistance: 100 }], ['C1', 'capacitor-pol', { '+': 'b11', '-': 'b12' }], ['SW2', 'button', { 1: 'f14 e14', 2: 'f16 e16' }], ['R2', 'resistor', { 1: 'c16', 2: 'c21' }, { resistance: 100 }]],
+    [['FP3', 'a4', RED], ['d11', 'd14', YELLOW], ['a12', 'FN10', BLACK], ['a21', 'FN17', BLACK]], [['V', 'a11', 'FN12']]),
+  rc: make(15, 'დამუხტვის დრო', [VB, ['SW1', 'switch', { 1: 'f4', 2: 'e4' }], ['R1', 'resistor', { 1: 'c4', 2: 'c9' }, { resistance: 47000 }], ['C1', 'capacitor-pol', { '+': 'b9', '-': 'b10' }], ['SW2', 'button', { 1: 'f9 e9', 2: 'f11 e11' }], ['R2', 'resistor', { 1: 'c11', 2: 'c16' }, { resistance: 100 }]],
+    [['BP4', 'j4', RED], ['a10', 'FN8', BLACK], ['a16', 'FN13', BLACK]], [['V', 'a9', 'FN10']]),
+  capjoin: make(16, 'კონდენსატორების შეერთება', [[V[0], V[1], V[2], { voltage: 6 }], ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }], ['C1', 'capacitor-pol', { '+': 'b10', '-': 'b11' }, { capacitance: 1e-4 }], ['C2', 'capacitor-pol', { '+': 'd11', '-': 'd12' }, { capacitance: 2e-4 }]], [['FP5', 'a5', RED], ['a12', 'FN10', BLACK]], [['V', 'a10', 'a11'], ['V', 'c11', 'c12']]),
+  coil: make(17, 'კოჭა', [VB, ['SW1', 'switch', { 1: 'f4', 2: 'e4' }], ['R1', 'resistor', { 1: 'c4', 2: 'c9' }, { resistance: 100 }], ['L1', 'inductor', { 1: 'd9', 2: 'd14' }, { inductance: 10, dcr: 50 }]], [['BP4', 'j4', RED]], [['A', 'a14', 'FN12']]),
+  relay: make(18, 'რელე', [['V1', 'supply', { '+': 'BP1', '-': 'BN1' }], ['SW1', 'switch', { 1: 'f4', 2: 'e4' }], ['K1', 'relay', { A1: 'e12', C1: 'e15', NC1: 'e17', NO1: 'e19', A2: 'f12', C2: 'f15', NC2: 'f17', NO2: 'f19' }], ['R1', 'resistor', { 1: 'h19', 2: 'h24' }, { resistance: 100 }]],
+    [['BP4', 'j4', RED], ['a4', 'a12', GREEN], ['j12', 'BN10', BLACK], ['BP13', 'j15', RED]], [['A', 'j24', 'BN20']]),
+  ac: make(19, 'ცვლადი ძაბვა', [G, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }]], [['FP5', 'a5', RED], ['a10', 'FN8', BLACK]], [['V', 'b5', 'FN5'], ['V~', 'd5', 'FN6']]),
+  filter: make(20, 'დაბალი სიხშირის გამტარი ფილტრი', [G, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }], ['C1', 'capacitor', { 1: 'd10', 2: 'd12' }, { capacitance: 1e-6 }]], [['FP5', 'a5', RED], ['a12', 'FN10', BLACK]], [['V~', 'b5', 'FN5'], ['V~', 'a10', 'FN9']]),
+  photo: make(21, 'ფოტორეზისტორი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 10000 }], ['R2', 'photoresistor', { 1: 'd10', 2: 'd12' }, {}, 2]], [['FP5', 'a5', RED], ['a12', 'FN10', BLACK]], [['V', 'a10', 'FN9']]),
+  diode: make(22, 'დიოდი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 330 }], ['D1', 'diode', { A: 'd10', K: 'd13' }]], [['FP5', 'a5', RED]], [['V', 'a10', 'b13'], ['A', 'a13', 'FN11']]),
+  rectifier: make(23, 'გამმართველი', [['G1', 'generator', { '+': 'FP1', '-': 'FN1' }, { amplitude: 10 }], ['D1', 'diode', { A: 'c5', K: 'c8' }], ['C1', 'capacitor-pol', { '+': 'b8', '-': 'b9' }], ['R1', 'resistor', { 1: 'd8', 2: 'd13' }, { resistance: 1000 }]], [['FP5', 'a5', RED], ['a9', 'FN7', BLACK], ['a13', 'FN11', BLACK]], [['V', 'a8', 'FN9'], ['V~', 'e8', 'FN10']]),
+  transistor: make(24, 'ტრანზისტორი', [V, ['RV1', 'potentiometer', { 1: 'c4', W: 'c5', 2: 'c6' }, {}, 0.6], ['R1', 'resistor', { 1: 'b7', 2: 'b12' }, { resistance: 47000 }], ['Q1', 'npn', { E: 'a11', B: 'a12', C: 'a13' }], ['D1', 'led', { A: 'e17', K: 'e15' }], ['R2', 'resistor', { 1: 'FP17', 2: 'd17' }, { resistance: 220 }]],
+    [['FP4', 'a6', RED], ['a4', 'FN3', BLACK], ['b11', 'FN10', BLACK]], [['A', 'd5', 'd7'], ['A', 'b15', 'b13']]),
 } satisfies Record<string, Project>;
+// მეორე წყარო დაფის მარჯვნივ დგას
+circuits.sources.parts[1].at = [69, 0];
 export type CircuitId = keyof typeof circuits;

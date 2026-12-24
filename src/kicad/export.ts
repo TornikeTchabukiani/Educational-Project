@@ -56,7 +56,7 @@ export function toKicad(p: Project, name: string): Record<string, string> {
   const symbols = parts.map((part) => {
     const d = defOf(part.def), { x, y } = part.sch;
     const horizontal = d.place.kind === 'rigid' && d.pins.length === 2, left = d.id === 'potentiometer';
-    const text = (dy: number) => (horizontal ? `${x} ${round(y - 6.35 + dy)} 0` : `${round(x + (left ? -2.54 : 5.08))} ${round(y - 1.27 + dy)} 0`);
+    const text = (dy: number) => (horizontal ? `${x} ${round(y - 6.35 + dy)} 0` : `${round(x + (left ? -2.54 : d.id === 'relay' ? 16.51 : 5.08))} ${round(y - 1.27 + dy)} 0`);
     const j = horizontal ? '' : ` (justify ${left ? 'right' : 'left'})`;
     const prop = (k: string, v: string, at: string, hide = false) => `(property ${q(k)} ${q(v)} (at ${at}) ${font(hide ? ' (hide yes)' : j)})`;
     const o = `${x} ${y} 0`;

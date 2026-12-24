@@ -1,6 +1,6 @@
 import { newId } from './uuid';
-import type { ComponentDef, Jumper, Net, Part, Project } from './types';
-import { defOf } from './library';
+import type { ComponentDef, Jumper, Net, Part, Point, Project } from './types';
+import { defOf, isSource } from './library';
 
 /**
  * 400-ხვრელიანი სამაკეტო დაფა, ზომები მილიმეტრებში.
@@ -100,11 +100,37 @@ export function occupied(p: Project, except?: string): Map<string, string> {
   return m;
 }
 
-/** კვების ბლოკის სადენები თავიდან თავისუფალ კვების ზოლებში ჩაჯდება. */
-export function defaultLeads(p: Project): Part['board'] | undefined {
-  const used = occupied(p), free = (r: string) => holes.find((h) => h.strip === r && !used.has(h.id))?.id;
-  const plus = free('FP') ?? free('BP'), minus = free('FN') ?? free('BN');
-  return plus && minus ? { '+': [plus], '-': [minus] } : undefined;
+/** წყაროს სადენები მოწყობილობასთან ყველაზე ახლო თავისუფალ ზოლებში ჯდება. ორი წყარო ერთ ზოლზე თავისით არ ერთდება. */
+export function defaultLeads(p: Project, at: Point = HOME): Part['board'] | undefined {
+  const used = occupied(p), fed = new Set(p.parts.filter((q) => isSource(q.def)).flatMap((q) => Object.values(q.board).flat().map(stripOf))), busy = new Set([...used.keys()].map(stripOf));
+  const near = (list: Hole[]) => list.sort((a, b) => Math.abs(a.x - at[0]) - Math.abs(b.x - at[0]) || a.x - b.x);
+  const rail = (r: string) => (fed.has(r) ? undefined : near(holes.filter((h) => h.strip === r && !used.has(h.id)))[0]?.id), back = at[1] < 0;
+  const row = (r: string) => near(holes.filter((h) => h.id[0] === r && !busy.has(h.strip))).slice(0, 2).sort((a, b) => b.x - a.x).map((h) => h.id);
+  const pairs = [[rail('FP'), rail('FN')], [rail('BP'), rail('BN')]]; if (back) pairs.reverse();
+  for (const [a, b] of [...pairs, row(back ? 'j' : 'a'), row(back ? 'a' : 'j')]) if (a && b) return { '+': [a], '-': [b] };
+  return undefined;
+}
+/** დაფის გარშემო ადგილები მოწყობილობებისთვის; პირველი ყოველთვის დაფის მარცხნივაა. */
+const spots: Point[] = [[-67, 0], [69, 0], [-22, 68], [28, 68], [-22, -68], [28, -68], [-67, 68], [69, 68], [-67, -68], [69, -68]];
+export const HOME = spots[0];
+export function freeSpot(p: Project): Point {
+  const taken = p.parts.filter((q) => isSource(q.def)).map((q) => q.at ?? HOME);
+  return spots.find(([x, z]) => taken.every(([a, b]) => Math.hypot(a - x, b - z) > 40)) ?? [-67 - 45 * (taken.length - spots.length + 1), 0];
+}
+
+/** მოღუნვის ახალი წერტილის ადგილი სიაში: იმ მონაკვეთში, რომელთანაც ყველაზე ახლოსაა. */
+export function bendIndex(start: Point, via: Point[], end: Point, q: Point): number {
+  const line = [start, ...via, end]; let best = 0, d = Infinity;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [a, b] = [line[i], line[i + 1]], ux = b[0] - a[0], uz = b[1] - a[1], k = Math.max(0, Math.min(1, ((q[0] - a[0]) * ux + (q[1] - a[1]) * uz) / (ux * ux + uz * uz || 1))), e = Math.hypot(a[0] + k * ux - q[0], a[1] + k * uz - q[1]);
+    if (e < d) { d = e; best = i; }
+  }
+  return best;
+}
+/** მეზობელ წერტილს თითქმის გასწვრივ დადებული წერტილი ზუსტად სწორდება, რომ სადენი მართი კუთხით გავიდეს. */
+export function alignBend(q: Point, near: Point[]): Point {
+  const snap = (v: number, k: 0 | 1) => near.map((n) => n[k]).find((n) => Math.abs(n - v) < 1.3) ?? v;
+  return [Math.round(snap(q[0], 0) * 100) / 100, Math.round(snap(q[1], 1) * 100) / 100];
 }
 
 /** ჯდება თუ არა კომპონენტი: ხვრელები თავისუფალია და ფეხები საკმარისად სწვდება. */
@@ -131,7 +157,7 @@ export function connections(p: Project): Connections {
   for (const j of p.jumpers) u.join(stripOf(j.from), stripOf(j.to));
   for (const q of p.parts) for (const list of Object.values(q.board)) for (const h of list.slice(1)) u.join(stripOf(h), stripOf(list[0]));
   const names = new Map<string, string>();
-  const supply = p.parts.find((q) => q.def === 'supply');
+  const supply = p.parts.find((q) => q.def === 'supply') ?? p.parts.find((q) => isSource(q.def));
   if (supply) { names.set(u.find(stripOf(supply.board['-'][0])), 'GND'); const plus = u.find(stripOf(supply.board['+'][0])); if (!names.has(plus)) names.set(plus, 'VCC'); }
   const nets = new Map<string, Net>();
   let n = 1;
@@ -172,4 +198,4 @@ export function compareBoard(p: Project): BoardIssue[] {
 }
 
 export const wireColors = ['#c62f2f', '#22262b', '#2463b5', '#2f8f45', '#e0a11b', '#e2711d', '#7a3f98', '#f2f2ee'];
-export const newJumper = (from: string, to: string, color: string): Jumper => ({ uuid: newId(), from, to, color });
+export const newJumper = (from: string, to: string, color: string, via: Point[] = []): Jumper => ({ uuid: newId(), from, to, color, ...(via.length ? { via } : {}) });

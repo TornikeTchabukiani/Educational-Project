@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { holeOf } from '../model/board';
-import { ledColors } from '../model/library';
-import type { Jumper, Part } from '../model/types';
+import { waveAt } from '../engine/circuit';
+import { holeOf, HOME } from '../model/board';
+import { eng, isSource, ledColors } from '../model/library';
+import type { Jumper, Part, Point } from '../model/types';
 
 /** დაფის სისქე; ყველა ზომა მილიმეტრებშია. */
 export const H = 8.5;
@@ -200,36 +201,117 @@ function tact(pins: V3[]) {
   return g;
 }
 export interface SupplyState { v: number; i: number; on: boolean; limiting: boolean }
-/** ლაბორატორიული კვების ბლოკი დაფის მარცხნივ. ზედხედში წინა პანელი ზემოთ იყურება. */
-function supply(p: Part, pose: Pose) {
-  const g = new THREE.Group(), box3 = new THREE.Group(), WX = 38, HY = 46, DZ = 24;
+/** სადენის გზა მოღუნვის წერტილებით; კუთხეები მომრგვალებულია. */
+function bentPath(points: V3[], radius = 2.6) {
+  const path = new THREE.CurvePath<V3>(); let from = points[0];
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i], next = points[i + 1];
+    if (!next) { if (from.distanceTo(p) > 1e-3) path.add(new THREE.LineCurve3(from, p)); break; }
+    const a = from.clone().sub(p), b = next.clone().sub(p), r = Math.min(radius, a.length() * 0.49, b.length() * 0.49);
+    if (r < 0.05) continue;
+    const p1 = p.clone().addScaledVector(a.normalize(), r), p2 = p.clone().addScaledVector(b.normalize(), r);
+    path.add(new THREE.LineCurve3(from, p1)); path.add(new THREE.QuadraticBezierCurve3(p1, p, p2)); from = p2;
+  }
+  return path;
+}
+const tube = (path: THREE.Curve<V3>, r: number, color: string, per = 0.7) => mesh(new THREE.TubeGeometry(path, Math.min(400, Math.max(24, Math.ceil(path.getLength() / per))), r, 8), mat(color, 0.45));
+const lay = (q: Point, y: number) => new THREE.Vector3(q[0], H + y, q[1]);
+
+/** წყაროს სადენი მომჭერიდან ხვრელამდე. მონიშვნისთვის და მოღუნვისთვის ახსოვს, რომელ კონტაქტს ეკუთვნის. */
+function cord(g: THREE.Group, p: Part, pin: string, from: V3, out: V3, color: string) {
+  (g.userData.posts ??= {})[pin] = [out.x, out.z] satisfies Point;
+  if (!p.board[pin]?.length) return;
+  const to = at(p.board[pin][0]), via = p.via?.[pin] ?? [], peak = up(to, 7 + from.distanceTo(to) * 0.06);
+  const path = via.length ? bentPath([from, out, ...via.map((q) => lay(q, 4)), up(to, 4), under(to)]) : new THREE.CatmullRomCurve3([from, out, out.clone().lerp(peak, 0.6), peak, up(to, 1), under(to)], false, 'catmullrom', 0.35);
+  const m = tube(path, 0.75, color, 1); m.userData.pin = pin; g.add(m);
+}
+const RED = '#c62f2f', BLACK = '#22262b';
+/** ხელსაწყოს კორპუსი ეკრანით. ზედხედში წინა პანელი ზემოთ იყურება. */
+function bench(p: Part, pose: Pose, size: [number, number], knobs: [number, number][], paint: (q: CanvasRenderingContext2D, s: SupplyState) => void) {
+  const g = new THREE.Group(), body = new THREE.Group(), [WX, HY] = size, DZ = 24, [x0, z0] = p.at ?? HOME;
   const shell = mesh(box(WX, HY, DZ), mat('#dfe3e1', 0.55)), panel = mesh(box(WX - 2, HY - 2, 0.8), mat('#2c3533', 0.6)); shell.position.z = -DZ / 2; panel.position.z = 0.4;
   const c = document.createElement('canvas'); c.width = 544; c.height = 360;
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const screen = mesh(new THREE.PlaneGeometry(32, 21.2), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); screen.position.set(0, 9.5, 0.85);
-  const draw = (s: SupplyState) => {
-    const q = c.getContext('2d')!; q.fillStyle = '#0b1311'; q.fillRect(0, 0, 544, 360); q.textBaseline = 'middle';
-    const row = (y: number, text: string, unit: string, color: string) => { q.fillStyle = color; q.textAlign = 'right'; q.font = '700 112px ui-monospace, Consolas, "DejaVu Sans Mono", monospace'; q.fillText(text, 440, y); q.font = '600 62px sans-serif'; q.textAlign = 'left'; q.fillText(unit, 460, y + 8); };
-    row(80, s.v.toFixed(2), 'V', s.on ? '#ff5a45' : '#8d3a30'); row(200, s.i.toFixed(3), 'A', s.on ? '#5fe08d' : '#357a4e');
-    const lamp = (x: number, text: string, on: boolean, color: string) => { q.fillStyle = on ? color : '#2a3633'; q.beginPath(); q.roundRect(x, 282, 116, 56, 10); q.fill(); q.fillStyle = on ? '#0b1311' : '#6f827c'; q.textAlign = 'center'; q.font = '700 38px sans-serif'; q.fillText(text, x + 58, 312); };
-    lamp(28, 'CV', s.on && !s.limiting, '#5fe08d'); lamp(156, 'CC', s.on && s.limiting, '#ffb13d'); q.fillStyle = '#9fb3ac'; q.textAlign = 'right'; q.font = '500 34px sans-serif'; q.fillText(`max ${Number(p.params.current.toPrecision(3))} A`, 520, 312);
+  const screen = mesh(new THREE.PlaneGeometry(32, 21.2), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); screen.position.set(0, HY / 2 - 13.5, 0.85);
+  const draw = (s: SupplyState) => { const q = c.getContext('2d')!; q.fillStyle = '#0b1311'; q.fillRect(0, 0, 544, 360); q.textBaseline = 'middle'; paint(q, s); t.needsUpdate = true; };
+  draw({ v: p.params.voltage ?? 0, i: 0, on: false, limiting: false });
+  body.add(shell, panel, screen);
+  for (const [x, share] of knobs) { const k = new THREE.Group(), b = mesh(cyl(4.2, 4.5), mat('#c9cfcc', 0.4, 0.3)), m = mesh(box(0.8, 0.3, 3.4), mat(RED)); m.position.set(0, 2.3, -1.9); k.add(b, m); k.rotation.order = 'ZXY'; k.rotation.x = Math.PI / 2; k.rotation.y = (0.5 - share) * 4.7; k.position.set(x, 16 - HY / 2, 3); body.add(k); }
+  const posts: Record<string, V3> = {};
+  for (const [pin, x, color] of [['-', -9, '#1d1f22'], ['+', 9, RED]] as const) { const b = mesh(cyl(2.3, 5), mat(color, 0.45)); b.rotation.x = Math.PI / 2; b.position.set(x, 6 - HY / 2, 3); body.add(b); posts[pin] = new THREE.Vector3(x, 6 - HY / 2, 5.5); }
+  if (pose === 'top') { body.rotation.x = -Math.PI / 2; body.position.set(x0, 6, z0); shell.scale.z = 0.24; shell.position.z = -2.9; } else body.position.set(x0, HY / 2, z0 + 4);
+  g.add(body); body.updateMatrixWorld(true);
+  for (const [pin, color] of [['-', BLACK], ['+', RED]] as const) { const from = posts[pin].clone().applyMatrix4(body.matrixWorld); cord(g, p, pin, from, from.clone().add(pose === 'top' ? new THREE.Vector3(1, 3, 6) : new THREE.Vector3(2, -2, 12)), color); }
+  g.userData.display = draw;
+  return g;
+}
+const lamp = (q: CanvasRenderingContext2D, x: number, text: string, on: boolean, color: string) => { q.fillStyle = on ? color : '#2a3633'; q.beginPath(); q.roundRect(x, 282, 116, 56, 10); q.fill(); q.fillStyle = on ? '#0b1311' : '#6f827c'; q.textAlign = 'center'; q.font = '700 38px sans-serif'; q.fillText(text, x + 58, 312); };
+const supply = (p: Part, pose: Pose) => bench(p, pose, [38, 46], [[-9, p.params.voltage / 30], [9, p.params.current / 3]], (q, s) => {
+  const row = (y: number, text: string, unit: string, color: string) => { q.fillStyle = color; q.textAlign = 'right'; q.font = '700 112px ui-monospace, Consolas, "DejaVu Sans Mono", monospace'; q.fillText(text, 440, y); q.font = '600 62px sans-serif'; q.textAlign = 'left'; q.fillText(unit, 460, y + 8); };
+  row(80, s.v.toFixed(2), 'V', s.on ? '#ff5a45' : '#8d3a30'); row(200, s.i.toFixed(3), 'A', s.on ? '#5fe08d' : '#357a4e');
+  lamp(q, 28, 'CV', s.on && !s.limiting, '#5fe08d'); lamp(q, 156, 'CC', s.on && s.limiting, '#ffb13d'); q.fillStyle = '#9fb3ac'; q.textAlign = 'right'; q.font = '500 34px sans-serif'; q.fillText(`max ${Number(p.params.current.toPrecision(3))} A`, 520, 312);
+});
+const generator = (p: Part, pose: Pose) => bench(p, pose, [38, 46], [[-9, Math.log10(p.params.frequency / 0.1) / 6], [9, p.params.amplitude / 10]], (q, s) => {
+  const { shape, frequency: f, amplitude, offset, duty } = p.params, c = s.on ? '#5fd0ff' : '#33708a', mid = 105, k = 70;
+  q.strokeStyle = '#1d322d'; q.lineWidth = 3; q.beginPath(); q.moveTo(24, mid); q.lineTo(520, mid); q.stroke();
+  q.strokeStyle = c; q.lineWidth = 9; q.lineJoin = 'round'; q.beginPath(); for (let x = 0; x <= 480; x += 2) q.lineTo(32 + x, mid - k * waveAt({ shape, f: 1, amp: amplitude ? 1 : 0, duty }, x / 240)); q.stroke();
+  q.fillStyle = c; q.textAlign = 'left'; q.font = '700 72px ui-monospace, Consolas, "DejaVu Sans Mono", monospace'; q.fillText(eng(f, 'Hz'), 30, 236);
+  q.fillStyle = '#9fb3ac'; q.font = '600 40px sans-serif'; q.fillText(`${eng(amplitude, 'V')}${offset ? `   ${offset > 0 ? '+' : '−'}${eng(Math.abs(offset), 'V')}` : ''}`, 30, 318);
+});
+/** ელემენტები და ბატარეები მაგიდაზე დევს, ნამდვილი ზომით. */
+function cells(p: Part) {
+  const g = new THREE.Group(), [x, z] = p.at ?? HOME, base = new THREE.Group(); base.position.set(x, 0, z); g.add(base);
+  const steel = () => mat('#d5d8da', 0.25, 0.9), ends: Record<'+' | '-', V3> = { '+': new THREE.Vector3(), '-': new THREE.Vector3() };
+  const print = (w: number, h: number, bg: string, fg: string, lines: [string, number, number][]) => mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.45, map: texture(Math.round(w * 14), Math.round(h * 14), (q) => { q.fillStyle = bg; q.fillRect(0, 0, w * 14, h * 14); q.fillStyle = fg; q.textAlign = 'center'; q.textBaseline = 'middle'; for (const [text, y, px] of lines) { q.font = `700 ${px}px sans-serif`; q.fillText(text, w * 7, y * h * 14); } }) }));
+  /** ცილინდრული ელემენტი z ღერძის გასწვრივ; პლიუსი dir მხარესაა. */
+  const round = (cx: number, r: number, len: number, dir: 1 | -1, body: string, cap: string, name: string) => {
+    const c = new THREE.Group(), main = mesh(cyl(r, len * 0.72, 36), mat(body, 0.35, 0.2)), top = mesh(cyl(r, len * 0.28, 36), mat(cap, 0.3, 0.6)), nub = mesh(cyl(r * 0.36, 1.6), steel());
+    main.position.y = -len * 0.14; top.position.y = len * 0.36; nub.position.y = len / 2 + 0.7; c.add(main, top, nub);
+    c.rotation.x = (dir * Math.PI) / 2; c.position.set(cx, r + 1.6, 0);
+    const tag = print(r * 1.1, len * 0.5, body, '#f4f4f2', [['+', dir > 0 ? 0.9 : 0.1, r * 9], [name, 0.42, r * 4.6], ['−', dir > 0 ? 0.08 : 0.92, r * 9]]); tag.position.set(cx, 2 * r + 1.7, -dir * len * 0.1); base.add(c, tag);
+  };
+  const tray = (w: number, d: number) => { const b = mesh(box(w, 5, d), mat('#23272a', 0.7)); b.position.y = 2.5; base.add(b); for (const s of [-1, 1]) { const e = mesh(box(w, 11, 1.8), mat('#23272a', 0.7)); e.position.set(0, 5.5, s * (d / 2 - 0.9)); base.add(e); } };
+  let color: [string, string] = [RED, BLACK];
+  if (p.def === 'cell-aa') {
+    const n = p.params.count, w = n * 15.4 + 3; tray(w, 58);
+    for (let i = 0; i < n; i++) round((i - (n - 1) / 2) * 15.4, 7.1, 50, i % 2 ? 1 : -1, '#2a2d31', '#c98b3c', 'AA');
+    ends['-'].set(-w / 2 + 3, 6, 29); ends['+'].set(w / 2 - 3, 6, 29);
+  } else if (p.def === 'cell-liion') { tray(22, 75); round(0, 9.2, 65, -1, '#2f7d5b', '#3f9a72', '18650'); ends['-'].set(-6, 6, 37.5); ends['+'].set(6, 6, 37.5); }
+  else if (p.def === 'battery-9v') {
+    const b = mesh(box(26.5, 17, 46), mat('#23272a', 0.4)), band2 = mesh(box(26.6, 17.1, 12), mat('#c98b3c', 0.3, 0.5)), clip = mesh(box(24, 13, 3), mat('#17181a', 0.7)); b.position.y = band2.position.y = clip.position.y = 8.6; band2.position.z = 17.1; clip.position.z = 26.2;
+    const tag = print(22, 26, '#23272a', '#f4f4f2', [['9 V', 0.5, 120]]); tag.position.set(0, 17.2, -4); base.add(b, band2, clip, tag);
+    for (const [q, dx] of [['−', -6.5], ['+', 6.5]] as const) { const t = print(6, 6, '#c98b3c', '#17181a', [[q, 0.5, 80]]); t.position.set(dx, 17.25, 17); base.add(t); }
+    ends['-'].set(-6.5, 9, 28); ends['+'].set(6.5, 9, 28);
+  } else {
+    const hold = mesh(box(23, 3, 23), mat('#23272a', 0.7)), coin = mesh(cyl(10, 3.2, 48), steel()); hold.position.y = 1.5; coin.position.y = 4.4;
+    const tag = print(11, 11, '#cfd3d6', '#3a4044', [['+', 0.3, 80], ['CR2032', 0.68, 34]]); tag.position.y = 6.1; const strap = mesh(box(4, 0.5, 9), steel()); strap.position.set(6, 6.4, 8);
+    base.add(hold, coin, tag, strap); ends['-'].set(-6, 3, 11.5); ends['+'].set(6, 4, 11.5);
+  }
+  base.updateMatrixWorld(true);
+  for (const [pin, c] of [['-', color[1]], ['+', color[0]]] as const) { const from = ends[pin].applyMatrix4(base.matrixWorld); cord(g, p, pin, from, from.clone().add(new THREE.Vector3(0, 1, 5)), c); }
+  return g;
+}
+/** DIP რელე. ხუფზე დახატული სქემა აჩვენებს, რომელ მხარეს დგას კონტაქტი. */
+function relay(p: Part) {
+  const g = new THREE.Group(), body = new THREE.Group(), h = (k: string) => at(p.board[k][0]), a1 = h('A1'), all = ['A1', 'C1', 'NC1', 'NO1', 'A2', 'C2', 'NC2', 'NO2'].map(h);
+  const along = h('NO1').sub(a1).normalize(), across = h('A2').sub(a1).normalize(), mid = h('NO1').lerp(h('A2'), 0.5);
+  const shell = mesh(box(20.5, 9.5, 5.6), mat('#2b5673', 0.4)); shell.position.y = 5.6; body.add(shell);
+  const c = document.createElement('canvas'); c.width = 820; c.height = 224; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  let last = -1;
+  const draw = (on: number) => {
+    if (on === last) return; last = on;
+    const q = c.getContext('2d')!, X = (n: number) => 54 + n * 101.6; q.fillStyle = '#2b5673'; q.fillRect(0, 0, 820, 224); q.lineWidth = 9; q.lineCap = 'round'; q.strokeStyle = '#f1f5f6';
+    const line = (...v: number[]) => { q.beginPath(); for (let i = 0; i < v.length; i += 2) q.lineTo(v[i], v[i + 1]); q.stroke(); };
+    line(X(0), 6, X(0), 62); line(X(0), 218, X(0), 162); q.fillStyle = on ? '#ff9d2e' : '#2b5673'; q.fillRect(X(0) - 34, 62, 68, 100); q.strokeRect(X(0) - 34, 62, 68, 100);
+    for (const s of [1, -1]) { const y = (v: number) => (s > 0 ? 224 - v : v); line(X(3), y(6), X(3), y(34)); line(X(5), y(6), X(5), y(40)); line(X(7), y(6), X(7), y(40)); q.strokeStyle = on ? '#ffb14d' : '#f1f5f6'; line(X(3), y(34), X(3), y(74), on ? X(6.9) : X(4.95), on ? y(52) : y(52)); q.strokeStyle = '#f1f5f6'; }
     t.needsUpdate = true;
   };
-  draw({ v: p.params.voltage, i: 0, on: false, limiting: false });
-  box3.add(shell, panel, screen);
-  const knob = (x: number, share: number) => { const k = new THREE.Group(), b = mesh(cyl(4.2, 4.5), mat('#c9cfcc', 0.4, 0.3)), m = mesh(box(0.8, 0.3, 3.4), mat('#c62f2f')); m.position.set(0, 2.3, -1.9); k.add(b, m); k.rotation.order = 'ZXY'; k.rotation.x = Math.PI / 2; k.rotation.y = (0.5 - share) * 4.7; k.position.set(x, -7, 3); box3.add(k); };
-  knob(-9, p.params.voltage / 30); knob(9, p.params.current / 3);
-  const posts: Record<string, V3> = {};
-  for (const [pin, x, color] of [['-', -9, '#1d1f22'], ['+', 9, '#c62f2f']] as const) { const b = mesh(cyl(2.3, 5), mat(color, 0.45)); b.rotation.x = Math.PI / 2; b.position.set(x, -17, 3); box3.add(b); posts[pin] = new THREE.Vector3(x, -17, 5.5); }
-  if (pose === 'top') { box3.rotation.x = -Math.PI / 2; box3.position.set(-67, 6, 0); shell.scale.z = 0.24; shell.position.z = -2.9; } else box3.position.set(-68, HY / 2, 4);
-  g.add(box3); box3.updateMatrixWorld(true);
-  for (const [pin, color] of [['-', '#22262b'], ['+', '#c62f2f']] as const) {
-    if (!p.board[pin]?.length) continue;
-    const from = posts[pin].clone().applyMatrix4(box3.matrixWorld), to = at(p.board[pin][0]), out = from.clone().add(pose === 'top' ? new THREE.Vector3(1, 3, 6) : new THREE.Vector3(2, -2, 12));
-    const peak = up(to, 7 + from.distanceTo(to) * 0.06);
-    g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([from, out, out.clone().lerp(peak, 0.6), peak, up(to, 1), under(to)], false, 'catmullrom', 0.35), 60, 0.75, 8), mat(color, 0.45)));
-  }
-  g.userData.display = draw;
+  draw(0);
+  const lid = mesh(new THREE.PlaneGeometry(20.4, 5.5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); lid.position.y = 10.37; body.add(lid);
+  // ტექსტურის ქვედა კიდე პირველი რიგის ფეხებისკენაა
+  body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, Y.clone(), across.clone().negate())); body.position.copy(up(mid, 0));
+  for (const q of all) g.add(wire([under(q), up(q, 1.6), up(q, 1.6).lerp(up(mid, 1.6).add(q.clone().sub(mid).projectOnVector(along)), 0.35)], 0.34, lead()));
+  g.add(body); g.userData.control = draw;
   return g;
 }
 
@@ -237,18 +319,19 @@ function supply(p: Part, pose: Pose) {
 const marks: Record<string, Record<string, [string, string]>> = {
   supply: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, led: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, diode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, 'capacitor-pol': { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] },
   npn: { E: ['E', '#2b4c7e'], B: ['B', '#7a4a12'], C: ['C', '#2b4c7e'] }, pnp: { E: ['E', '#2b4c7e'], B: ['B', '#7a4a12'], C: ['C', '#2b4c7e'] }, nmos: { S: ['S', '#2b4c7e'], G: ['G', '#7a4a12'], D: ['D', '#2b4c7e'] },
+  relay: { A1: ['', '#7a4a12'], A2: ['', '#7a4a12'], C1: ['C', '#2b4c7e'], C2: ['C', '#2b4c7e'], NO1: ['NO', '#2f8f45'], NO2: ['NO', '#2f8f45'], NC1: ['NC', '#7a3f98'], NC2: ['NC', '#7a3f98'] },
   potentiometer: { 1: ['1', '#2b4c7e'], W: ['W', '#7a4a12'], 2: ['2', '#2b4c7e'] },
 };
 const markMaps = new Map<string, THREE.Texture>();
 function markTexture(text: string, color: string) {
   const key = text + color; let t = markMaps.get(key);
-  if (!t) markMaps.set(key, (t = texture(96, 96, (g) => { g.beginPath(); g.arc(48, 48, 46, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(48, 48, 40, 0, 7); g.fillStyle = color; g.fill(); g.fillStyle = '#fff'; g.font = '700 62px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; if (text) g.fillText(text, 48, 51); })));
+  if (!t) markMaps.set(key, (t = texture(96, 96, (g) => { g.beginPath(); g.arc(48, 48, 46, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(48, 48, 40, 0, 7); g.fillStyle = color; g.fill(); g.fillStyle = '#fff'; g.font = `700 ${text.length > 1 ? 44 : 62}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (text) g.fillText(text, 48, 51); })));
   return t;
 }
 function pinMarks(p: Part, pose: Pose) {
   const g = new THREE.Group();
   for (const [pin, list] of Object.entries(p.board)) for (const h of list) {
-    const [text, color] = marks[p.def]?.[pin] ?? ['', '#6d7a75'], r = text ? 1.35 : 0.75;
+    const [text, color] = (isSource(p.def) ? marks.supply : marks[p.def])?.[pin] ?? ['', '#6d7a75'], r = text ? 1.35 : 0.75;
     const m = mesh(new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: markTexture(text, color), transparent: true, depthTest: pose === 'angle', toneMapped: false }), at(h, 0.09));
     m.renderOrder = 4; m.userData.mark = true; g.add(m);
   }
@@ -260,6 +343,9 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true): THREE.Gr
   const g = ((): THREE.Group => {
     switch (p.def) {
       case 'supply': return supply(p, pose);
+      case 'generator': return generator(p, pose);
+      case 'cell-aa': case 'cell-coin': case 'cell-liion': case 'battery-9v': return cells(p);
+      case 'relay': return relay(p);
       case 'resistor': return resistor(p, h('1'), h('2'));
       case 'potentiometer': return pot(h('1'), h('W'), h('2'));
       case 'photoresistor': return photo(h('1'), h('2'), pose);
@@ -279,9 +365,16 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true): THREE.Gr
   if (marked) g.add(pinMarks(p, pose));
   return finish(g, p.uuid);
 }
-export function makeJumper(j: Jumper): THREE.Group {
+/** open: სადენი ჯერ არ არის დასრულებული და ბოლო მოღუნვის წერტილთან ჩერდება. */
+export function makeJumper(j: Jumper & { open?: boolean }): THREE.Group {
   const a = at(j.from), b = at(j.to), h = 2.5 + a.distanceTo(b) * 0.16, m = mat(j.color, 0.45), g = new THREE.Group();
   const q = (t: number, y: number) => up(a, y).lerp(up(b, y), t);
+  if (j.via?.length) {
+    // სხვადასხვა სადენი ოდნავ სხვადასხვა სიმაღლეზე დევს, რომ გადაკვეთისას ერთმანეთში არ გაიაროს
+    const y = 2 + ([...j.uuid].reduce((s, c) => s + c.charCodeAt(0), 0) % 4) * 0.75;
+    g.add(tube(bentPath([under(a), up(a, y), ...j.via.map((v) => lay(v, y)), ...(j.open ? [] : [up(b, y), under(b)])]), 0.62, j.color));
+    return finish(g, j.uuid);
+  }
   const curve = new THREE.CatmullRomCurve3([under(a), up(a, 1), q(0.12, h * 0.8), q(0.5, h), q(0.88, h * 0.8), up(b, 1), under(b)], false, 'catmullrom', 0.4);
   g.add(mesh(new THREE.TubeGeometry(curve, 36, 0.62, 8), m));
   return finish(g, j.uuid);

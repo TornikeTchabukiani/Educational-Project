@@ -105,15 +105,46 @@ describe('ხელსაწყოები და დაზიანება',
   it('რამდენიმე ამპერმეტრი ერთსა და იმავე დენს აჩვენებს', () => { const [a, b] = [...run(circuits.current, 0.1).meters().values()]; expect(a).toBeCloseTo(b!, 8); expect(a!).toBeGreaterThan(0.008); });
   it('მოკლე ჩართვისას კვების ბლოკი დენს ზღუდავს', () => {
     const p = { ...circuits.ohm, instruments: [], jumpers: [{ uuid: 'j', from: 'FP5', to: 'a5', color: '#000000' }, { uuid: 'k', from: 'c5', to: 'c6', color: '#000000' }, { uuid: 'l', from: 'a6', to: 'FN5', color: '#000000' }] };
-    const s = run({ ...p, parts: p.parts.slice(0, 1) }, 0.1); expect(s.limiting || s.readings.get(p.parts[0].uuid)!.i['+'] < -0.49).toBe(true);
+    const s = run({ ...p, parts: p.parts.slice(0, 1) }, 0.1); expect(s.limiting.size === 1 || s.readings.get(p.parts[0].uuid)!.i['+'] < -0.49).toBe(true);
   });
   it('CC რეჟიმი: შუქდიოდი რეზისტორის გარეშეც უვნებელია, თუ დენი 15 mA-ზეა შეზღუდული', async () => {
     const p: Project = { ...circuits.led, parts: circuits.led.parts.map((q) => (q.ref === 'V1' ? { ...q, params: { voltage: 5, current: 0.015 } } : q.ref === 'R1' ? { ...q, params: { ...q.params, resistance: 1 } } : q)) };
-    const s = run(p, 1); expect(s.failures).toEqual([]); expect(s.limiting).toBe(true); expect(s.readings.get(p.parts[2].uuid)!.i.A).toBeCloseTo(0.015, 4);
+    const s = run(p, 1); expect(s.failures).toEqual([]); expect(s.limiting.size).toBe(1); expect(s.readings.get(p.parts[2].uuid)!.i.A).toBeCloseTo(0.015, 4);
     const { els } = build(p), ref = await spice(els, ['.op']), top = els.find((e) => e.k === 'V')!.node.a; expect(Math.abs(s.circuit.voltage(top) / ref.v(top)[0] - 1)).toBeLessThan(0.01);
   });
   it('ოსცილოსკოპი ძაბვასა და დენს ერთად წერს', () => {
     const r1 = circuits.divider.parts[1].uuid, s = run({ ...circuits.divider, instruments: [{ kind: 'scope', uuid: 's', view: 'xy', span: 1, channels: [{ id: 'v', source: 'V', red: 'b10', black: 'FN13' }, { id: 'i', source: 'A', part: r1 }] }] }, 0.2);
     expect(s.trace.t).toHaveLength(200); expect(s.trace.y.get('v')!.at(-1)).toBeCloseTo(3.333, 2); expect(s.trace.y.get('i')!.at(-1)).toBeCloseTo(5 / 3000, 6);
+  });
+});
+
+describe('ცვლადი ძაბვა, რელე და წყაროები', () => {
+  const part = (p: Project, ref: string) => p.parts.find((q) => q.ref === ref)!, run = (s: Simulation, n: number, h = 1e-3) => { for (let i = 0; i < n; i++) s.tick(h); return s; };
+  // ფილტრი თავის ზღვრულ სიხშირეზე: ფაზის და ამპლიტუდის შეცდომა აქ ყველაზე კარგად ჩანს
+  it.each([[0, 'სინუსი'], [1, 'მართკუთხა'], [2, 'სამკუთხა']])('გენერატორი ngspice-თან: %s', async (shape) => {
+    const p: Project = { ...circuits.filter, instruments: [], parts: circuits.filter.parts.map((q) => (q.def === 'generator' ? { ...q, params: { ...q.params, frequency: 159, shape } } : q)) }, { els, con } = build(p), out = con.netOfPin(part(p, 'C1').uuid, '1');
+    const T = 1 / 159, h = T / 40, c = new Circuit(); c.setElements(els); const ref = await spice(els, [`.tran ${T / 400} ${6 * T} 0 ${T / 400} UIC`]), v = ref.v(out);
+    let worst = 0; for (let i = 1; i <= 230; i++) { c.step(h); if (i < 5) continue; const k = ref.time.findIndex((t) => t >= c.time); const f = (c.time - ref.time[k - 1]) / (ref.time[k] - ref.time[k - 1]); worst = Math.max(worst, Math.abs(c.voltage(out) - (v[k - 1] + f * (v[k] - v[k - 1])))); }
+    expect(worst).toBeLessThan(0.05);
+  });
+  it('მულტიმეტრი: საშუალო ნულია, RMS ამპლიტუდა / √2', () => {
+    const s = run(new Simulation(circuits.ac), 400, 5e-4), [dc, ac] = [...s.meters().values()], u = (5 * 1000) / 1050;
+    expect(Math.abs(dc!)).toBeLessThan(0.01); expect(ac! / (u / Math.SQRT2)).toBeCloseTo(1, 2);
+  });
+  it('რელე ირთვება, ითიშება და კოჭის ძაბვა ნაპერწკლით იზღუდება', () => {
+    const relay = part(circuits.relay, 'K1').uuid, s = new Simulation(circuits.relay); run(s, 50); expect(s.relay(relay)).toBe(0);
+    s.update(on(circuits.relay, { SW1: 1 })); run(s, 250); expect(s.relay(relay)).toBe(1); expect([...s.meters().values()][0]).toBeCloseTo(0.05, 3);
+    s.update(circuits.relay); let peak = 0; for (let i = 0; i < 40; i++) { s.tick(1e-3); peak = Math.max(peak, Math.abs(s.holeVoltage('a4'))); } expect(s.relay(relay)).toBe(0); expect(s.stuck).toBe(false); expect(peak).toBeLessThan(400);
+    const p: Project = { ...circuits.coil, instruments: [{ kind: 'scope', uuid: 's', view: 'yt', span: 1, channels: [{ id: 'v', source: 'V', red: 'e4', black: 'FN5' }] }], jumpers: [...circuits.coil.jumpers, { uuid: 'g', from: 'a14', to: 'FN12', color: '#000000' }] }, t = new Simulation(on(p, { SW1: 1 })); run(t, 500); t.update(p); run(t, 5);
+    const spark = Math.min(...t.trace.y.get('v')!.slice(-60)); expect(spark).toBeLessThan(-250); expect(spark).toBeGreaterThan(-400);
+  });
+  it('ელემენტის ძაბვა დატვირთვისას შიდა წინაღობით ეცემა, მოკლე ჩართვისას კი ელემენტი ზიანდება', () => {
+    const cell = (r: number): Project => ({ ...circuits.ohm, instruments: [], jumpers: [...circuits.ohm.jumpers, { uuid: 'g', from: 'a10', to: 'FN10', color: '#000000' }], parts: [{ uuid: 'b', ref: 'BT1', def: 'battery-9v', params: defaults(library.get('battery-9v')!), board: { '+': ['FP1'], '-': ['FN1'] } }, { ...part(circuits.ohm, 'R1'), params: { resistance: r, power: 50 } }] });
+    const s = run(new Simulation(cell(100)), 200), r = s.readings.get('b')!; expect(r.v['+'] - r.v['-']).toBeCloseTo((9 * 100) / 101.7, 3); expect(s.failures).toEqual([]);
+    expect(run(new Simulation(cell(0.1)), 12000).failures.map((f) => f.ref)).toEqual(['BT1']);
+  });
+  it('სწრაფი სიგნალი: სიმულაცია ნაბიჯს თავად აწვრილებს', () => {
+    const p: Project = { ...circuits.ac, parts: circuits.ac.parts.map((q) => (q.def === 'generator' ? { ...q, params: { ...q.params, frequency: 1000 } } : q)) }, s = new Simulation(p); for (let i = 0; i < 40; i++) s.advance(0.016, 0.1);
+    expect([...s.meters().values()][1]! / ((5 * 1000) / 1050 / Math.SQRT2)).toBeCloseTo(1, 2); expect(s.pace).toBeGreaterThan(0.9);
   });
 });

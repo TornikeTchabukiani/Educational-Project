@@ -1,13 +1,17 @@
 import { wireColors } from '../model/board';
-import { defOf, eng, trustLabel, visibleAt } from '../model/library';
+import { defOf, eng, isSource, trustLabel, visibleAt } from '../model/library';
 import type { Jumper, Level, Params, Part, Reading } from '../model/types';
+import type { Detail } from '../engine/simulation';
 import { colorCode } from '../three/parts';
 import { ParamField } from './Num';
 
 interface Props {
-  part?: Part; jumper?: Jumper; reading?: Reading; running: boolean; broken: boolean; level: Level; empty: boolean;
-  onParams(p: Params): void; onControl(v: number): void; onRotate(): void; onRemove(): void; onColor(c: string): void;
+  part?: Part; jumper?: Jumper; reading?: Reading; detail?: Detail; running: boolean; broken: boolean; level: Level; empty: boolean;
+  onParams(p: Params): void; onControl(v: number): void; onRotate(): void; onRemove(): void; onStraighten(): void; onColor(c: string): void;
 }
+
+/** საათები ადამიანისთვის გასაგებ ერთეულში. */
+const lasts = (h: number) => (h > 24 * 365 ? 'წელზე მეტი' : h >= 48 ? `${Math.round(h / 24)} დღე` : h >= 1 ? `${h.toFixed(1)} სთ` : `${Math.max(1, Math.round(h * 60))} წთ`);
 
 export function Control({ part, set }: { part: Part; set: (v: number) => void }) {
   const c = defOf(part.def).control;
@@ -20,8 +24,8 @@ export function Control({ part, set }: { part: Part; set: (v: number) => void })
 
 export function Inspector(p: Props) {
   if (p.jumper) return (
-    <section className="panel"><h2>სადენი</h2><p>აკავშირებს ხვრელებს <b>{p.jumper.from}</b> და <b>{p.jumper.to}</b>. ბოლოები ცალ-ცალკე გადააქვთ.</p>
-      {!p.running && <><div className="colors" role="group" aria-label="ფერი">{wireColors.map((c) => <button key={c} aria-label={`ფერი ${c}`} aria-pressed={p.jumper!.color === c} style={{ background: c }} onClick={() => p.onColor(c)} />)}</div><div className="row"><button onClick={p.onRemove}>წაშლა</button></div></>}
+    <section className="panel"><h2>სადენი</h2><p>აკავშირებს ხვრელებს <b>{p.jumper.from}</b> და <b>{p.jumper.to}</b>. ბოლოები ცალ-ცალკე გადააქვთ. შუაში მოჰკიდეთ და გასწიეთ: სადენი იქ მოიღუნება. მოღუნვის წერტილს ორმაგი დაჭერა შლის.</p>
+      {!p.running && <><div className="colors" role="group" aria-label="ფერი">{wireColors.map((c) => <button key={c} aria-label={`ფერი ${c}`} aria-pressed={p.jumper!.color === c} style={{ background: c }} onClick={() => p.onColor(c)} />)}</div><div className="row">{p.jumper.via?.length ? <button onClick={p.onStraighten}>გასწორება</button> : null}<button onClick={p.onRemove}>წაშლა</button></div></>}
     </section>
   );
   if (!p.part) return (
@@ -30,7 +34,7 @@ export function Inspector(p: Props) {
       <p>მიუახლოვეთ კურსორი ხვრელს: მწვანედ მონიშნული ხვრელები დაფის შიგნით ერთმანეთთანაა შეერთებული.</p>
     </section>
   );
-  const { part, level, reading } = p, d = defOf(part.def), pins = d.pins;
+  const { part, level } = p, reading = p.detail?.reading ?? p.reading, D = p.detail, ac = (x?: number, dc = 0) => x !== undefined && x > 1e-6 && x > Math.abs(dc) * 0.02, d = defOf(part.def), pins = d.pins;
   const params = d.params.filter((q) => visibleAt(q.level, level));
   return (
     <section className="panel">
@@ -40,14 +44,18 @@ export function Inspector(p: Props) {
       <Control part={part} set={p.onControl} />
       {p.running && reading && <dl>
         {pins.length === 2 && <div><dt>ძაბვა</dt><dd>{eng(reading.v[pins[0].id] - reading.v[pins[1].id], 'V')}</dd></div>}
+        {pins.length === 2 && ac(D?.uac, reading.v[pins[0].id] - reading.v[pins[1].id]) && <div><dt>ცვლადი ძაბვა (RMS)</dt><dd>{eng(D!.uac, 'V')}</dd></div>}
         {pins.length === 2 ? <div><dt>დენი</dt><dd>{eng(Math.abs(reading.i[pins[0].id]), 'A')}</dd></div> : pins.map((q) => <div key={q.id}><dt>{q.label}</dt><dd>{eng(reading.v[q.id], 'V')} · {eng(reading.i[q.id], 'A')}</dd></div>)}
-        <div><dt>{part.def === 'supply' ? 'გასცემს' : 'მოიხმარს'}</dt><dd>{eng(Math.abs(reading.power), 'W')}</dd></div>
+        {pins.length === 2 && ac(D?.iac, reading.i[pins[0].id]) && <div><dt>ცვლადი დენი (RMS)</dt><dd>{eng(D!.iac, 'A')}</dd></div>}
+        {part.params.capacity !== undefined && -reading.i['+'] > 1e-6 && <div><dt>ეყოფა დაახლოებით</dt><dd>{lasts(part.params.capacity / -reading.i['+'])}</dd></div>}
+        <div><dt>{isSource(part.def) && reading.power < 0 ? 'გასცემს' : 'მოიხმარს'}</dt><dd>{eng(Math.abs(reading.power), 'W')}</dd></div>
         {level !== 'child' && d.limits.map((l) => { const v = l.value(reading, part.params), m = l.max(part.params); return v < m * 0.005 ? null : <div key={l.label} className={v > m * 1.02 ? 'over' : ''}><dt>დატვირთვა ({l.label.toLowerCase()})</dt><dd>{Math.round((v / m) * 100)}%</dd></div>; })}
       </dl>}
-      {params.map((q) => <ParamField key={part.uuid + q.key} def={q} value={part.params[q.key]} presets={q.level === 'child'} slider={d.place.kind === 'leads'} set={(v) => p.onParams({ ...part.params, [q.key]: v })} />)}
+      {params.map((q) => <ParamField key={part.uuid + q.key} def={q} value={part.params[q.key]} presets={q.level === 'child'} slider={part.def === 'supply' || part.def === 'generator'} set={(v) => p.onParams({ ...part.params, [q.key]: v })} />)}
       {part.def === 'resistor' && <p className="bands" aria-hidden="true">{colorCode(part.params.resistance).map((c, i) => <i key={i} style={{ background: c }} />)}</p>}
       {level !== 'child' && <p className="fine">{pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id} (${part.board[q.id][0]})`).join(', ')}.</>}{level === 'pro' && <><br />მოდელი: {trustLabel[d.trust]}. {d.source}.</>}</p>}
-      {!p.running && <div className="row">{d.place.kind !== 'leads' && <button onClick={p.onRotate} title="R">შემობრუნება</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
+      {!p.running && isSource(part.def) && <p className="fine">მოწყობილობა მაუსით გადააქვთ. სადენს შუაში მოჰკიდეთ და მოიღუნება.</p>}
+      {!p.running && <div className="row">{part.via && <button onClick={p.onStraighten}>სადენების გასწორება</button>}{d.place.kind !== 'leads' && <button onClick={p.onRotate} title="R">შემობრუნება</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
     </section>
   );
 }

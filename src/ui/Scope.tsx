@@ -31,14 +31,25 @@ export function cut(trace: Trace, span: number, channels: Channel[]) {
   return { t: trace.t.slice(from), y: channels.map((c) => trace.y.get(c.id)?.slice(from) ?? []), start: Math.max(0, end - span) };
 }
 
-export function ScopeScreen({ scope, trace, speed }: { scope: ScopeModel; trace: Trace; speed: number }) {
+/** მეორდება თუ არა სიგნალი: მაშინ სურათი პირველი არხის ზრდის მომენტიდან იწყება და ეკრანზე გაჩერებული ჩანს. */
+function steady(trace: Trace, span: number, channels: Channel[]) {
+  const long = cut(trace, span * 2.2, channels), q = stats(long.t, long.y[0] ?? []);
+  if (!q?.freq || q.freq * span < 1.5) return cut(trace, span, channels);
+  const y = long.y[0], end = long.t[long.t.length - 1], mid = (q.min + q.max) / 2, gap = (q.max - q.min) * 0.1; let from = -1, low = false;
+  for (let i = 0; i < y.length && long.t[i] <= end - span; i++) { if (y[i] < mid - gap) low = true; else if (low && y[i] >= mid) { from = i; low = false; } }
+  if (from < 1) return cut(trace, span, channels);
+  const k = (mid - y[from - 1]) / (y[from] - y[from - 1]), start = long.t[from - 1] + k * (long.t[from] - long.t[from - 1]); let to = from; while (to < long.t.length && long.t[to] <= start + span) to++;
+  return { t: long.t.slice(from - 1, to + 1), y: long.y.map((v) => v.slice(from - 1, to + 1)), start };
+}
+
+export function ScopeScreen({ scope, trace, hold }: { scope: ScopeModel; trace: Trace; hold: boolean }) {
   const box = useRef<HTMLDivElement>(null), [[W, H], setSize] = useState([300, 190]);
   useEffect(() => {
     const el = box.current!, View = el.ownerDocument.defaultView!;
     const ro = new (View as unknown as typeof globalThis).ResizeObserver(() => { if (el.clientWidth) setSize([el.clientWidth, el.clientHeight]); });
     ro.observe(el); return () => ro.disconnect();
   }, []);
-  const span = scope.span * speed, { t, y, start } = cut(trace, span, scope.channels), unit = (c?: Channel) => (c?.source === 'A' ? 'A' : 'V');
+  const span = scope.span, { t, y, start } = hold ? cut(trace, span, scope.channels) : steady(trace, span, scope.channels), unit = (c?: Channel) => (c?.source === 'A' ? 'A' : 'V');
   const L = 6, T = 8, w = W - 12, h = H - 16, floor = (u: string) => (u === 'V' ? 0.1 : 1e-4), py = (v: number, a: Axis) => T + h - ((v - a.lo) / (DIV * a.step)) * h;
   const grid = Array.from({ length: DIV + 1 }, (_, i) => i);
   let content;

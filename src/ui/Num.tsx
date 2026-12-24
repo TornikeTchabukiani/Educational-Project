@@ -12,7 +12,7 @@ export function parseValue(text: string, unit: string): number | undefined {
   return Number((+m[1] * prefix[m[2]]).toPrecision(12));
 }
 const quick: Record<string, number[]> = {
-  resistance: [100, 220, 330, 1000, 10000, 100000], capacitance: [1e-7, 1e-6, 1e-5, 1e-4, 4.7e-4, 1e-3], voltage: [3.3, 5, 9, 12],
+  resistance: [100, 220, 330, 1000, 10000, 100000], capacitance: [1e-7, 1e-6, 1e-5, 1e-4, 4.7e-4, 1e-3], voltage: [3.3, 5, 9, 12], frequency: [1, 50, 1000, 10000], amplitude: [1, 2, 5],
 };
 
 export function ParamField({ def, value, set, presets, slider }: { def: ParamDef; value: number; set: (v: number) => void; presets?: boolean; slider?: boolean }) {
@@ -30,7 +30,7 @@ export function ParamField({ def, value, set, presets, slider }: { def: ParamDef
   return (
     <div className="field">
       <label><span>{def.label}</span><input value={text} inputMode="text" aria-invalid={!!error} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} /></label>
-      {slider && <input type="range" aria-label={def.label} min={def.min} max={def.max} step={(def.max - def.min) / 300} value={value} onChange={(e) => set(Number((+e.target.value).toPrecision(3)))} />}
+      {slider && <input type="range" aria-label={def.label} {...(def.min > 0 && def.max / def.min > 1e4 ? { min: Math.log10(def.min), max: Math.log10(def.max), step: 0.01, value: Math.log10(value), onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(Math.min(def.max, Math.max(def.min, Number((10 ** +e.target.value).toPrecision(2))))) } : { min: def.min, max: def.max, step: (def.max - def.min) / 300, value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(Number((+e.target.value).toPrecision(3))) })} />}
       {list && <div className="chips">{list.map((v) => <button key={v} type="button" aria-pressed={v === value} onClick={() => set(v)}>{show(v)}</button>)}</div>}
       {error && <p className="warn" role="alert">{error}</p>}
     </div>

@@ -7,7 +7,7 @@ import { display } from './Instruments';
 import { store, type Origin } from './store';
 import { useSimulation } from './useSimulation';
 
-const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტრი', R: 'ომმეტრი' };
+const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტრი', R: 'ომმეტრი', 'V~': 'ვოლტმეტრი, ცვლადი (RMS)', 'A~': 'ამპერმეტრი, ცვლადი (RMS)' };
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
@@ -24,7 +24,7 @@ export function LiveBoard({ initial, origin, children, off }: { initial: Project
 
   useEffect(() => {
     const el = host.current!;
-    try { scene.current = new BoardScene(el); scene.current.view('angle'); scene.current.setProject(latest.current); } catch { setFailed(true); return; }
+    try { scene.current = new BoardScene(el); scene.current.setProject(latest.current); scene.current.view('angle'); } catch { setFailed(true); return; }
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting)); io.observe(el);
     const down = (e: PointerEvent) => {
       const s = scene.current!; s.controls.enabled = true;

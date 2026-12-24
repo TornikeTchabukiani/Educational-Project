@@ -1,4 +1,4 @@
-import type { El } from '../model/types';
+import type { El, Wave } from '../model/types';
 
 /** ტემპერატურა 27 °C, როგორც SPICE-ში. */
 const VT = (1.380649e-23 * 300.15) / 1.602176634e-19;
@@ -67,15 +67,34 @@ export class Circuit {
     return true;
   }
 
-  /** ერთი ნაბიჯი დროში. თუ არ იკრიბება, ნაბიჯს ანაწევრებს. */
-  step(h: number, depth = 0): boolean {
+  /** ერთი ნაბიჯი დროში. გენერატორის ფრონტზე ნაბიჯი იყოფა და მის შემდეგ მცირედან იწყება. */
+  step(h: number): boolean {
+    if (!this.els.some((e) => e.k === 'V' && e.wave?.shape)) return this.advance(h);
+    const end = this.time + h;
+    while (end - this.time > h * 1e-6) {
+      let next = Infinity, fresh = false, period = Infinity;
+      for (const e of this.els) if (e.k === 'V' && e.wave?.shape) {
+        const { f, duty } = e.wave, p = this.time * f, x = p - Math.floor(p + 1e-6); period = Math.min(period, 1 / f);
+        if (Math.abs(x) < 1e-6 || Math.abs(x - duty) < 1e-6) fresh = true;
+        next = Math.min(next, this.time + (x < duty - 1e-6 ? duty - x : 1 - x) / f);
+      }
+      const to = next < end - period * 1e-6 ? next : end, d = to - this.time;
+      if (fresh) this.lastH = 0;
+      for (const k of fresh ? [32, 32, 16, 8, 4, 2] : [1]) if (!this.advance(d / k)) return false;
+      this.time = to;
+    }
+    return true;
+  }
+
+  /** ნაბიჯი უწყვეტი წყაროებით. თუ არ იკრიბება, ნაბიჯს ანაწევრებს. */
+  private advance(h: number, depth = 0): boolean {
     const x = this.x.slice(), vj = this.els.map((e) => [...this.state.get(e.key)!.vj] as [number, number]);
     const restore = () => { this.x = x.slice(); this.els.forEach((e, i) => { this.state.get(e.key)!.vj = [...vj[i]]; }); };
     if (this.newton(h)) { this.commit(h); this.time += h; return true; }
     restore();
     if (depth < 2) {
       this.lastH = 0;
-      const ok = this.step(h / 2, depth + 1) && this.step(h / 2, depth + 1);
+      const ok = this.advance(h / 2, depth + 1) && this.advance(h / 2, depth + 1);
       this.lastH = 0;
       return ok;
     }
@@ -127,9 +146,10 @@ export class Circuit {
   private companion(e: Extract<Placed, { k: 'C' | 'L' }>, h: number): [number, number] {
     const s = this.state.get(e.key)!;
     if (h === 0) return e.k === 'C' ? [0, 0] : [1 / e.dcr, 0];
-    const bdf2 = this.lastH === h;
-    const a = bdf2 ? 1.5 / h : 1 / h;
-    const hist = bdf2 ? (-4 * s.x1 + s.x2) / (2 * h) : -s.x1 / h;
+    // BDF2 ცვლადი ნაბიჯით; w = h / წინა ნაბიჯი, 2.4-ზე მეტი ზრდა მდგრადი აღარ არის
+    const w = this.lastH > 0 ? h / this.lastH : Infinity, bdf2 = w < 2.4;
+    const a = (bdf2 ? (1 + 2 * w) / (1 + w) : 1) / h;
+    const hist = (bdf2 ? -(1 + w) * s.x1 + ((w * w) / (1 + w)) * s.x2 : -s.x1) / h;
     if (e.k === 'C') { const d = 1 + e.c * a * e.esr; return [(e.c * a) / d, (e.c * hist) / d]; }
     const d = e.dcr + e.l * a;
     return [1 / d, (-e.l * hist) / d];
@@ -147,7 +167,7 @@ export class Circuit {
         switch (e.k) {
           case 'R': this.g(N.a, N.b, 1 / e.r); break;
           case 'V': {
-            const v = this.v(N.a) - this.v(N.b), [i, g] = source(e, v, scale);
+            const v = this.v(N.a) - this.v(N.b), [i, g] = source(e, v, h ? this.time + h : undefined, scale);
             this.g(N.a, N.b, g); this.src(N.a, N.b, i - g * v); break;
           }
           case 'C': case 'L': { const [g, i] = this.companion(e, h); this.g(N.a, N.b, g); this.src(N.a, N.b, i); break; }
@@ -197,7 +217,7 @@ export class Circuit {
       let c: number[] = [];
       switch (e.k) {
         case 'R': { const i = (this.v(N.a) - this.v(N.b)) / e.r; c = [i, -i]; break; }
-        case 'V': { const [i] = source(e, this.v(N.a) - this.v(N.b)); c = [i, -i]; break; }
+        case 'V': { const [i] = source(e, this.v(N.a) - this.v(N.b), h ? this.time + h : undefined); c = [i, -i]; break; }
         case 'C': case 'L': {
           const [g, ieq] = this.companion(e, h), v = this.v(N.a) - this.v(N.b), i = g * v + ieq;
           s.x2 = h === 0 ? 0 : s.x1;
@@ -219,9 +239,17 @@ export class Circuit {
   }
 }
 
+/** ცვლადი ნაწილის მყისიერი მნიშვნელობა. */
+export function waveAt(w: Wave, t: number): number {
+  // ფრონტზე წინა მნიშვნელობა მოქმედებს: ნაბიჯი, რომელიც ფრონტით მთავრდება, მთლიანად მის წინ გადის
+  const p = t * w.f - 1e-6, x = p - Math.floor(p);
+  if (w.shape === 0) return w.amp * Math.sin(2 * Math.PI * x);
+  if (w.shape === 1) return x < w.duty ? w.amp : -w.amp;
+  return x < w.duty ? w.amp * ((2 * x) / w.duty - 1) : w.amp * (1 - (2 * (x - w.duty)) / (1 - w.duty));
+}
 /** წყაროს დენი a-დან b-სკენ და მისი წარმოებული. CV-დან CC-ში გადასვლა ოდნავ მომრგვალებულია, რომ მეთოდი იკრიბებოდეს. */
-function source(e: Extract<Placed, { k: 'V' }>, v: number, scale = 1): [number, number] {
-  const out = (e.v * scale - v) / e.r;
+function source(e: Extract<Placed, { k: 'V' }>, v: number, t?: number, scale = 1): [number, number] {
+  const out = ((e.v + (e.wave && t !== undefined ? waveAt(e.wave, t) : 0)) * scale - v) / e.r;
   if (e.lim === undefined) return [-out, 1 / e.r];
   const w = e.lim * 1e-3, z = (e.lim - out) / w;
   const soft = z > 40 ? z : z < -40 ? 0 : Math.log1p(Math.exp(z)), slope = z > 40 ? 1 : z < -40 ? 0 : 1 / (1 + Math.exp(-z));

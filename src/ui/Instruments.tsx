@@ -6,6 +6,7 @@ import type { Channel, Instrument, Meter, MeterMode, Project, Scope } from '../m
 import { newId } from '../model/uuid';
 import { channelColors } from '../three/scene';
 import { cut, ScopeScreen, stats } from './Scope';
+import { spans } from './store';
 import type { Snapshot } from './useSimulation';
 
 /** რას ელოდება ხელსაწყო: შუპის ადგილს ან კომპონენტს, რომელზეც მომჭერი დაედება. */
@@ -16,11 +17,15 @@ const modes: [MeterMode, string, string][] = [
   ['A', 'დენი', 'ამპერმეტრი წრედში მიმდევრობით ჩართეთ: გაწყვიტეთ წრედი და შუპებით შეკარით.'],
   ['R', 'წინაღობა', 'წინაღობა მხოლოდ გამორთულ წრედში იზომება.'],
 ];
+/** რეჟიმი მუდმივ/ცვლად გადამრთველამდე. */
+const kind = (m: MeterMode) => m[0] as 'V' | 'A' | 'R';
 const units = { V: 'V', A: 'A', R: 'Ω' };
 export function display(m: Meter, project: Project, snap?: Snapshot): string {
   if (!m.red || !m.black) return '– – –';
   if (m.mode === 'R') { if (snap) return 'გამორთეთ'; const r = measureResistance(project, m); return r === undefined ? 'O.L' : eng(r, 'Ω'); }
-  const v = snap?.meters.get(m.uuid); return v === undefined ? '– – –' : eng(v, units[m.mode]);
+  const v = snap?.meters.get(m.uuid); const k = kind(m.mode);
+  // ნამდვილი მულტიმეტრის მსგავსად, 0.1 mV-სა და 0.1 µA-ზე ნაკლებს ნულად აჩვენებს
+  return v === undefined ? '– – –' : eng(Math.abs(v) < (k === 'V' ? 1e-4 : 1e-7) ? 0 : v, units[k]);
 }
 
 interface Common { project: Project; snap?: Snapshot; speed: number; aim?: Aim; setAim(a?: Aim): void; change(q: Instrument): void }
@@ -31,22 +36,24 @@ function Probes({ red, black, on, aim, active }: { red?: string; black?: string;
 function MeterBody({ m, project, snap, aim, setAim, change }: Common & { m: Meter }) {
   return <>
     <output className="lcd">{display(m, project, snap)}</output>
-    <div className="segmented" role="group" aria-label="რეჟიმი">{modes.map(([k, name]) => <button key={k} aria-pressed={m.mode === k} onClick={() => change({ ...m, mode: k })}>{name}</button>)}</div>
+    <div className="segmented" role="group" aria-label="რეჟიმი">{modes.map(([k, name]) => <button key={k} aria-pressed={kind(m.mode) === k} onClick={() => change({ ...m, mode: k })}>{name}</button>)}</div>
+    {m.mode !== 'R' && <div className="segmented two wave" role="group" aria-label="დენის სახე">{([['', 'მუდმივი ⎓'], ['~', 'ცვლადი ∼']] as const).map(([k, name]) => <button key={k} aria-pressed={(m.mode[1] ?? '') === k} onClick={() => change({ ...m, mode: (kind(m.mode) + k) as MeterMode })}>{name}</button>)}</div>}
     <Probes on="" red={m.red} black={m.black} active={aim?.id === m.uuid ? aim.side : undefined} aim={(side) => setAim({ id: m.uuid, side })} />
-    {(!m.red || !m.black) && <p className="fine">{modes.find(([k]) => k === m.mode)![2]}</p>}
+    {(!m.red || !m.black) && <p className="fine">{modes.find(([k]) => k === kind(m.mode))![2]}</p>}
   </>;
 }
 function ScopeBody({ s, project, snap, speed, aim, setAim, change }: Common & { s: Scope }) {
   const [frozen, setFrozen] = useState<Trace>();
   const trace = frozen ?? snap?.trace, set = (c: Channel) => change({ ...s, channels: s.channels.map((q) => (q.id === c.id ? c : q)) });
-  const piece = trace && cut(trace, s.span * speed, s.channels), ready = trace && trace.t.length > 1;
+  const piece = trace && cut(trace, s.span, s.channels), ready = trace && trace.t.length > 1;
   const freeze = () => setFrozen(frozen || !snap ? undefined : { t: snap.trace.t.slice(), y: new Map([...snap.trace.y].map(([k, v]) => [k, v.slice()])) });
   useEffect(() => { if (!snap) setFrozen(undefined); }, [!snap]);
   return <>
-    {ready ? <ScopeScreen scope={s} trace={trace} speed={speed} /> : <div className="screen off">ჩართეთ წრედი</div>}
+    {ready ? <ScopeScreen scope={s} trace={trace} hold={!!frozen} /> : <div className="screen off">ჩართეთ წრედი</div>}
     <div className="scopebar">
       <div className="segmented two" role="group" aria-label="ეკრანის რეჟიმი">{([['yt', 'დრო'], ['xy', 'XY']] as const).map(([k, n]) => <button key={k} aria-pressed={s.view === k} onClick={() => change({ ...s, view: k })}>{n}</button>)}</div>
-      <label>ეკრანი <select value={s.span} onChange={(e) => change({ ...s, span: +e.target.value })}>{[0.5, 1, 2, 5, 10].map((v) => <option key={v} value={v}>{eng(v * speed, 's')}</option>)}</select></label>
+      <label>ეკრანი <select value={s.span} onChange={(e) => change({ ...s, span: +e.target.value })}>{spans.map((v) => <option key={v} value={v}>{eng(v, 's')}</option>)}</select></label>
+      <button disabled={!ready} title="ეკრანის სიგრძე პირველი არხის სიხშირეს მოერგება" onClick={() => { const q = trace && cut(trace, trace.t[trace.t.length - 1], s.channels), f = q && stats(q.t, q.y[0])?.freq, want = f ? 3 / f : 2 * speed; change({ ...s, span: spans.find((v) => v >= want * 0.99) ?? 10 }); }}>ავტო</button>
       <button aria-pressed={!!frozen} disabled={!snap} onClick={freeze}>{frozen ? 'გაგრძელება' : 'გაყინვა'}</button>
     </div>
     {s.view === 'xy' && <p className="fine">X ღერძი პირველი არხია, Y ღერძი მეორე.</p>}
@@ -113,7 +120,7 @@ export function Instruments(p: Omit<Common, 'change'> & { edit(list: Instrument[
       })}
       <section className="panel adders"><h2>ხელსაწყოები</h2>
         <div className="row"><button disabled={list.length > 10} onClick={() => p.edit([...list, { kind: 'meter', uuid: newId(), mode: 'V' }])}>+ მულტიმეტრი</button>
-          {p.scopeAllowed && !list.some((q) => q.kind === 'scope') && <button onClick={() => p.edit([...list, { kind: 'scope', uuid: newId(), view: 'yt', span: 2, channels: [{ id: newId(), source: 'V' }, { id: newId(), source: 'V' }] }])}>+ ოსცილოსკოპი</button>}</div>
+          {p.scopeAllowed && !list.some((q) => q.kind === 'scope') && <button onClick={() => p.edit([...list, { kind: 'scope', uuid: newId(), view: 'yt', span: spans.find((v) => v >= 2 * p.speed) ?? 2, channels: [{ id: newId(), source: 'V' }, { id: newId(), source: 'V' }] }])}>+ ოსცილოსკოპი</button>}</div>
       </section>
     </div>
   );
