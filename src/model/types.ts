@@ -118,7 +118,7 @@ export type Instrument = Meter | Scope;
 export interface Net { name: string; pins: { part: string; pin: string }[] }
 /** სქემის სადენი: ერთი ჰორიზონტალური ან ვერტიკალური მონაკვეთი. */
 export interface Wire { uuid: string; from: XY; to: XY }
-export interface Ground { uuid: string; x: number; y: number }
+export interface Ground { uuid: string; x: number; y: number; /** 0: ნიშანი წერტილის ქვემოთაა. */ rot?: number }
 /** ერთი და იგივე სახელი კვანძებს სადენის გარეშეც აერთებს. */
 export interface NetLabel { uuid: string; x: number; y: number; text: string }
 export interface SchematicView { wires: Wire[]; grounds: Ground[]; labels: NetLabel[] }

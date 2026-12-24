@@ -1,5 +1,5 @@
 import { meterPins, onBoard, pinAt } from './connect';
-import { inside, same, type Placed, type XY } from './geometry';
+import { at, inside, same, type Placed, type XY } from './geometry';
 import { defOf, isSource } from './library';
 import type { Meter, Part, Project, SchematicView, Wire } from './types';
 import { newId } from './uuid';
@@ -56,7 +56,7 @@ export function moveItems(p: Project, ids: ReadonlySet<string>, move: (q: Placed
   const parts = p.parts.map((q) => { if (!ids.has(q.uuid) || !q.sch) return q; const n: Part = { ...q, sch: move(q.sch) }; for (const d of defOf(q.def).pins) put(pinAt(q, d.id), pinAt(n, d.id)); return n; });
   const instruments = p.instruments.map((q) => { if (q.kind !== 'meter' || !q.sch || !ids.has(q.uuid)) return q; const n: Meter = { ...q, sch: move(q.sch) }, [a, b] = meterPins(q.sch), [c, d] = meterPins(n.sch!); put(a, c); put(b, d); return n; });
   const still = <T extends { uuid: string; x: number; y: number }>(q: T): T => { if (!ids.has(q.uuid)) return q; const [x, y] = slide([q.x, q.y]); put([q.x, q.y], [x, y]); return { ...q, x, y }; };
-  const grounds = v.grounds.map(still), labels = v.labels.map(still), extra: Wire[] = [];
+  const grounds = v.grounds.map((g) => { if (!ids.has(g.uuid)) return g; const n = move({ x: g.x, y: g.y, rot: g.rot ?? 0 }); put([g.x, g.y], [n.x, n.y]); return { uuid: g.uuid, x: n.x, y: n.y, ...(n.rot ? { rot: n.rot } : {}) }; }), labels = v.labels.map(still), extra: Wire[] = [];
   for (const w of v.wires) if (ids.has(w.uuid)) { put(w.from, slide(w.from)); put(w.to, slide(w.to)); }
   // უძრავ ფეხზე პირდაპირ დადებული ფეხი მოშორებისას სადენით რჩება მიბმული
   const fixed = new Set(anchors(p, ids).map((q) => q.join()));
@@ -101,6 +101,18 @@ export function removeItems(p: Project, ids: ReadonlySet<string>): Project {
   const drop = <T extends { sch?: Placed }>(q: T): T => { const { sch: _, ...rest } = q; return rest as T; };
   return { ...p, parts: p.parts.flatMap((q) => (!ids.has(q.uuid) ? [q] : onBoard(q) ? [drop(q)] : [])), instruments: p.instruments.flatMap((q) => (q.kind !== 'meter' || !ids.has(q.uuid) ? [q] : q.red || q.black ? [drop(q)] : [])),
     schematic: { wires: v.wires.filter(keep), grounds: v.grounds.filter(keep), labels: v.labels.filter(keep) } };
+}
+
+export type Side = 'right' | 'left' | 'top' | 'bottom';
+/** მხარე, საითაც ფეხი არ გადის: წარწერა იქ ეტევა და სადენს არ ეფარება. */
+export function labelSide(def: string, s: Placed): Side {
+  const busy = new Set(defOf(def).pins.map((d): Side => { const rad = (d.dir * Math.PI) / 180, a = at(s, d.x, d.y), b = at(s, d.x + Math.cos(rad), d.y + Math.sin(rad)), dx = a[0] - b[0], dy = a[1] - b[1]; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'bottom' : 'top'; }));
+  return (['right', 'left', 'top', 'bottom'] as const).find((k) => !busy.has(k)) ?? 'right';
+}
+/** მხოლოდ გრაფიკის ჩარჩო, ფეხების გარეშე. */
+export function artBox(def: string, s: Placed): [number, number, number, number] {
+  const pts = defOf(def).graphics.flatMap((g): XY[] => (g.t === 'poly' ? g.pts : g.t === 'rect' ? [g.a, g.b] : [[g.c[0] - g.r, g.c[1] - g.r], [g.c[0] + g.r, g.c[1] + g.r]])).map(([x, y]) => at(s, x, y));
+  return [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))];
 }
 
 /** სიმბოლოს ჩარჩო ბადის ბიჯებში. */

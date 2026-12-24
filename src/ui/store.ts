@@ -66,7 +66,7 @@ export function parseProject(text: string): Project {
   const xy = (v: unknown): v is XY => Array.isArray(v) && v.length === 2 && v.every(grid), raw = j.schematic as Partial<SchematicView> | undefined, list = <T,>(v: T[] | undefined): T[] => (Array.isArray(v) ? v.slice(0, 2000) : []);
   const schematic: SchematicView | undefined = raw && typeof raw === 'object' ? {
     wires: list(raw.wires).filter((w) => xy(w?.from) && xy(w.to) && (w.from[0] === w.to[0] || w.from[1] === w.to[1])).map((w) => ({ uuid: id(w.uuid), from: w.from, to: w.to })),
-    grounds: list(raw.grounds).filter((g) => grid(g?.x) && grid(g.y)).map((g) => ({ uuid: id(g.uuid), x: g.x, y: g.y })),
+    grounds: list(raw.grounds).filter((g) => grid(g?.x) && grid(g.y)).map((g) => ({ uuid: id(g.uuid), x: g.x, y: g.y, ...([90, 180, 270].includes(g.rot!) ? { rot: g.rot } : {}) })),
     labels: list(raw.labels).filter((l) => grid(l?.x) && grid(l.y) && /^\w{1,20}$/.test(l.text)).map((l) => ({ uuid: id(l.uuid), x: l.x, y: l.y, text: l.text })),
   } : undefined, spice = setup(j.spice);
   return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: j.source === 'schematic' ? 'schematic' : 'board', parts, jumpers, instruments, ...(schematic ? { schematic } : {}), ...(spice ? { spice } : {}) };

@@ -2,7 +2,7 @@ import type { ComponentDef, Meter, Net, Part, PinDef, Prim, Project, SchematicVi
 import { connections, isGround, meterPins, sheetView } from '../model/connect';
 import { at as place, dots, round, STEP, type Placed as Pose, type XY } from '../model/geometry';
 import { defOf } from '../model/library';
-import { bounds, sheetOf } from '../model/sheet';
+import { bounds, labelSide, sheetOf } from '../model/sheet';
 
 /** KiCad 8-ის ფორმატი: მას KiCad 8, 9 და 10 ხსნის. */
 const SCH_VERSION = 20231120;
@@ -72,8 +72,8 @@ export function toKicad(p: Project, name: string): Record<string, string> {
   const instance = (ref: string) => `(instances (project ${q(name)} (path ${q(`/${p.uuid}`)} (reference ${q(ref)}) (unit 1))))`;
   const symbols = parts.map((part) => {
     const d = defOf(part.def), { sch } = part, x = mm(sch.x), y = mm(sch.y);
-    const horizontal = d.pins.length === 2 && (d.place.kind === 'rigid') !== (sch.rot % 180 === 90), left = d.id === 'potentiometer' !== !!sch.mirror && d.pins.length === 3;
-    const text = (dy: number) => (horizontal ? `${x} ${round(y - 6.35 + dy)}` : `${round(x + (left ? -5.08 : d.id === 'relay' ? 16.51 : 5.08))} ${round(y - 1.27 + dy)}`);
+    const side = labelSide(d.id, sch), horizontal = side === 'top' || side === 'bottom', left = side === 'left';
+    const text = (dy: number) => (horizontal ? `${x} ${round(y + (side === 'top' ? -6.35 : 5.08) + dy)}` : `${round(x + (left ? -5.08 : d.id === 'relay' ? 16.51 : 5.08))} ${round(y - 1.27 + dy)}`);
     // KiCad წარწერას სიმბოლოსთან ერთად აბრუნებს, ამიტომ კუთხე და გასწორება უკუმიმართულებით იწერება
     const turn = sch.rot % 180 === 90 ? 90 : 0, back = (sch.rot === 180 || sch.rot === 90) !== !!sch.mirror, j = horizontal ? '' : ` (justify ${left !== back ? 'right' : 'left'})`;
     const prop = (k: string, v: string, at: string, hide = false) => `(property ${q(k)} ${q(v)} (at ${at}) ${font(hide ? ' (hide yes)' : j)})`;
@@ -89,11 +89,11 @@ export function toKicad(p: Project, name: string): Record<string, string> {
     ${pins.map((n) => `(pin ${q(n)} (uuid ${id(key + n)}))`).join(' ')} ${instance(ref)})`;
   let wires: string[] = [], points: string[] = [], labels: string[] = [], kinds: string[] = [];
   if (drawn) {
-    const { view, meters } = drawn, grounds: XY[] = [...view.grounds.map((g): XY => [g.x, g.y]), ...view.labels.filter((l) => isGround(l.text)).map((l): XY => [l.x, l.y])];
+    const { view, meters } = drawn, turns = view.grounds.map((g) => g.rot ?? 0), grounds: XY[] = [...view.grounds.map((g): XY => [g.x, g.y]), ...view.labels.filter((l) => isGround(l.text)).map((l): XY => [l.x, l.y])];
     wires = view.wires.map((w, i) => `(wire (pts (xy ${w.from.map(mm).join(' ')}) (xy ${w.to.map(mm).join(' ')})) (stroke (width 0) (type default)) (uuid ${id(`w${i}`)}))`);
     const pins = [...parts.flatMap((part) => defOf(part.def).pins.map((d) => place(part.sch, d.x, d.y))), ...meters.flatMap((m) => meterPins(m.sch!)), ...grounds];
     points = dots(pins, view.wires.map((w) => [w.from, w.to])).map((j) => `(junction (at ${mm(j[0])} ${mm(j[1])}) (diameter 0) (color 0 0 0 0) (uuid ${id(`j${j}`)}))`);
-    labels = [...view.labels.filter((l) => !isGround(l.text)).map((l) => label(l.text, [l.x, l.y], 0, 'left bottom', l.uuid)), ...grounds.map(([x, y], i) => small('GND', x, y, 0, `#PWR${i + 1}`, `g${i}`, ['1'])), ...grounds.slice(0, 1).map(([x, y]) => small('PWR_FLAG', x, y, 0, '#FLG1', 'flag', ['1'])),
+    labels = [...view.labels.filter((l) => !isGround(l.text)).map((l) => label(l.text, [l.x, l.y], 0, 'left bottom', l.uuid)), ...grounds.map(([x, y], i) => small('GND', x, y, turns[i] ?? 0, `#PWR${i + 1}`, `g${i}`, ['1'])), ...grounds.slice(0, 1).map(([x, y]) => small('PWR_FLAG', x, y, 0, '#FLG1', 'flag', ['1'])),
       ...meters.map((m, i) => small(m.mode === 'R' ? 'OHMMETER' : 'VOLTMETER', m.sch!.x, m.sch!.y, angle(m.sch!), `P${i + 1}`, m.uuid, ['1', '2'], m.sch!.mirror))];
     kinds = [...(grounds.length ? ['GND', 'PWR_FLAG'] : []), ...(meters.some((m) => m.mode !== 'R') ? ['VOLTMETER'] : []), ...(meters.some((m) => m.mode === 'R') ? ['OHMMETER'] : [])];
   } else labels = auto!.nets.flatMap((n) => n.pins.map((c) => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Simulation } from '../engine/simulation';
 import { connections, loosePins, pinAt, sheetView, spot, spotAt } from '../model/connect';
-import { dots, inside, same, type Placed, type XY } from '../model/geometry';
+import { at as pointAt, dots, inside, same, type Placed, type XY } from '../model/geometry';
 import { defaults, defOf, eng } from '../model/library';
 import { addWire, anchors, bounds, boxOf, elbow, insertInline, segments, sheetOf, shiftItems } from '../model/sheet';
 import type { Meter, Part, Project } from '../model/types';
@@ -17,7 +17,7 @@ export interface SheetHandle { fit(): void; drop(x: number, y: number): boolean;
 interface Props {
   project: Project; tool: Tool; setTool(t: Tool): void; chosen: string[]; choose(ids: string[]): void;
   running: boolean; active: boolean; snap?: Snapshot; sim: RefObject<Simulation | undefined>; level: string;
-  onActivate(): void; say(text: string): void; setControl(id: string, v: number): void; aimAt(at: string | undefined, item?: string): void; onTrace(expr: string): void;
+  onActivate(): void; /** მარჯვენა ღილაკი დასმამდე აბრუნებს. */ onTurn(): void; say(text: string): void; setControl(id: string, v: number): void; aimAt(at: string | undefined, item?: string): void; onTrace(expr: string): void;
   /** კვანძების ძაბვები .op ანალიზის შემდეგ. */ tags?: Map<string, string>; showNets: boolean; handle: RefObject<SheetHandle | undefined>;
 }
 interface View { x: number; y: number; k: number }
@@ -65,7 +65,7 @@ export function Sheet(props: Props) {
 
   const hit = (q: XY, touch = false): string | undefined => {
     const p = live.current.project, s = sheetOf(p), r = touch ? 0.6 : 0.32;
-    const g = s.grounds.find((o) => Math.abs(o.x - q[0]) < 0.8 && q[1] > o.y - 0.1 && q[1] < o.y + 1.2) ?? s.labels.find((o) => q[0] > o.x - 0.4 && q[0] < o.x + 0.5 + o.text.length * 0.62 && q[1] > o.y - 1.1 && q[1] < o.y + 0.2); if (g) return g.uuid;
+    const g = s.grounds.find((o) => { const c = pointAt({ x: o.x, y: o.y, rot: o.rot ?? 0 }, 0, -1.5); return Math.hypot(c[0] - q[0], c[1] - q[1]) < 0.7; }) ?? s.labels.find((o) => q[0] > o.x - 0.4 && q[0] < o.x + 0.5 + o.text.length * 0.62 && q[1] > o.y - 1.1 && q[1] < o.y + 0.2); if (g) return g.uuid;
     const box = (o: { sch?: Placed; def?: string }) => { const b = boxOf(o); return q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3]; };
     const m = p.instruments.find((o) => o.kind === 'meter' && o.sch && box({ sch: o.sch })) ?? p.parts.find((o) => o.sch && box(o)); if (m) return m.uuid;
     return s.wires.map((w) => { const h = w.from[1] === w.to[1], a = h ? 0 : 1, lo = Math.min(w.from[a], w.to[a]), hi = Math.max(w.from[a], w.to[a]), t = Math.max(lo, Math.min(hi, q[a])); return { id: w.uuid, d: Math.hypot(q[a] - t, q[1 - a] - w.from[1 - a]) }; }).filter((w) => w.d < r).sort((a, b) => a.d - b.d)[0]?.id;
@@ -88,7 +88,7 @@ export function Sheet(props: Props) {
     } else if (t.k === 'meter') {
       const sch: Placed = { x, y, rot: t.rot }, id = t.id ?? newId();
       store.edit({ ...p, schematic: s, instruments: t.id ? p.instruments.map((q) => (q.uuid === t.id && q.kind === 'meter' ? { ...q, sch } : q)) : [...p.instruments, { kind: 'meter', uuid: id, mode: 'V', sch }] }); choose([id]);
-    } else if (t.k === 'ground') store.edit({ ...p, schematic: { ...s, grounds: [...s.grounds, { uuid: newId(), x, y }] } });
+    } else if (t.k === 'ground') store.edit({ ...p, schematic: { ...s, grounds: [...s.grounds, { uuid: newId(), x, y, ...(t.rot ? { rot: t.rot } : {}) }] } });
     else if (t.k === 'label') { const uuid = newId(); let n = 1; while (s.labels.some((l) => l.text === `OUT${n > 1 ? n : ''}`)) n++; store.edit({ ...p, schematic: { ...s, labels: [...s.labels, { uuid, x, y, text: `OUT${n > 1 ? n : ''}` }] } }); choose([uuid]); }
     else return false;
     setTool({ k: 'select' }); say(''); return true;
@@ -110,6 +110,7 @@ export function Sheet(props: Props) {
       if (touch.size === 2) { const [a, b] = [...touch.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], from: viewRef.current }; drag = undefined; setPreview(undefined); setFrame(undefined); return; }
       const g = toGrid(e.clientX, e.clientY), finger = e.pointerType !== 'mouse', pan = () => { drag = { k: 'pan', x: e.clientX, y: e.clientY, from: viewRef.current }; };
       if (e.button === 1) { e.preventDefault(); return pan(); }
+      if (e.button === 2 && (c.tool.k === 'place' || c.tool.k === 'meter' || c.tool.k === 'ground')) { c.onTurn(); return; }
       if (e.button === 2) { if (c.tool.k === 'wire' && ptsRef.current.length) finishWire(ptsRef.current); else c.setTool({ k: 'select' }); return; }
       if (e.button !== 0) return;
       if (finger) move(e);
@@ -211,7 +212,7 @@ export function Sheet(props: Props) {
             </g>;
           })}
           {meters.map((m, i) => { const [x0, y0, x1, y1] = boxOf({ sch: m.sch }); return <g key={m.uuid}>{picked.has(m.uuid) && <rect x={x0 * U} y={y0 * U} width={(x1 - x0) * U} height={(y1 - y0) * U} rx="5" className="halo" />}<MeterArt mode={m.mode} sch={m.sch!} no={meters.length > 1 ? i + 1 : undefined} reading={now || (m.mode === 'R' && !running) ? display(m, v, now) : undefined} /></g>; })}
-          {sheet.grounds.map((g) => <g key={g.uuid} className={picked.has(g.uuid) ? 'chosen' : ''}><GroundArt x={g.x} y={g.y} /></g>)}
+          {sheet.grounds.map((g) => <g key={g.uuid} className={picked.has(g.uuid) ? 'chosen' : ''}><GroundArt x={g.x} y={g.y} rot={g.rot} /></g>)}
           {sheet.labels.map((l) => <g key={l.uuid} className={`netname${picked.has(l.uuid) ? ' chosen' : ''}`}><circle cx={l.x * U} cy={l.y * U} r="3.4" /><text x={l.x * U + 5} y={l.y * U - 6}>{[l.text, tags?.get(con.netOfHole(spot([l.x, l.y])))].filter(Boolean).join(' = ')}</text></g>)}
           {names.map((q) => <g key={q.n} className="net"><text x={q.at[0] * U} y={q.at[1] * U - 5} textAnchor="middle">{q.text}</text></g>)}
           {!running && loose.map((q) => <rect key={q.join()} x={q[0] * U - 3.5} y={q[1] * U - 3.5} width="7" height="7" className="loose" />)}
@@ -219,7 +220,7 @@ export function Sheet(props: Props) {
           {line.length > 1 && <path d={path(line)} className="wire draft" />}
           {pts.length > 0 && <circle cx={pts[0][0] * U} cy={pts[0][1] * U} r="5" className="hot" />}
           {hot && <circle cx={hot[0] * U} cy={hot[1] * U} r="7" className="hot" />}
-          {ghost && <g className="ghost">{tool.k === 'place' ? <PartArt part={project.parts.find((q) => q.uuid === tool.id) ?? { uuid: 'ghost', ref: '', def: tool.def, params: defaults(defOf(tool.def)), board: {} }} sch={{ x: ghost[0], y: ghost[1], rot: tool.rot, mirror: tool.mirror }} /> : tool.k === 'meter' ? <MeterArt mode="V" sch={{ x: ghost[0], y: ghost[1], rot: tool.rot }} /> : tool.k === 'ground' ? <GroundArt x={(hot ?? ghost)[0]} y={(hot ?? ghost)[1]} /> : <text x={(hot ?? ghost)[0] * U + 5} y={(hot ?? ghost)[1] * U - 6} className="ref">OUT</text>}</g>}
+          {ghost && <g className="ghost">{tool.k === 'place' ? <PartArt part={project.parts.find((q) => q.uuid === tool.id) ?? { uuid: 'ghost', ref: '', def: tool.def, params: defaults(defOf(tool.def)), board: {} }} sch={{ x: ghost[0], y: ghost[1], rot: tool.rot, mirror: tool.mirror }} /> : tool.k === 'meter' ? <MeterArt mode="V" sch={{ x: ghost[0], y: ghost[1], rot: tool.rot }} /> : tool.k === 'ground' ? <GroundArt x={(hot ?? ghost)[0]} y={(hot ?? ghost)[1]} rot={tool.rot} /> : <text x={(hot ?? ghost)[0] * U + 5} y={(hot ?? ghost)[1] * U - 6} className="ref">OUT</text>}</g>}
           {frame && <rect x={Math.min(frame[0][0], frame[1][0]) * U} y={Math.min(frame[0][1], frame[1][1]) * U} width={Math.abs(frame[0][0] - frame[1][0]) * U} height={Math.abs(frame[0][1] - frame[1][1]) * U} className="halo" />}
         </g>
       </svg>
