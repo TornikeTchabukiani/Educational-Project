@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.pdf
+*.kicad_prl
+fp-info-cache

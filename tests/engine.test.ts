@@ -1,0 +1,109 @@
+import { Simulation as Ngspice } from 'eecircuit-engine';
+import { describe, expect, it } from 'vitest';
+import { circuits } from '../src/content/circuits';
+import { build, toSpice } from '../src/engine/build';
+import { Circuit, type Placed } from '../src/engine/circuit';
+import { rcCharge, rlCurrent } from '../src/engine/reference';
+import { measureResistance, Simulation } from '../src/engine/simulation';
+import type { El, Project } from '../src/model/types';
+import { defaults, elementsOf, library } from '../src/model/library';
+
+const ng = new Ngspice();
+async function spice(els: Placed[], analysis: string[]) {
+  await ng.start();
+  const text = toSpice(els, analysis);
+  ng.setNetList(text);
+  const r = await ng.runSim();
+  const vec = Object.fromEntries(r.data.map((d) => [d.name.toLowerCase(), d.values as number[]]));
+  const ids = new Map<string, string>(JSON.parse(text.split('\n').at(-1)!.slice(2)));
+  return { time: vec.time, v: (node: string) => (node === '0' ? [0] : vec[`v(${ids.get(node)})`]) };
+}
+const el = (e: El, node: Record<string, string>, key: string) => ({ ...e, node, key }) as Placed;
+const on = (p: Project, control: Record<string, number>): Project => ({ ...p, parts: p.parts.map((q) => (q.ref in control ? { ...q, control: control[q.ref] } : q)) });
+
+describe('ანალიტიკურ ამოხსნებთან', () => {
+  it('RC და RL', () => {
+    const c = new Circuit();
+    c.setElements([el({ k: 'V', a: 'a', b: 'b', v: 5, r: 1e-3 }, { a: 'x', b: '0' }, 'v'), el({ k: 'R', a: 'a', b: 'b', r: 1000 }, { a: 'x', b: 'y' }, 'r'), el({ k: 'C', a: 'a', b: 'b', c: 1e-4, esr: 1e-3 }, { a: 'y', b: '0' }, 'c'),
+      el({ k: 'L', a: 'a', b: 'b', l: 1, dcr: 10 }, { a: 'x', b: '0' }, 'l')]);
+    let worst = 0;
+    for (let i = 0; i < 500; i++) { c.step(1e-3); worst = Math.max(worst, Math.abs(c.voltage('y') - rcCharge(5, 1000, 1e-4, c.time)) / 5, Math.abs(c.current('l')[0] - rlCurrent(5, 10, 1, c.time)) / 0.5); }
+    expect(worst).toBeLessThan(0.01);
+  });
+});
+
+describe('მუდმივი რეჟიმი ngspice-თან, ზღვარი 1%', () => {
+  const cases: [string, Project][] = [['ohm', circuits.ohm], ['led', circuits.led], ['divider', circuits.divider], ['delay', on(circuits.delay, { SW1: 1 })], ['night-dark', on(circuits.night, { R3: 0 })], ['night-dusk', on(circuits.night, { R3: 1.3 })], ['night-light', on(circuits.night, { R3: 3 })]];
+  it.each(cases)('%s', async (_, p) => {
+    const { els } = build(p, { meter: p.meter });
+    const c = new Circuit(); c.setElements(els);
+    expect(c.operatingPoint()).toBe(true);
+    const ref = await spice(els, ['.op']);
+    for (const n of new Set(els.flatMap((e) => Object.values(e.node)))) expect(Math.abs(c.voltage(n) - ref.v(n)[0]), n).toBeLessThan(0.01 * Math.max(0.05, Math.abs(ref.v(n)[0])));
+  });
+  // ყოველი ნახევარგამტარი სამუშაო წერტილების ბადეზე
+  it.each(['led', 'diode', 'npn', 'pnp', 'nmos'])('%s: მახასიათებელი', async (id) => {
+    const d = library.get(id)!;
+    for (const [u1, u2] of [[5, 0], [5, 1], [5, 3], [5, 5], [0.2, 5], [12, 4], [-5, -3], [-5, -1], [-3, 2]]) {
+      const pin = d.pins.map((q) => q.id), rail: Record<string, string> = d.pins.length === 2 ? { [pin[0]]: 'hi', [pin[1]]: '0' } : { [pin[0]]: '0', [pin[1]]: 'mid', [pin[2]]: 'hi' };
+      const parts = elementsOf(id, defaults(d), undefined).map((e, i) => {
+        const node: Record<string, string> = {};
+        for (const [t, n] of Object.entries(e)) if (typeof n === 'string' && t !== 'k') node[t] = n.startsWith('_') ? n : rail[n];
+        return { ...e, node, key: `x${i}` } as Placed;
+      });
+      const els = [...parts, el({ k: 'V', a: 'a', b: 'b', v: u1, r: 220 }, { a: 'hi', b: '0' }, 'v1'), ...(d.pins.length === 3 ? [el({ k: 'V', a: 'a', b: 'b', v: u2, r: 10000 }, { a: 'mid', b: '0' }, 'v2')] : [])];
+      const c = new Circuit(); c.setElements(els);
+      expect(c.operatingPoint(), `${u1} ${u2}`).toBe(true);
+      const ref = await spice(els, ['.op']);
+      const i = (u1 - c.voltage('hi')) / 220, r = (u1 - ref.v('hi')[0]) / 220;
+      expect(Math.abs(i - r), `${id} ${u1} ${u2}: ${i} / ${r}`).toBeLessThan(0.01 * Math.max(1e-6, Math.abs(r)));
+    }
+  });
+});
+
+describe('დროში ngspice-თან', () => {
+  it('დაყოვნების წრედი', async () => {
+    const p = on(circuits.delay, { SW1: 1 }), { els, con } = build(p, { meter: p.meter }), base = con.netOfPin(p.parts[6].uuid, 'B');
+    const c = new Circuit(); c.setElements(els);
+    const ref = await spice(els, ['.tran 1m 2 0 1m UIC']), v = ref.v(base);
+    let worst = 0;
+    for (let i = 1; i <= 2000; i++) { c.step(1e-3); const k = ref.time.findIndex((t) => t >= c.time - 1e-9); if (k > 0 && i > 3) worst = Math.max(worst, Math.abs(c.voltage(base) - v[k])); }
+    expect(worst).toBeLessThan(0.01);
+  });
+  it('მულტივიბრატორის პერიოდი', async () => {
+    const p = circuits.blinker, { els, con } = build(p, {}), node = con.netOfPin(p.parts[7].uuid, 'C');
+    const crossings = (t: number[], y: number[]) => { const a: number[] = []; for (let i = 1; i < t.length; i++) if (t[i] > 1 && y[i - 1] < 1 && y[i] >= 1) a.push(t[i]); return a; };
+    const sim = new Simulation(p), t: number[] = [], y: number[] = [];
+    for (let i = 0; i < 6000; i++) { sim.tick(1e-3); t.push(sim.circuit.time); y.push(sim.circuit.voltage(node)); }
+    const mine = crossings(t, y);
+    expect(sim.stuck).toBe(false); expect(sim.failures).toEqual([]);
+    expect(mine.length).toBeGreaterThan(4);
+    const T = (mine.at(-1)! - mine[0]) / (mine.length - 1);
+    // ngspice-ს სიმეტრიის დასარღვევად საწყისი ბიძგი სჭირდება
+    const ref = await spice(els.map((e) => (e.k === 'Q' && e.key.startsWith(p.parts[7].uuid) ? { ...e, bf: 201 } : e)), ['.tran 1m 6 0 0.5m UIC', '.ic']);
+    const his = crossings(ref.time, ref.v(node));
+    console.log('პერიოდი', T, his.length > 1 ? (his.at(-1)! - his[0]) / (his.length - 1) : 'ngspice არ დაიძრა');
+    if (his.length > 2) expect(Math.abs(T / ((his.at(-1)! - his[0]) / (his.length - 1)) - 1)).toBeLessThan(0.02);
+  });
+});
+
+describe('ხელსაწყოები და დაზიანება', () => {
+  const run = (p: Project, s: number) => { const sim = new Simulation(p); for (let i = 0; i < s * 1000; i++) sim.tick(1e-3); return sim; };
+  it('ამპერმეტრი და ვოლტმეტრი', () => {
+    expect(run(circuits.ohm, 0.1).meter()).toBeCloseTo(0.005, 5);
+    expect(run(circuits.divider, 0.1).meter()).toBeCloseTo(3.333, 2);
+  });
+  it('ომმეტრი წინაღობას ზომავს', () => {
+    expect(measureResistance({ ...circuits.divider, meter: { mode: 'R', red: 'a10', black: 'b15' } })! / 2000).toBeCloseTo(1, 3);
+    expect(measureResistance({ ...circuits.divider, meter: { mode: 'R', red: 'a20', black: 'b15' } })).toBeUndefined();
+  });
+  it('შუქდიოდი რეზისტორის გარეშე იწვის, რეზისტორით არა', () => {
+    expect(run(circuits.led, 5).failures).toEqual([]);
+    const bare = { ...circuits.led, parts: circuits.led.parts.filter((q) => q.def !== 'resistor'), jumpers: [...circuits.led.jumpers, { uuid: 'j', from: 'b5', to: 'b10', color: '#000' }] };
+    expect(run(bare, 1).failures.map((f) => f.ref)).toEqual(['D1']);
+  });
+  it('მოკლე ჩართვას დაცვა თიშავს', () => {
+    const s = run({ ...circuits.ohm, meter: undefined, jumpers: [{ uuid: 'j', from: 'FP5', to: 'FN5', color: '#000' }], }, 0.1);
+    expect(s.tripped || s.circuit.voltage('VCC') === 0).toBe(true);
+  });
+});

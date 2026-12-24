@@ -1,0 +1,67 @@
+import type { Meter, Part, Project, Reading } from '../model/types';
+import { connections, type Connections } from '../model/board';
+import { defOf, elementsOf } from '../model/library';
+import type { Circuit, Placed } from './circuit';
+
+const NODES = { R: ['a', 'b'], C: ['a', 'b'], L: ['a', 'b'], V: ['a', 'b'], D: ['a', 'b'], Q: ['c', 'b', 'e'], M: ['d', 'g', 's'] } as const;
+const nodeName = (net: string) => (net === 'GND' ? '0' : net);
+
+export interface BuildOptions { broken?: ReadonlySet<string>; tripped?: boolean; meter?: Meter; withoutSupply?: boolean }
+
+/** პროექტი → ელემენტები გლობალური კვანძებით. */
+export function build(p: Project, o: BuildOptions = {}): { els: Placed[]; con: Connections } {
+  const con = connections(p);
+  const els: Placed[] = [];
+  for (const part of p.parts) {
+    if (part.def === 'supply' && o.withoutSupply) continue;
+    elementsOf(part.def, part.params, part.control, o.broken?.has(part.uuid)).forEach((e, i) => {
+      const node = Object.fromEntries(NODES[e.k].map((t) => {
+        const name = (e as unknown as Record<string, string>)[t];
+        return [t, name.startsWith('_') ? `${part.uuid}${name}` : nodeName(con.netOfPin(part.uuid, name))];
+      }));
+      const q = part.def === 'supply' && o.tripped ? { ...e, k: 'R' as const, r: 1e6 } : e;
+      els.push({ ...q, key: `${part.uuid}:${i}`, node } as Placed);
+    });
+  }
+  const m = o.meter;
+  if (m?.red && m.black) {
+    const node = { a: nodeName(con.netOfHole(m.red)), b: nodeName(con.netOfHole(m.black)) };
+    // ვოლტმეტრი 10 MΩ-ია, ამპერმეტრი 0.1 Ω, ომმეტრი კი სუსტ საცდელ დენს აწვდის
+    if (node.a !== node.b) els.push(m.mode === 'R' ? { k: 'V', a: 'a', b: 'b', v: 0.3, r: 1000, key: 'meter', node } : { k: 'R', a: 'a', b: 'b', r: m.mode === 'V' ? 1e7 : 0.1, key: 'meter', node });
+  }
+  return { els, con };
+}
+
+export function readPart(c: Circuit, con: Connections, part: Part, broken = false): Reading {
+  const def = defOf(part.def), v: Reading['v'] = {}, i: Reading['i'] = {};
+  for (const pin of def.pins) { v[pin.id] = c.voltage(nodeName(con.netOfPin(part.uuid, pin.id))); i[pin.id] = 0; }
+  elementsOf(part.def, part.params, part.control, broken).forEach((e, k) => {
+    const cur = c.current(`${part.uuid}:${k}`);
+    NODES[e.k].forEach((t, n) => { const name = (e as unknown as Record<string, string>)[t]; if (name in i) i[name] += cur[n] ?? 0; });
+  });
+  return { v, i, power: def.pins.reduce((s, pin) => s + v[pin.id] * i[pin.id], 0) };
+}
+export const readMeter = (c: Circuit, con: Connections, m: Meter): number | undefined => {
+  if (!m.red || !m.black) return undefined;
+  if (m.mode === 'V') return c.voltage(nodeName(con.netOfHole(m.red))) - c.voltage(nodeName(con.netOfHole(m.black)));
+  if (m.mode === 'A') return con.netOfHole(m.red) === con.netOfHole(m.black) ? 0 : c.current('meter')[0] ?? 0;
+  return undefined;
+};
+
+/** იგივე წრედი SPICE-ის ენაზე; ტესტებში ორ ძრავას ერთმანეთს ვადარებთ. */
+export function toSpice(els: Placed[], analysis: string[]): string {
+  const ids = new Map<string, string>([['0', '0']]);
+  const n = (x: string) => { if (!ids.has(x)) ids.set(x, `n${ids.size}`); return ids.get(x)!; };
+  const lines = ['* electro-project'];
+  els.forEach((e, i) => {
+    const N = e.node;
+    if (e.k === 'R') lines.push(`R${i} ${n(N.a)} ${n(N.b)} ${e.r}`);
+    if (e.k === 'V') lines.push(`V${i} x${i} ${n(N.b)} DC ${e.v}`, `Rs${i} x${i} ${n(N.a)} ${e.r}`);
+    if (e.k === 'C') lines.push(`C${i} ${n(N.a)} x${i} ${e.c} IC=0`, `Rs${i} x${i} ${n(N.b)} ${e.esr}`);
+    if (e.k === 'L') lines.push(`L${i} ${n(N.a)} x${i} ${e.l} IC=0`, `Rs${i} x${i} ${n(N.b)} ${e.dcr}`);
+    if (e.k === 'D') lines.push(`D${i} ${n(N.a)} ${n(N.b)} MD${i}`, `.model MD${i} D(IS=${e.is} N=${e.n})`);
+    if (e.k === 'Q') lines.push(`Q${i} ${n(N.c)} ${n(N.b)} ${n(N.e)} MQ${i}`, `.model MQ${i} ${e.pnp ? 'PNP' : 'NPN'}(IS=${e.is} BF=${e.bf} BR=${e.br} VAF=${e.vaf})`);
+    if (e.k === 'M') lines.push(`M${i} ${n(N.d)} ${n(N.g)} ${n(N.s)} ${n(N.s)} MM${i} W=100u L=100u`, `.model MM${i} NMOS(LEVEL=1 VTO=${e.vto} KP=${e.kp} LAMBDA=${e.lambda} IS=1e-20)`);
+  });
+  return [...lines, ...analysis, '.end', `* ${JSON.stringify([...ids])}`].join('\n');
+}
