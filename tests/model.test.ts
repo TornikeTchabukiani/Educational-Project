@@ -9,7 +9,9 @@ import { ohmLaw } from '../src/content/Ohm';
 import { semiconductors } from '../src/content/Semiconductor';
 import { standard } from '../src/content/Standard';
 import type { Project } from '../src/model/types';
-import { alignBend, bendIndex, compareBoard, connections, defaultLeads, fits, freeSpot, holeOf, holes, placeAt, rotate, shift, stripHoles } from '../src/model/board';
+import { compareBoard, connections } from '../src/model/connect';
+import { drawings, withSheet } from '../src/content/schematics';
+import { alignBend, bendIndex, defaultLeads, fits, freeSpot, holeOf, holes, placeAt, rotate, shift, stripHoles } from '../src/model/board';
 import { computeAll } from '../src/content/Analysis';
 import { colorCode } from '../src/three/parts';
 import { defOf, isSource, library } from '../src/model/library';
@@ -40,7 +42,7 @@ describe('სამაკეტო დაფა', () => {
     expect(nets).toEqual(['C1.+ Q1.B R2.2', 'C1.- Q1.E V1.-', 'D1.A R1.2', 'D1.K Q1.C', 'R1.1 R2.1 SW1.2', 'SW1.1 V1.+']);
   });
   it('სქემასთან შედარება შეცდომას პოულობს', () => {
-    const p = { ...circuits.delay, schematic: { sheets: [], wires: [], nets: connections(circuits.delay).nets } };
+    const p = withSheet(circuits.delay, drawings.delay);
     expect(compareBoard(p)).toEqual([]);
     expect(compareBoard({ ...p, jumpers: [p.jumpers[0], { ...p.jumpers[1], to: 'a13' }] }).map((x) => x.kind)).toEqual(['open']);
   });

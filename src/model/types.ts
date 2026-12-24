@@ -1,3 +1,5 @@
+import type { Placed, XY } from './geometry';
+
 /** ერთი საერთო მოდელი: სამაკეტო დაფა, სქემა, გამოთვლა და KiCad ამ მონაცემებს კითხულობს. */
 
 /** რამდენად სანდოა მოდელი; ეს ნიშანი მომხმარებელსაც უჩანს. */
@@ -89,12 +91,16 @@ export interface Part {
   uuid: string; ref: string; def: string; params: Params;
   /** ჩამრთველის, სახელურის ან განათების მდგომარეობა. */
   control?: number;
+  /** ხვრელები კონტაქტების მიხედვით; ცარიელია, თუ კომპონენტი დაფაზე ჯერ არ დევს. */
   board: Record<string, string[]>;
   /** დაფის გარეთ მდგომი მოწყობილობის ადგილი, mm. */
   at?: Point;
   /** მოწყობილობის სადენების მოღუნვის წერტილები კონტაქტების მიხედვით. */
   via?: Record<string, Point[]>;
-  sch?: { sheet: string; x: number; y: number; rot: 0 | 90 | 180 | 270 };
+  /** ადგილი სქემაზე; სქემაზე ჯერ დაუხატავ კომპონენტს არ აქვს. */
+  sch?: Placed;
+  /** მწარმოებლის მოდელის სახელი SPICE-ისთვის; თავად მოდელი დირექტივებში წერია. */
+  model?: string;
   /** შეივსება PCB-ის ეტაპზე. */
   pcb?: { x: number; y: number; rot: number; side: 'front' | 'back' };
 }
@@ -103,15 +109,28 @@ export interface Part {
 export interface Jumper { uuid: string; from: string; to: string; color: string; via?: Point[] }
 /** V და A საშუალო მნიშვნელობას აჩვენებს, V~ და A~ კი ცვლადი ნაწილის მოქმედ (RMS) მნიშვნელობას. */
 export type MeterMode = 'V' | 'A' | 'R' | 'V~' | 'A~';
-export interface Meter { kind: 'meter'; uuid: string; mode: MeterMode; red?: string; black?: string }
+export interface Meter { kind: 'meter'; uuid: string; mode: MeterMode; red?: string; black?: string; /** სქემაზე ხელსაწყო სიმბოლოა. */ sch?: Placed }
 /** არხი ან ძაბვას ზომავს ორ შუპს შორის, ან კომპონენტის დენს მომჭერით, წრედის გაწყვეტის გარეშე. */
-export interface Channel { id: string; source: 'V' | 'A'; red?: string; black?: string; part?: string }
+export interface Channel { id: string; source: 'V' | 'A'; red?: string; black?: string; part?: string; /** შუპები სქემაზე: "@x,y". */ sred?: string; sblack?: string }
 export interface Scope { kind: 'scope'; uuid: string; view: 'yt' | 'xy'; /** ეკრანის სიგრძე წამებში. */ span: number; channels: Channel[] }
 export type Instrument = Meter | Scope;
 
 export interface Net { name: string; pins: { part: string; pin: string }[] }
-export interface Wire { sheet: string; net: string; from: [number, number]; to: [number, number] }
-export interface SchematicView { sheets: { id: string; name: string }[]; nets: Net[]; wires: Wire[] }
+/** სქემის სადენი: ერთი ჰორიზონტალური ან ვერტიკალური მონაკვეთი. */
+export interface Wire { uuid: string; from: XY; to: XY }
+export interface Ground { uuid: string; x: number; y: number }
+/** ერთი და იგივე სახელი კვანძებს სადენის გარეშეც აერთებს. */
+export interface NetLabel { uuid: string; x: number; y: number; text: string }
+export interface SchematicView { wires: Wire[]; grounds: Ground[]; labels: NetLabel[] }
+
+export type Analysis =
+  | { k: 'op' }
+  | { k: 'tran'; stop: number; step: number; start: number; /** კონდენსატორები დაუმუხტავია და კოჭებში დენი ნულია. */ zero: boolean }
+  | { k: 'ac'; from: number; to: number; points: number }
+  | { k: 'dc'; part: string; from: number; to: number; step: number };
+/** პარამეტრის გადარჩევა: ანალიზი ყოველ მნიშვნელობაზე მეორდება. */
+export interface Sweep { part: string; key: string; values: string }
+export interface SpiceSetup { analysis: Analysis; sweep?: Sweep; directives: string; traces: string[] }
 
 export interface Project {
   format: 'electro-project';
@@ -122,4 +141,5 @@ export interface Project {
   parts: Part[]; jumpers: Jumper[];
   instruments: Instrument[];
   schematic?: SchematicView;
+  spice?: SpiceSetup;
 }

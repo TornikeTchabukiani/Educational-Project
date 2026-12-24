@@ -1,5 +1,5 @@
 import type { Instrument, Meter, Part, Project, Reading, Wave } from '../model/types';
-import { connections, type Connections } from '../model/board';
+import { connections, type Connections } from '../model/connect';
 import { defOf, elementsOf, isSource } from '../model/library';
 import type { Circuit, Placed } from './circuit';
 
@@ -53,7 +53,7 @@ export function readMeter(c: Circuit, con: Connections, m: Meter): number | unde
   return con.netOfHole(m.red) === con.netOfHole(m.black) ? 0 : c.current(m.uuid)[0] ?? 0;
 }
 
-const spiceWave = (v: number, w: Wave) => {
+export const spiceWave = (v: number, w: Wave) => {
   if (w.shape === 0) return `SIN(${v} ${w.amp} ${w.f})`;
   const T = 1 / w.f, lo = v - w.amp, hi = v + w.amp;
   return w.shape === 1 ? `PULSE(${hi} ${lo} ${T * w.duty} ${T / 1e5} ${T / 1e5} ${T * (1 - w.duty) - T / 5e4} ${T})` : `PULSE(${lo} ${hi} 0 ${T * w.duty} ${T * (1 - w.duty) * 0.9999} ${T / 1e5} ${T})`;

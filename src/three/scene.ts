@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { COLS, HOME, PITCH as P, holeOf, holes, nearestHole, stripHoles, type Hole } from '../model/board';
 import { clampPin } from '../engine/simulation';
 import { defOf, defaults, isSource, library } from '../model/library';
+import { boardView } from '../model/connect';
 import type { Instrument, Point, Project } from '../model/types';
 import { H, char, dispose, makeJumper, makePart, outline, type Pose, type SupplyState } from './parts';
 
@@ -95,8 +96,8 @@ export class BoardScene {
     if (turned && this.project) this.setProject(this.project);
   }
 
-  setProject(p: Project) {
-    this.project = p;
+  setProject(all: Project) {
+    const p = boardView(all); this.project = p;
     const want = new Map<string, { sig: string; make: () => THREE.Group }>();
     for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board, q.at, q.via]), make: () => makePart(q, this.mode) });
     for (const j of p.jumpers) want.set(j.uuid, { sig: JSON.stringify(j), make: () => makeJumper(j) });

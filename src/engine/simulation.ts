@@ -1,5 +1,5 @@
 import type { Instrument, Meter, Part, Project, Reading } from '../model/types';
-import type { Connections } from '../model/board';
+import type { Connections } from '../model/connect';
 import { defOf } from '../model/library';
 import { build, nodeName, readMeter, readPart, readVoltage } from './build';
 import { Circuit } from './circuit';

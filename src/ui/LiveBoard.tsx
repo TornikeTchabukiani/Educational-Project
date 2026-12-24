@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { defOf } from '../model/library';
 import type { Meter, Project } from '../model/types';
 import { BoardScene } from '../three/scene';
-import { drawings } from '../content/schematics';
+import { drawings, withSheet } from '../content/schematics';
 import { Control } from './Inspector';
 import { Schematic } from './Schematic';
 import { display } from './Instruments';
@@ -44,7 +44,7 @@ export function LiveBoard({ initial, origin, children, off, flip }: { initial: P
   const controls = current.parts.filter((p) => defOf(p.def).control), meters = current.instruments.filter((q): q is Meter => q.kind === 'meter');
   const open = () => {
     try { sessionStorage.setItem(scrollKey(origin.id), String(scrollY)); } catch { /* დაბრუნებისას სტატია თავიდან გაიხსნება */ }
-    store.open(current, origin); location.hash = 'workshop';
+    store.open(drawings[origin.id] ? withSheet(current, drawings[origin.id], flip) : current, origin); location.hash = 'workshop';
   };
   return (
     <div className="liveboard">

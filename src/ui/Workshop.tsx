@@ -1,24 +1,28 @@
 import { newId } from '../model/uuid';
 import { strToU8, zipSync } from 'fflate';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toKicad } from '../kicad/export';
 import { alignBend, bendIndex, defaultLeads, fits, freeSpot, HOME, holeOf, nearestHole, newJumper, occupied, placeAt, rotate, shift, wireColors, type Hole } from '../model/board';
 import { defaults, defOf, eng, isSource, library } from '../model/library';
-import type { Instrument, Jumper, Level, Part, Point, Project } from '../model/types';
+import { activeView, onBoard } from '../model/connect';
+import { bounds, flipped, insertInline, layOut, moveItems, removeItems, sheetOf, turned } from '../model/sheet';
+import type { Instrument, Jumper, Level, Meter, Part, Point, Project } from '../model/types';
 import { BoardScene, thumbnails } from '../three/scene';
 import { Inspector } from './Inspector';
 import { Instruments, type Aim } from './Instruments';
+import { Sheet, spotName, type SheetHandle } from './Sheet';
+import { newSetup, Spice } from './Spice';
 import { emptyProject, parseProject, store, useStore } from './store';
+import type { Pane, Tool } from './tools';
 import { useSimulation } from './useSimulation';
 
-type Tool = { k: 'select' } | { k: 'place'; def: string; rot: number } | { k: 'wire'; from?: string; via: Point[] } | { k: 'probe'; aim: Aim };
 type Drag =
   | { k: 'move'; id: string; grab: Hole; x: number; y: number; moved: boolean; next?: Part['board'] | Jumper }
   | { k: 'leg'; id: string; hole: string; next?: Part['board'] | Jumper }
   /** სადენის მოღუნვა. pin: მოწყობილობის რომელი სადენია; fresh: წერტილი ახლა ემატება. */
   | { k: 'bend'; id: string; pin?: string; index: number; fresh: boolean; x: number; y: number; moved: boolean; done?: Project }
   | { k: 'device'; id: string; from: Point; at: Point; x: number; y: number; moved: boolean; done?: Project }
-  | { k: 'palette'; x: number; y: number };
+  | { k: 'palette'; x: number; y: number; def: string };
 /** მოღუნვის წერტილები სადენის ან მოწყობილობის ერთ-ერთი სადენისა. */
 const viaOf = (p: Project, id: string, pin?: string): Point[] => (pin ? p.parts.find((q) => q.uuid === id)?.via?.[pin] : p.jumpers.find((q) => q.uuid === id)?.via) ?? [];
 function withVia(p: Project, id: string, pin: string | undefined, via: Point[]): Project {
@@ -28,7 +32,7 @@ function withVia(p: Project, id: string, pin: string | undefined, via: Point[]):
 const flat = (h: string): Point => { const q = holeOf(h); return [q.x, q.z]; };
 const levels: Record<Level, [name: string, text: string]> = {
   child: ['ბავშვი', 'ძირითადი კომპონენტები, მარტივი ახსნები, მხოლოდ მთავარი პარამეტრები და მულტიმეტრი.'],
-  hobby: ['მოყვარული', 'ყველა კომპონენტი, დასაშვები ზღვრები და დატვირთვა, ოსცილოსკოპი, KiCad.'],
+  hobby: ['მოყვარული', 'ყველა კომპონენტი, დასაშვები ზღვრები და დატვირთვა, ოსცილოსკოპი, SPICE, KiCad.'],
   pro: ['პროფესიონალი', 'დამატებით: მოდელის პარამეტრები (β, ESR, γ და სხვა), მათი წყარო და შეზღუდვები.'],
 };
 const remember = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* არ არის აუცილებელი */ } return null; };
@@ -46,16 +50,21 @@ const fileName = (t: string) => t.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'circ
 export function Workshop() {
   const { project, past, future, level, origin } = useStore();
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), tip = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
-  const [tool, renderTool] = useState<Tool>({ k: 'select' }), [selected, renderSelected] = useState<string>(), [running, setRunning] = useState(false), [speed, setSpeed] = useState(1);
+  const [tool, renderTool] = useState<Tool>({ k: 'select' }), [chosen, renderChosen] = useState<string[]>([]), [running, setRunning] = useState(false), [speed, setSpeed] = useState(1);
   const [message, setMessage] = useState(''), [view, setView] = useState<'top' | 'angle'>('top'), [broken3d, setBroken3d] = useState(false), viewRef = useRef<'top' | 'angle'>('top'), [color, setColor] = useState<string>();
   const [pics, setPics] = useState<Record<string, string>>({}), [group, setGroup] = useState(() => (remember('wredebi.group') ?? 'კვება').replace('კვება', 'წყაროები')), [left, setLeft] = useState(() => remember('wredebi.left') !== '0'), [right, setRight] = useState(true), [menu, setMenu] = useState(false);
+  const selected = chosen.length === 1 ? chosen[0] : undefined, sheetPane = useRef<SheetHandle>(undefined), drawing = project.source === 'schematic';
+  const [pane, renderPane] = useState<Pane>(() => (level === 'child' || innerWidth <= 720 ? 'board' : ((['sheet', 'board', 'both'] as const).find((k) => k === remember('wredebi.pane')) ?? 'both'))), [spice, setSpice] = useState(false), [tags, setTags] = useState<Map<string, string>>();
   // მოვლენები რენდერს არ ელოდება: სწრაფი დაჭერისას ხელსაწყო და მონიშვნა მაშინვე უნდა განახლდეს
-  const live = useRef({ tool, selected, running, color, get project() { return store.get().project; }, });
+  const live = useRef({ tool, selected, chosen, running, color, get project() { return store.get().project; }, });
   live.current.running = running; live.current.color = color;
-  const setTool = useCallback((t: Tool) => { live.current.tool = t; renderTool(t); }, []), setSelected = useCallback((id?: string) => { live.current.selected = id; renderSelected(id); }, []);
-  const { snap, sim } = useSimulation(project, running, speed, scene, selected);
+  const setTool = useCallback((t: Tool) => { live.current.tool = t; renderTool(t); }, []), choose = useCallback((ids: string[]) => { live.current.chosen = ids; live.current.selected = ids.length === 1 ? ids[0] : undefined; renderChosen(ids); }, []), setSelected = useCallback((id?: string) => choose(id ? [id] : []), [choose]);
+  const activate = useCallback((source: Project['source']) => { const p = store.get().project; if (p.source !== source) store.edit({ ...p, source }, false); }, []);
+  const showPane = (k: Pane) => { renderPane(k); remember('wredebi.pane', k); if (k !== 'both') activate(k === 'sheet' ? 'schematic' : 'board'); if (k === 'board') setSpice(false); };
+  const view3d = useMemo(() => activeView(project), [project]);
+  const { snap, sim } = useSimulation(view3d, running, speed, scene, selected);
   const part = project.parts.find((q) => q.uuid === selected), jumper = project.jumpers.find((q) => q.uuid === selected);
-  const powered = project.parts.some((q) => isSource(q.def));
+  const powered = view3d.parts.some((q) => isSource(q.def));
 
   const drag = useRef<Drag>(undefined), press = useRef({ x: 0, y: 0, t: 0, key: '' }), hold = useRef<string>(undefined);
   const setInstruments = useCallback((instruments: Instrument[]) => store.edit({ ...store.get().project, instruments }, !live.current.running), []);
@@ -67,7 +76,12 @@ export function Workshop() {
     return () => { scene.current?.dispose(); scene.current = undefined; };
   }, []);
   useEffect(() => { scene.current?.setProject(project); scene.current?.select(selected); }, [project, selected]);
-  useEffect(() => { if (selected && !part && !jumper) setSelected(undefined); }, [selected, part, jumper]);
+  const drawn = sheetOf(project), known = useMemo(() => new Set([...project.parts, ...project.jumpers, ...project.instruments, ...drawn.wires, ...drawn.grounds, ...drawn.labels].map((q) => q.uuid)), [project]);
+  useEffect(() => { if (chosen.some((id) => !known.has(id))) choose(chosen.filter((id) => known.has(id))); }, [chosen, known]);
+  // დონის შეცვლა ხედსაც ცვლის: ბავშვის დონეზე მხოლოდ დაფაა ნაჩვენები, სანამ სქემას თავად არ გახსნის
+  const firstLevel = useRef(level);
+  useEffect(() => { if (firstLevel.current === level) return; firstLevel.current = level; if (level === 'child') { setSpice(false); showPane('board'); } else if (innerWidth > 720) showPane('both'); }, [level]);
+  useEffect(() => { if (pane === 'sheet') activate('schematic'); else if (pane === 'board') activate('board'); }, [project.uuid]);
   // სიმულაციის გაჩერებისას გადამწვარი კომპონენტები ახლით იცვლება
   useEffect(() => { if (!running) scene.current?.setProject(live.current.project); else { setTool({ k: 'select' }); setMessage(''); } }, [running]);
   useEffect(() => { if (tool.k !== 'place' && tool.k !== 'wire') scene.current?.ghost(); }, [tool]);
@@ -78,11 +92,26 @@ export function Workshop() {
     addEventListener('pointerdown', close); addEventListener('keydown', close); return () => { removeEventListener('pointerdown', close); removeEventListener('keydown', close); };
   }, [menu]);
 
-  const remove = useCallback((id: string) => { const p = store.get().project; store.edit({ ...p, parts: p.parts.filter((q) => q.uuid !== id), jumpers: p.jumpers.filter((q) => q.uuid !== id) }); setSelected(undefined); }, []);
+  const remove = useCallback((id?: string) => {
+    const p = store.get().project, ids = new Set(id ? [id] : live.current.chosen);
+    if (p.source === 'schematic' && !p.jumpers.some((q) => ids.has(q.uuid))) {
+      const both = p.parts.filter((q) => ids.has(q.uuid) && q.sch && onBoard(q)); store.edit(removeItems(p, ids)); setSelected(undefined);
+      if (both.length) setMessage(`სქემიდან წაიშალა. დაფაზე ისევ დევს: ${both.map((q) => q.ref).join(', ')}.`); return;
+    }
+    const kept = p.parts.filter((q) => ids.has(q.uuid) && q.sch && onBoard(q)); if (!p.parts.some((q) => ids.has(q.uuid) && onBoard(q)) && !p.jumpers.some((q) => ids.has(q.uuid))) return;
+    store.edit({ ...p, parts: p.parts.flatMap((q) => { if (!ids.has(q.uuid)) return [q]; if (!q.sch) return []; const { at: _a, via: _v, ...rest } = q; return [{ ...rest, board: {} }]; }), jumpers: p.jumpers.filter((q) => !ids.has(q.uuid)) }); setSelected(undefined);
+    if (kept.length) setMessage(`დაფიდან მოიხსნა. სქემაზე ისევ არის: ${kept.map((q) => q.ref).join(', ')}.`);
+  }, []);
+  const mirror = useCallback(() => {
+    const { tool: t, chosen: ids } = live.current, p = store.get().project;
+    if (t.k === 'place') return setTool({ ...t, mirror: !t.mirror, rot: (360 - t.rot) % 360 });
+    if (p.source === 'schematic' && ids.length === 1) store.edit(moveItems(p, new Set(ids), flipped));
+  }, []);
   const turn = useCallback(() => {
     const { tool: t, selected: id, project: p } = live.current;
-    if (t.k === 'place') return setTool({ ...t, rot: (t.rot + 90) % 360 });
-    const q = p.parts.find((x) => x.uuid === id); if (!q) return;
+    if (t.k === 'place' || t.k === 'meter') return setTool({ ...t, rot: (t.rot + 90) % 360 });
+    if (p.source === 'schematic') { if (id) store.edit(moveItems(p, new Set([id]), turned)); return; }
+    const q = p.parts.find((x) => x.uuid === id); if (!q || !onBoard(q)) return;
     let board: Part['board'] | undefined = q.board;
     for (let i = 0; i < 3; i++) { board = board && rotate(defOf(q.def), board); if (board && fits(p, defOf(q.def), board, id)) return setPart(q.uuid, { board }); }
     setMessage('აქ არ ტრიალდება: ხვრელები დაკავებულია ან ფეხები ვერ სწვდება.');
@@ -97,12 +126,13 @@ export function Workshop() {
       else if (ctrl) return;
       else if (code === 'Escape') { setTool({ k: 'select' }); setSelected(undefined); }
       else if (live.current.running) return;
-      else if ((code === 'Delete' || code === 'Backspace') && live.current.selected) remove(live.current.selected);
+      else if ((code === 'Delete' || code === 'Backspace') && live.current.chosen.length) remove();
       else if (code === 'KeyR') turn();
+      else if (code === 'KeyM') mirror();
       else if (code === 'KeyW') { setMessage(''); setTool({ k: 'wire', via: [] }); }
     };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
-  }, [remove, turn]);
+  }, [remove, turn, mirror]);
 
   /** ყველა მოქმედება დაფაზე: განთავსება, გადატანა, სადენი, შუპები, ჩამრთველები. */
   useEffect(() => {
@@ -110,10 +140,12 @@ export function Workshop() {
     const candidate = (def: string, h: Hole, rot: number) => { const d = defOf(def), board = placeAt(d, h, rot), p = live.current.project; return board && { board, ok: fits(p, d, board) }; };
     const place = (x: number, y: number) => {
       const t = live.current.tool; if (t.k !== 'place') return false;
+      if (isSource(t.def)) { addSource.current(t.def, t.id); return true; }
       const h = S()?.holeAt(x, y, 4), c = h && candidate(t.def, h, t.rot);
       if (!c?.ok) { setMessage('აქ არ ეტევა. აირჩიეთ თავისუფალი ხვრელები.'); return false; }
-      const p = store.get().project, d = defOf(t.def), uuid = newId();
-      store.edit({ ...p, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), board: c.board }] });
+      const p = store.get().project, d = defOf(t.def), uuid = t.id ?? newId();
+      if (t.id) store.edit({ ...p, parts: p.parts.map((q) => (q.uuid === t.id ? { ...q, board: c.board } : q)) });
+      else store.edit({ ...p, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), board: c.board }] });
       setSelected(uuid); setTool({ k: 'select' }); setMessage(''); return true;
     };
     const wireColor = (from: string, to: string) => {
@@ -152,6 +184,7 @@ export function Workshop() {
 
     const down = (e: PointerEvent) => {
       if (e.target !== S()?.canvas || e.button !== 0 || !e.isPrimary) return;
+      activate('board');
       const { tool: t, project: p, selected: sel, running: run } = live.current, s = S()!;
       s.controls.enabled = true;
       const own = () => { s.controls.enabled = false; };
@@ -235,7 +268,7 @@ export function Workshop() {
           d.next = ok ? { ...j, from: from!, to: end! } : undefined;
           if (from && end && from !== end) s.ghost({ ...j, from, to: end }, ok);
         }
-      } else if (t.k === 'place') {
+      } else if (t.k === 'place' && !isSource(t.def)) {
         const c = hole && candidate(t.def, hole, t.rot);
         if (c) s.ghost({ uuid: 'ghost', ref: '', def: t.def, params: defaults(defOf(t.def)), board: c.board }, c.ok); else s.ghost();
       } else if (t.k === 'wire' && t.from) {
@@ -266,8 +299,11 @@ export function Workshop() {
       const d = drag.current; drag.current = undefined; s.controls.enabled = true;
       const { tool: t } = live.current;
       if (d?.k === 'palette') {
-        if (s.inside(e.clientX, e.clientY)) place(e.clientX, e.clientY);
+        if (s.inside(e.clientX, e.clientY)) { activate('board'); place(e.clientX, e.clientY); }
+        else if (sheetPane.current?.drop(e.clientX, e.clientY)) activate('schematic');
         else if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) setTool({ k: 'select' });
+        // წყაროს ღილაკზე უბრალო დაჭერა მას დაფასთან მაშინვე აერთებს
+        else if (isSource(d.def) && store.get().project.source === 'board' && t.k === 'place') addSource.current(d.def, t.id);
         return;
       }
       if (d?.k === 'bend' || d?.k === 'device') { if (d.done) store.edit(d.done); return; }
@@ -295,22 +331,23 @@ export function Workshop() {
     const cancel = () => { if (hold.current) setPart(hold.current, { control: 0 }, false); hold.current = undefined; if (drag.current?.k === 'palette') setTool({ k: 'select' }); else if (drag.current) S()?.setProject(live.current.project); drag.current = undefined; if (S()) { S()!.ghost(); S()!.controls.enabled = true; } };
     el.addEventListener('pointerdown', down, true); addEventListener('pointermove', hover); addEventListener('pointerup', upEvent); addEventListener('pointercancel', cancel); addEventListener('blur', cancel);
     return () => { el.removeEventListener('pointerdown', down, true); removeEventListener('pointermove', hover); removeEventListener('pointerup', upEvent); removeEventListener('pointercancel', cancel); removeEventListener('blur', cancel); };
-  }, [setPart, setInstruments, sim]);
+  }, [setPart, setInstruments, sim, activate]);
 
   /** წყარო დაფის გვერდით დგება, სადენები კი თავისუფალ ზოლებში ჯდება. */
-  const addSource = (id: string) => {
+  const addSource = useRef<(def: string, id?: string) => void>(() => {});
+  addSource.current = (id, own) => {
     const p = store.get().project, at = freeSpot(p), board = defaultLeads(p, at), d = defOf(id);
     if (!board) return setMessage('დაფაზე თავისუფალი ზოლი აღარ არის.');
-    const uuid = newId(); store.edit({ ...p, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), board, ...(at === HOME ? {} : { at }) }] });
+    const uuid = own ?? newId(), spotted = at === HOME ? {} : { at };
+    store.edit({ ...p, parts: own ? p.parts.map((q) => (q.uuid === own ? { ...q, board, ...spotted } : q)) : [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), board, ...spotted }] });
     scene.current?.setProject(store.get().project); if (at !== HOME) scene.current?.view(viewRef.current);
     setTool({ k: 'select' }); setSelected(uuid); setMessage(`${d.name} მიერთებულია: პლიუსი ${board['+'][0]}, მინუსი ${board['-'][0]}. ბოლოების გადატანა, სადენის მოღუნვა და თავად მოწყობილობის გადაადგილება მაუსით შეგიძლიათ.`);
   };
-  const pick = (e: React.PointerEvent, def: string) => {
+  const pick = (e: React.PointerEvent, def: string, id?: string) => {
     if (e.button !== 0) return;
     (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    drag.current = { k: 'palette', x: e.clientX, y: e.clientY };
-    if (defOf(def).place.kind === 'leads') { drag.current = undefined; return addSource(def); }
-    setSelected(undefined); setMessage(''); setTool({ k: 'place', def, rot: 0 });
+    drag.current = { k: 'palette', x: e.clientX, y: e.clientY, def };
+    setSelected(undefined); setMessage(''); setTool({ k: 'place', def, rot: 0, ...(id ? { id } : {}) });
   };
   const open = async (f?: File) => { if (!f) return; try { if (f.size > 2e6) throw new Error('ფაილი ძალიან დიდია.'); store.edit(parseProject(await f.text())); store.origin(); setSelected(undefined); setMessage(''); } catch (e) { setMessage((e as Error).message); } };
   const kicad = () => {
@@ -318,25 +355,44 @@ export function Workshop() {
     save('circuit-kicad.zip', zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [`circuit/${k}`, strToU8(v)]))) as BlobPart, 'application/zip');
     setMessage('KiCad-ის პროექტი ჩამოიტვირთა. ამოიღეთ საქაღალდე ZIP-იდან და გახსენით circuit.kicad_pro.');
   };
-  const failure = snap?.failures.at(-1), supply = project.parts.find((q) => snap?.limiting.has(q.uuid)), out = supply && snap?.readings.get(supply.uuid);
+  /** შუპის ან მომჭერის დადება სქემაზე. */
+  const aimSheet = (at?: string, item?: string) => {
+    const t = live.current.tool; if (t.k !== 'probe') return; const a = t.aim, list = store.get().project.instruments, q = list.find((x) => x.uuid === a.id); if (q?.kind !== 'scope') return setTool({ k: 'select' });
+    if (a.side === 'clamp' ? !item : !at) return setMessage(a.side === 'clamp' ? 'დააჭირეთ კომპონენტს.' : 'დააჭირეთ სადენს ან ფეხს.');
+    setInstruments(list.map((x) => (x === q ? { ...q, channels: q.channels.map((c) => (c.id !== a.channel ? c : a.side === 'clamp' ? { ...c, part: item } : { ...c, [a.side === 'red' ? 'sred' : 'sblack']: at })) } : x))); setMessage('');
+    setTool(a.side === 'red' && !q.channels.find((c) => c.id === a.channel)?.sblack ? { k: 'probe', aim: { ...a, side: 'black' } } : { k: 'select' });
+  };
+  const missing = project.parts.filter((q) => (drawing ? !q.sch : !onBoard(q)));
+  const meterSel = project.instruments.find((q): q is Meter => q.kind === 'meter' && q.uuid === selected && !!q.sch), labelSel = drawn.labels.find((l) => l.uuid === selected);
+  const extra = !drawing || part || jumper || running ? undefined : chosen.length > 1 ? <SheetPanel title={`მონიშნულია: ${chosen.length}`} text="მონიშნული ელემენტები ერთად გადააქვთ." onRemove={() => remove()} />
+    : meterSel ? <SheetPanel title="მულტიმეტრი" text="ვოლტმეტრი პარალელურად ერთვება, ამპერმეტრი მიმდევრობით. რეჟიმს ქვემოთ ცვლით." onRotate={turn} onRemove={() => remove()} />
+    : labelSel ? <LabelPanel key={labelSel.uuid} text={labelSel.text} set={(text) => store.edit({ ...project, schematic: { ...drawn, labels: drawn.labels.map((l) => (l === labelSel ? { ...l, text } : l)) } })} onRemove={() => remove()} />
+    : drawn.wires.some((w) => w.uuid === selected) ? <SheetPanel title="სადენი" text={`კვანძი: ${spotName(project, `@${drawn.wires.find((w) => w.uuid === selected)!.from.join()}`)}. სადენის გაწევა მას პარალელურად გადაიტანს.`} onRemove={() => remove()} />
+    : drawn.grounds.some((g) => g.uuid === selected) ? <SheetPanel title="მიწა" text="ამ წერტილის ძაბვა 0 V-ია და სხვა ძაბვები მისგან ითვლება. ყველა მიწის ნიშანი ერთმანეთთან შეერთებულია." onRemove={() => remove()} /> : undefined;
+  const failure = snap?.failures.at(-1), supply = view3d.parts.find((q) => snap?.limiting.has(q.uuid)), out = supply && snap?.readings.get(supply.uuid);
   const shorted = !!supply && !!out && out.v['+'] - out.v['-'] < Math.min(0.3, supply.params.voltage * 0.1);
   const status = snap?.stuck ? 'ამ წრედის გამოთვლა ვერ მოხერხდა. გააჩერეთ, შეამოწმეთ მნიშვნელობები და სცადეთ თავიდან.'
     : shorted ? `მოკლე ჩართვა! კვების ბლოკი დენს ${eng(supply!.params.current, 'A')}-ზე ზღუდავს და ძაბვა თითქმის ნულამდე დაეცა. შეამოწმეთ, პლიუსი და მინუსი პირდაპირ ხომ არ არის შეერთებული.`
     : failure ? `${failure.ref} დაზიანდა. ${failure.label}: ${eng(failure.value, failure.unit)}, დასაშვებია ${eng(failure.max, failure.unit)}. ${failure.fix}`
     : snap?.warnings[0] ? `${snap.warnings[0].ref} გადატვირთულია. ${snap.warnings[0].label}: ${eng(snap.warnings[0].value, snap.warnings[0].unit)}, დასაშვებია ${eng(snap.warnings[0].max, snap.warnings[0].unit)}.` : supply ? `კვების ბლოკი დენს ${eng(supply!.params.current, 'A')}-ზე ზღუდავს (CC), ამიტომ ძაბვა დაყენებულზე დაბალია.`
     : snap && snap.pace < 0.8 ? `ეს სიხშირე რეალურ დროში ვერ ითვლება: სიმულაცია დაახლოებით ${Math.max(2, Math.round(1 / Math.max(snap.pace, 0.001)))}-ჯერ უფრო ნელა მიდის. აირჩიეთ შენელებული სიჩქარე.` : '';
-  const guide = tool.k === 'place' ? 'დააჭირეთ ხვრელს, სადაც პირველი ფეხი უნდა ჩაჯდეს. R აბრუნებს, Esc აუქმებს.' : tool.k === 'wire' ? (tool.from ? `სადენი იწყება ხვრელიდან ${tool.from}. დააჭირეთ მეორე ხვრელს. დაფის გარეთ ან Shift-ით დაჭერა სადენს იმ ადგილას მოღუნავს.` : 'დააჭირეთ ხვრელს, საიდანაც სადენი იწყება.')
+  const guide = tool.k === 'trace' ? '' : tool.k === 'ground' ? 'დააჭირეთ წერტილს, რომელიც 0 V უნდა იყოს.' : tool.k === 'label' ? 'დააჭირეთ სადენს ან ფეხს, რომელსაც სახელს არქმევთ. ერთნაირი სახელები ერთმანეთთან შეერთებულია.' : tool.k === 'meter' ? 'დააჭირეთ სქემაზე, სადაც მულტიმეტრი უნდა დადგეს. R აბრუნებს.'
+    : drawing && tool.k === 'place' ? 'დააჭირეთ სქემაზე, სადაც კომპონენტი უნდა დადგეს. R აბრუნებს, M სარკისებურად აბრუნებს, Esc აუქმებს.' : drawing && tool.k === 'wire' ? 'დააჭირეთ დასაწყისს, შემდეგ მოღუნვის ადგილებს და ბოლოს ფეხს ან სადენს. Enter ამთავრებს.' : drawing && tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'დააჭირეთ კომპონენტს, რომლის დენიც გაინტერესებთ.' : `დააჭირეთ სადენს, რომელსაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`)
+    : tool.k === 'place' ? 'დააჭირეთ ხვრელს, სადაც პირველი ფეხი უნდა ჩაჯდეს. R აბრუნებს, Esc აუქმებს.' : tool.k === 'wire' ? (tool.from ? `სადენი იწყება ხვრელიდან ${tool.from}. დააჭირეთ მეორე ხვრელს. დაფის გარეთ ან Shift-ით დაჭერა სადენს იმ ადგილას მოღუნავს.` : 'დააჭირეთ ხვრელს, საიდანაც სადენი იწყება.')
     : tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'დააჭირეთ კომპონენტს, რომლის დენიც გაინტერესებთ.' : `დააჭირეთ ხვრელს, სადაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`) : '';
 
   return (
-    <div className={`workshop${running ? ' running' : ''}${left ? '' : ' noleft'}${right ? '' : ' noright'}`}>
+    <div className={`workshop pane-${pane}${running ? ' running' : ''}${left ? '' : ' noleft'}${right ? '' : ' noright'}`}>
       <div className="toolbar">
-        <button className="primary run" onClick={() => { if (!running && !powered) return setMessage('ჯერ დაამატეთ წყარო, მაგალითად კვების ბლოკი: მის გარეშე წრედში დენი არ გაივლის.'); setRunning(!running); }} aria-pressed={running}>{running ? '■ გაჩერება' : '▶ ჩართვა'}</button>
+        <button className="primary run" onClick={() => { if (!running && !powered) return setMessage('ჯერ დაამატეთ წყარო, მაგალითად კვების ბლოკი: მის გარეშე წრედში დენი არ გაივლის.'); setRunning(!running); }} aria-pressed={running}>{running ? '■ გაჩერება' : pane === 'both' ? (drawing ? '▶ სქემის ჩართვა' : '▶ დაფის ჩართვა') : '▶ ჩართვა'}</button>
+        <span className="segmented three" role="group" aria-label="რა ჩანს">{([['sheet', 'სქემა'], ['board', 'დაფა'], ['both', 'ორივე']] as const).map(([k, n]) => <button key={k} aria-pressed={pane === k} onClick={() => showPane(k)}>{n}</button>)}</span>
         <span className="edit">
           <button disabled={running || !past.length} onClick={store.undo} title="Ctrl+Z">უკან</button><button disabled={running || !future.length} onClick={store.redo} title="Ctrl+Y">წინ</button>
           <button disabled={running} aria-pressed={tool.k === 'wire'} onClick={() => { setMessage(''); setTool(tool.k === 'wire' ? { k: 'select' } : { k: 'wire', via: [] }); }} title="W">სადენი</button>
+          {drawing && <><button disabled={running} aria-pressed={tool.k === 'ground'} onClick={() => { setMessage(''); setTool(tool.k === 'ground' ? { k: 'select' } : { k: 'ground' }); }}>მიწა</button>{level !== 'child' && <button disabled={running} aria-pressed={tool.k === 'label'} onClick={() => { setMessage(''); setTool(tool.k === 'label' ? { k: 'select' } : { k: 'label' }); }}>სახელი</button>}</>}
+          {level !== 'child' && <button aria-pressed={spice} disabled={running} title="SPICE-ის ანალიზი სქემიდან" onClick={() => { if (!spice) { if (pane === 'board') showPane('both'); activate('schematic'); if (!project.spice) store.edit({ ...store.get().project, spice: newSetup() }, false); } else if (tool.k === 'trace') setTool({ k: 'select' }); setSpice(!spice); }}>SPICE</button>}
         </span>
-        <span className="views" role="group" aria-label="ხედი">{(['top', 'angle'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => { setView(v); viewRef.current = v; scene.current?.view(v); }}>{v === 'top' ? 'ზემოდან' : '3D'}</button>)}</span>
+        {pane !== 'sheet' && <span className="views" role="group" aria-label="დაფის ხედი">{(['top', 'angle'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => { setView(v); viewRef.current = v; scene.current?.view(v); }}>{v === 'top' ? 'ზემოდან' : '3D'}</button>)}</span>}
         <span className="level"><button aria-expanded={menu} onClick={() => setMenu(!menu)}>დონე: {levels[level][0]} ▾</button>
           {menu && <div className="menu" role="menu">{(Object.keys(levels) as Level[]).map((k) => <button key={k} role="menuitemradio" aria-checked={k === level} onClick={() => { store.level(k); setMenu(false); }}><b>{levels[k][0]}</b><span>{levels[k][1]}</span></button>)}</div>}</span>
         <span className="edit files">
@@ -347,14 +403,29 @@ export function Workshop() {
         </span>
       </div>
       <aside className="palette" aria-label="კომპონენტები">
+        {missing.length > 0 && !running && <section className="tray"><h2>{drawing ? 'დაფიდან სქემაზე' : 'სქემიდან დაფაზე'}</h2><p>{drawing ? 'დაფაზე დევს, სქემაზე ჯერ არ არის:' : 'სქემაზეა, დაფაზე ჯერ არ დევს:'}</p><div className="chips">{missing.map((q) => <button key={q.uuid} aria-pressed={tool.k === 'place' && tool.id === q.uuid} title={defOf(q.def).name} onPointerDown={(e) => pick(e, q.def, q.uuid)}>{q.ref}</button>)}</div>
+          {drawing && <button className="wide" onClick={() => { store.edit(layOut(store.get().project)); requestAnimationFrame(() => sheetPane.current?.fit()); }}>ყველას განლაგება</button>}</section>}
         {groups.map((g) => { const list = [...library.values()].filter((d) => d.group === g && (d.basic || level !== 'child')), open = group === g; return list.length > 0 && (
           <section key={g}><h2><button aria-expanded={open} onClick={() => { const n = open ? '' : g; setGroup(n); remember('wredebi.group', n); }}><i>{open ? '▾' : '▸'}</i>{g}<small>{list.length}</small></button></h2>
             {open && <div>{list.map((d) => (
-              <button key={d.id} disabled={running} aria-pressed={tool.k === 'place' && tool.def === d.id} onPointerDown={(e) => pick(e, d.id)} onKeyDown={(e) => { if (e.key === 'Enter') { if (isSource(d.id)) addSource(d.id); else setTool({ k: 'place', def: d.id, rot: 0 }); } }}>
+              <button key={d.id} disabled={running} aria-pressed={tool.k === 'place' && tool.def === d.id} onPointerDown={(e) => pick(e, d.id)} onKeyDown={(e) => { if (e.key === 'Enter') { if (isSource(d.id) && !drawing) addSource.current(d.id); else setTool({ k: 'place', def: d.id, rot: 0 }); } }}>
                 {pics[d.id] && <img src={pics[d.id]} alt="" draggable={false} />}<span>{d.name}</span></button>))}</div>}</section>); })}
       </aside>
-      <div className="stage" ref={host}>
+      <div className="center">
+      <div className={`sheetpane${drawing ? ' active' : ''}`}>
+        {pane !== 'board' && <Sheet project={project} tool={tool} setTool={setTool} chosen={chosen} choose={choose} running={running} active={drawing} snap={snap} sim={sim} level={level} onActivate={() => activate('schematic')} say={setMessage} setControl={(id, control) => setPart(id, { control }, false)} aimAt={aimSheet} tags={tags} showNets={spice} handle={sheetPane}
+          onTrace={(t) => { const p = store.get().project, q = p.spice ?? newSetup(); if (!q.traces.includes(t)) store.edit({ ...p, spice: { ...q, traces: [...q.traces, t].slice(-12) } }, false); }} />}
+        {pane !== 'board' && !project.parts.some((q) => q.sch) && !bounds(project) && tool.k === 'select' && <p className="notice empty">სქემა ცარიელია. აირჩიეთ კომპონენტი მარცხნივ და დააჭირეთ ფურცელზე.</p>}
+        {pane === 'both' && <span className="paneno">სქემა{drawing ? ', აქტიური' : ''}</span>}
+        {drawing && (status || guide || message) && <p className={`notice ${status || (message && !guide) ? (failure || shorted || snap?.stuck ? 'bad' : 'warnish') : ''}`} role="status">{status || message || guide}</p>}
+      </div>
+      <div className={`stage${drawing ? '' : ' active'}`} ref={host}>
         <div className="tip" ref={tip} hidden />
+        {pane === 'both' && <span className="paneno">დაფა{drawing ? '' : ', აქტიური'}</span>}
+        {broken3d && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკა ვერ ჩაირთო. სცადეთ სხვა ბრაუზერი.</p>}
+        {!broken3d && !project.parts.some(onBoard) && !project.jumpers.length && tool.k === 'select' && <p className="notice empty">დაფა ცარიელია. დაიწყეთ კვების ბლოკით: დააჭირეთ მას მარცხენა პანელში.</p>}
+        {!drawing && (status || guide || message) && <p className={`notice ${status || (message && !guide) ? (failure || shorted || snap?.stuck ? 'bad' : 'warnish') : ''}`} role="status">{status || message || guide}</p>}
+      </div>
         <button className="edge l" aria-label={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} title={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} onClick={() => { setLeft(!left); remember('wredebi.left', left ? '0' : '1'); }}>{left ? '‹' : '›'}</button>
         <button className="edge r" aria-label={right ? 'მარჯვენა პანელის აკეცვა' : 'მარჯვენა პანელის გაშლა'} title={right ? 'მარჯვენა პანელის აკეცვა' : 'მარჯვენა პანელის გაშლა'} onClick={() => setRight(!right)}>{right ? '›' : '‹'}</button>
         <div className="float">
@@ -362,17 +433,25 @@ export function Workshop() {
           {running && <select aria-label="სიმულაციის სიჩქარე" value={speed} onChange={(e) => setSpeed(+e.target.value)}>{speeds.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
           {tool.k === 'wire' && <span className="colors" role="group" aria-label="სადენის ფერი"><button aria-pressed={!color} onClick={() => setColor(undefined)}>ავტო</button>{wireColors.map((c) => <button key={c} aria-label={`ფერი ${c}`} aria-pressed={color === c} style={{ background: c }} onClick={() => setColor(c)} />)}</span>}
         </div>
-        {broken3d && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკა ვერ ჩაირთო. სცადეთ სხვა ბრაუზერი.</p>}
-        {!broken3d && !project.parts.length && !project.jumpers.length && tool.k === 'select' && <p className="notice empty">დაფა ცარიელია. დაიწყეთ კვების ბლოკით: დააჭირეთ მას მარცხენა პანელში.</p>}
-        {(status || guide || message) && <p className={`notice ${status || (message && !guide) ? (failure || shorted || snap?.stuck ? 'bad' : 'warnish') : ''}`} role="status">{status || message || guide}</p>}
       </div>
+      {spice && pane !== 'board' && <Spice project={project} edit={(q) => store.edit({ ...store.get().project, spice: q }, false)} picking={tool.k === 'trace'} pick={(on) => setTool(on ? { k: 'trace' } : { k: 'select' })} onTags={setTags} onClose={() => { setSpice(false); if (tool.k === 'trace') setTool({ k: 'select' }); }} save={(name, data) => save(name, data, 'text/plain')} />}
       <aside className="side">
-        <Inspector part={part} jumper={jumper} reading={part && snap?.readings.get(part.uuid)} detail={snap?.detail?.uuid === selected ? snap?.detail : undefined} onStraighten={() => { let p = project; for (const pin of part ? Object.keys(part.via ?? {}) : [undefined]) p = withVia(p, selected!, pin, []); store.edit(p); }} running={running} broken={!!snap?.failures.some((f) => f.uuid === selected)} level={level} empty={!project.parts.length}
-          onParams={(params) => setPart(part!.uuid, { params }, !running)} onControl={(control) => setPart(part!.uuid, { control }, false)} onRotate={turn} onRemove={() => remove(selected!)}
+        <Inspector sheet={drawing} extra={extra} onMirror={mirror} onModel={level !== 'child' && drawing ? (model) => setPart(part!.uuid, { model: model || undefined }) : undefined} part={part} jumper={jumper} reading={part && snap?.readings.get(part.uuid)} detail={snap?.detail?.uuid === selected ? snap?.detail : undefined} onStraighten={() => { let p = project; for (const pin of part ? Object.keys(part.via ?? {}) : [undefined]) p = withVia(p, selected!, pin, []); store.edit(p); }} running={running} broken={!!snap?.failures.some((f) => f.uuid === selected)} level={level} empty={!project.parts.length}
+          onParams={(params) => setPart(part!.uuid, { params }, !running)} onControl={(control) => setPart(part!.uuid, { control }, false)} onRotate={turn} onRemove={() => remove()}
           onColor={(c) => store.edit({ ...project, jumpers: project.jumpers.map((j) => (j.uuid === selected ? { ...j, color: c } : j)) })} />
-        <Instruments project={project} snap={snap} speed={speed} scopeAllowed={level !== 'child'} aim={tool.k === 'probe' ? tool.aim : undefined} setAim={(aim) => setTool(aim ? { k: 'probe', aim } : { k: 'select' })} edit={setInstruments} />
+        <Instruments project={project} view={view3d} sheet={drawing} name={(at) => spotName(project, at)} draw={(id) => { setMessage(''); setTool({ k: 'meter', rot: 0, ...(id ? { id } : {}) }); }} snap={snap} speed={speed} scopeAllowed={level !== 'child'} aim={tool.k === 'probe' ? tool.aim : undefined} setAim={(aim) => setTool(aim ? { k: 'probe', aim } : { k: 'select' })} edit={(list) => { const was = project.instruments, turned = list.find((q) => q.kind === 'meter' && q.mode[0] !== 'V' && was.some((x) => x.uuid === q.uuid && x.kind === 'meter' && x.mode[0] === 'V')); setInstruments(list); if (drawing && turned) store.edit(insertInline(store.get().project, turned.uuid), false); }} />
       </aside>
       <p className="phone-note">ტელეფონზე წრედის ნახვა და ჩართვა შეგიძლიათ. ასაწყობად გახსენით პლანშეტზე ან კომპიუტერზე.</p>
     </div>
   );
+}
+
+/** სქემის ელემენტის მოკლე პანელი. */
+function SheetPanel({ title, text, onRotate, onRemove }: { title: string; text: string; onRotate?(): void; onRemove(): void }) {
+  return <section className="panel"><h2>{title}</h2><p>{text}</p><div className="row">{onRotate && <button onClick={onRotate} title="R">შემობრუნება</button>}<button onClick={onRemove} title="Delete">წაშლა</button></div></section>;
+}
+function LabelPanel({ text: value, set, onRemove }: { text: string; set(v: string): void; onRemove(): void }) {
+  const [text, setText] = useState(value), ok = /^\w{1,20}$/.test(text), done = () => { if (ok && text !== value) set(text); };
+  return <section className="panel"><h2>კვანძის სახელი</h2><label className="field"><span>სახელი</span><input autoFocus value={text} aria-invalid={!ok} maxLength={20} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); }} /></label>
+    {!ok && <p className="warn">გამოიყენეთ ლათინური ასოები, ციფრები და ქვედა ტირე: SPICE და KiCad სხვას ვერ კითხულობს.</p>}<p>ერთი და იმავე სახელის კვანძები სადენის გარეშეც შეერთებულია. GND მიწას ნიშნავს.</p><div className="row"><button onClick={onRemove}>წაშლა</button></div></section>;
 }

@@ -1,5 +1,7 @@
 import { defOf } from '../model/library';
-import { connections } from '../model/board';
+import { connections } from '../model/connect';
+import { at, inside, same, type Placed, type XY } from '../model/geometry';
+import { tidy } from '../model/sheet';
 import type { Project } from '../model/types';
 
 /**
@@ -8,7 +10,6 @@ import type { Project } from '../model/types';
  * ტესტი ამოწმებს, რომ ნახაზის შეერთებები დაფისას ემთხვევა.
  */
 export interface Drawing { parts: Record<string, string>; meters?: string[]; wires: string }
-export type XY = [number, number];
 
 const rc: Drawing = {
   parts: { V1: '0,6', SW1: '4,0', R1: '9,0,90', C1: '14,6', SW2: '20,3,270', R2: '20,8' }, meters: ['25,6'],
@@ -50,26 +51,13 @@ export const drawings: Record<string, Drawing> = {
   },
 };
 
-export interface Placed { x: number; y: number; rot: number; mirror: boolean }
-export function placed(s: string, turn = 0): Placed { const [x, y, rot = '0', m] = s.split(','); return { x: +x, y: +y, rot: (+rot + turn) % 360, mirror: m === 'm' }; }
-/** სიმბოლოს წერტილი (mm, y ზემოთ) → ნახაზის წერტილი ბადის ბიჯებში. */
-export function at(p: Placed, x: number, y: number): XY {
-  let [a, b] = [(p.mirror ? -x : x) / 2.54, -y / 2.54];
-  for (let r = 0; r < p.rot; r += 90) [a, b] = [b, -a];
-  return [Math.round((p.x + a) * 1000) / 1000 + 0, Math.round((p.y + b) * 1000) / 1000 + 0];
-}
+export function placed(s: string, turn = 0): Placed { const [x, y, rot = '0', m] = s.split(','); return { x: +x, y: +y, rot: (+rot + turn) % 360, ...(m === 'm' ? { mirror: true } : {}) }; }
 export const lines = (d: Drawing): XY[][] => d.wires.split(';').map((s) => s.trim().split(' ').map((q) => q.split(',').map(Number) as XY)).filter((l) => l.length > 1 && l[0].join() !== l[1].join());
 export const pinsOf = (project: Project, d: Drawing, flip: string[] = []) => [
   ...project.parts.flatMap((q) => defOf(q.def).pins.map((pin) => ({ key: `${q.ref}.${pin.id}`, net: { part: q.uuid, pin: pin.id }, at: at(placed(d.parts[q.ref], flip.includes(q.ref) ? 180 : 0), pin.x, pin.y) }))),
   ...project.instruments.flatMap((q, i) => (q.kind === 'meter' ? (['red', 'black'] as const).map((s) => ({ key: `M${i + 1}.${s}`, net: { hole: q[s]! }, at: at(placed(d.meters![i], flip.includes('M') ? 180 : 0), 0, s === 'red' ? 5.08 : -5.08) })) : [])),
 ];
 
-const inside = (a: XY, b: XY, p: XY) => (b[0] - a[0]) * (p[1] - a[1]) === (b[1] - a[1]) * (p[0] - a[0]) && Math.min(a[0], b[0]) <= p[0] && p[0] <= Math.max(a[0], b[0]) && Math.min(a[1], b[1]) <= p[1] && p[1] <= Math.max(a[1], b[1]);
-/** შეერთების წერტილები: სადაც სამი ან მეტი გამტარი ხვდება. */
-export function dots(pins: XY[], wires: XY[][]): XY[] {
-  const ends = [...pins, ...wires.flatMap((w) => [w[0], w[w.length - 1]])], uniq = [...new Map(ends.map((p) => [p.join(), p])).values()];
-  return uniq.filter((p) => pins.filter((q) => q.join() === p.join()).length + wires.reduce((s, w) => { let n = 0; const e = w[0].join() === p.join() || w[w.length - 1].join() === p.join(); for (let i = 1; i < w.length; i++) if (inside(w[i - 1], w[i], p)) { n = e ? 1 : 2; break; } return s + n; }, 0) >= 3);
-}
 /** ნახაზიდან წაკითხული შეერთებები, დაფისასთან შესადარებლად. ორივე სია ერთნაირი სახითაა დალაგებული. */
 export function compareDrawing(project: Project, d: Drawing, flip: string[] = []): { drawing: string[]; board: string[] } {
   const pins = pinsOf(project, d, flip), wires = lines(d), group = new Map<string, string>(pins.map((p) => [p.key, p.key]));
@@ -78,4 +66,12 @@ export function compareDrawing(project: Project, d: Drawing, flip: string[] = []
   for (const a of items) for (const b of items) if (a !== b && a.ends.some((p) => b.segs.some(([s, e]) => inside(s, e, p)))) group.set(root(a.key), root(b.key));
   const con = connections(project), collect = (net: (p: (typeof pins)[number]) => string) => { const m = new Map<string, string[]>(); for (const p of pins) { const k = net(p); m.set(k, [...(m.get(k) ?? []), p.key]); } return [...m.values()].map((l) => l.sort().join(' ')).sort(); };
   return { drawing: collect((p) => root(p.key)), board: collect((p) => ('hole' in p.net ? con.netOfHole(p.net.hole) : con.netOfPin(p.net.part, p.net.pin))) };
+}
+
+/** ცნობარის წრედი სახელოსნოსთვის: დაფასთან ერთად სქემის მზა ნახაზიც მიჰყვება. */
+export function withSheet(project: Project, d: Drawing, flip: string[] = []): Project {
+  let n = 0;
+  const wires = lines(d).flatMap((l) => l.slice(1).map((to, i) => ({ uuid: `${project.uuid}-w${i}-${l[0].join('_')}-${n++}`, from: l[i], to }))).filter((w) => !same(w.from, w.to));
+  let k = 0;
+  return { ...project, schematic: { wires: tidy(wires), grounds: [], labels: [] }, parts: project.parts.map((q) => ({ ...q, sch: placed(d.parts[q.ref], flip.includes(q.ref) ? 180 : 0) })), instruments: project.instruments.map((q) => (q.kind === 'meter' ? { ...q, sch: placed(d.meters![k++], flip.includes('M') ? 180 : 0) } : q)) };
 }

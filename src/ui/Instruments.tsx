@@ -28,21 +28,22 @@ export function display(m: Meter, project: Project, snap?: Snapshot): string {
   return v === undefined ? '– – –' : eng(Math.abs(v) < (k === 'V' ? 1e-4 : 1e-7) ? 0 : v, units[k]);
 }
 
-interface Common { project: Project; snap?: Snapshot; speed: number; aim?: Aim; setAim(a?: Aim): void; change(q: Instrument): void }
+interface Common { project: Project; /** სქემა აქტიურია: შუპები სქემის წერტილებს ეხება. */ sheet?: boolean; view: Project; name(at?: string): string | undefined; /** ხელსაწყოს სიმბოლოს დადება სქემაზე. */ draw(id?: string): void; snap?: Snapshot; speed: number; aim?: Aim; setAim(a?: Aim): void; change(q: Instrument): void }
 
 function Probes({ red, black, on, aim, active }: { red?: string; black?: string; on: string; aim(side: 'red' | 'black'): void; active?: string }) {
   return <div className="probes">{(['red', 'black'] as const).map((s) => { const h = s === 'red' ? red : black; return <button key={s} className={`probe ${s}`} aria-pressed={active === s} onClick={() => aim(s)}>{on}{s === 'red' ? 'წითელი' : 'შავი'}<b>{h ?? 'დასადები'}</b></button>; })}</div>;
 }
-function MeterBody({ m, project, snap, aim, setAim, change }: Common & { m: Meter }) {
+function MeterBody({ m, view, sheet, draw, snap, aim, setAim, change }: Common & { m: Meter }) {
+  const seen = (view.instruments.find((q) => q.uuid === m.uuid) as Meter | undefined) ?? { ...m, red: undefined, black: undefined };
   return <>
-    <output className="lcd">{display(m, project, snap)}</output>
+    <output className="lcd">{display(seen, view, snap)}</output>
     <div className="segmented" role="group" aria-label="რეჟიმი">{modes.map(([k, name]) => <button key={k} aria-pressed={kind(m.mode) === k} onClick={() => change({ ...m, mode: k })}>{name}</button>)}</div>
     {m.mode !== 'R' && <div className="segmented two wave" role="group" aria-label="დენის სახე">{([['', 'მუდმივი ⎓'], ['~', 'ცვლადი ∼']] as const).map(([k, name]) => <button key={k} aria-pressed={(m.mode[1] ?? '') === k} onClick={() => change({ ...m, mode: (kind(m.mode) + k) as MeterMode })}>{name}</button>)}</div>}
-    <Probes on="" red={m.red} black={m.black} active={aim?.id === m.uuid ? aim.side : undefined} aim={(side) => setAim({ id: m.uuid, side })} />
-    {(!m.red || !m.black) && <p className="fine">{modes.find(([k]) => k === kind(m.mode))![2]}</p>}
+    {sheet ? !m.sch && <button className="wide" onClick={() => draw(m.uuid)}>სქემაზე დადება</button> : <Probes on="" red={m.red} black={m.black} active={aim?.id === m.uuid ? aim.side : undefined} aim={(side) => setAim({ id: m.uuid, side })} />}
+    {(sheet ? m.mode[0] === 'A' && m.sch : !m.red || !m.black) && <p className="fine">{sheet ? 'ამპერმეტრი წრედში მიმდევრობით ერთვება. პირდაპირ სადენზე დადეთ და სადენი თავად გაიჭრება.' : modes.find(([k]) => k === kind(m.mode))![2]}</p>}
   </>;
 }
-function ScopeBody({ s, project, snap, speed, aim, setAim, change }: Common & { s: Scope }) {
+function ScopeBody({ s, project, sheet, name, snap, speed, aim, setAim, change }: Common & { s: Scope }) {
   const [frozen, setFrozen] = useState<Trace>();
   const trace = frozen ?? snap?.trace, set = (c: Channel) => change({ ...s, channels: s.channels.map((q) => (q.id === c.id ? c : q)) });
   const piece = trace && cut(trace, s.span, s.channels), ready = trace && trace.t.length > 1;
@@ -64,9 +65,9 @@ function ScopeBody({ s, project, snap, speed, aim, setAim, change }: Common & { 
           <div className="chhead"><b>არხი {k + 1}</b>
             <select aria-label={`არხი ${k + 1}: რას ზომავს`} value={u} onChange={(e) => set({ ...c, source: e.target.value as 'V' | 'A' })}><option value="V">ძაბვა</option><option value="A">დენი</option></select>
             {s.channels.length > 1 && <button className="icon" aria-label={`არხი ${k + 1}: წაშლა`} onClick={() => change({ ...s, channels: s.channels.filter((x) => x.id !== c.id) })}>×</button>}</div>
-          {u === 'V' ? <Probes on="" red={c.red} black={c.black} active={here} aim={(side) => setAim({ id: s.uuid, channel: c.id, side })} />
+          {u === 'V' ? <Probes on="" red={sheet ? name(c.sred) : c.red} black={sheet ? name(c.sblack) : c.black} active={here} aim={(side) => setAim({ id: s.uuid, channel: c.id, side })} />
             : <div className="clamp"><select aria-label="კომპონენტი" value={c.part ?? ''} onChange={(e) => set({ ...c, part: e.target.value || undefined })}><option value="">აირჩიეთ კომპონენტი</option>{project.parts.map((p) => <option key={p.uuid} value={p.uuid}>{p.ref} · {defOf(p.def).name}</option>)}</select>
-              <button aria-pressed={here === 'clamp'} onClick={() => setAim({ id: s.uuid, channel: c.id, side: 'clamp' })}>დაფაზე</button></div>}
+              <button aria-pressed={here === 'clamp'} onClick={() => setAim({ id: s.uuid, channel: c.id, side: 'clamp' })}>{sheet ? 'სქემაზე' : 'დაფაზე'}</button></div>}
           {u === 'A' && part && defOf(part.def).pins.length > 2 && <p className="fine">იზომება {clampPin(part)} ფეხის დენი.</p>}
           {q && <dl className="stats"><div><dt>მინ.</dt><dd>{eng(q.min, u)}</dd></div><div><dt>მაქს.</dt><dd>{eng(q.max, u)}</dd></div><div><dt>საშ.</dt><dd>{eng(q.mean, u)}</dd></div><div><dt>სიხშირე</dt><dd>{q.freq ? eng(q.freq, 'Hz') : '–'}</dd></div></dl>}
         </section>
@@ -119,7 +120,7 @@ export function Instruments(p: Omit<Common, 'change'> & { edit(list: Instrument[
           {q.kind === 'meter' ? <MeterBody {...p} change={change} m={q} /> : <ScopeBody {...p} change={change} s={q} />}</Frame>;
       })}
       <section className="panel adders"><h2>ხელსაწყოები</h2>
-        <div className="row"><button disabled={list.length > 10} onClick={() => p.edit([...list, { kind: 'meter', uuid: newId(), mode: 'V' }])}>+ მულტიმეტრი</button>
+        <div className="row"><button disabled={list.length > 10} onClick={() => (p.sheet ? p.draw() : p.edit([...list, { kind: 'meter', uuid: newId(), mode: 'V' }]))}>+ მულტიმეტრი</button>
           {p.scopeAllowed && !list.some((q) => q.kind === 'scope') && <button onClick={() => p.edit([...list, { kind: 'scope', uuid: newId(), view: 'yt', span: spans.find((v) => v >= 2 * p.speed) ?? 2, channels: [{ id: newId(), source: 'V' }, { id: newId(), source: 'V' }] }])}>+ ოსცილოსკოპი</button>}</div>
       </section>
     </div>

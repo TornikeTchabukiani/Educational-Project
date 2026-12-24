@@ -1,12 +1,15 @@
+import { useState, type ReactNode } from 'react';
 import { wireColors } from '../model/board';
 import { defOf, eng, isSource, trustLabel, visibleAt } from '../model/library';
 import type { Jumper, Level, Params, Part, Reading } from '../model/types';
 import type { Detail } from '../engine/simulation';
 import { colorCode } from '../three/parts';
+import { modelPins } from '../spice/netlist';
 import { ParamField } from './Num';
 
 interface Props {
-  part?: Part; jumper?: Jumper; reading?: Reading; detail?: Detail; running: boolean; broken: boolean; level: Level; empty: boolean;
+  part?: Part; jumper?: Jumper; reading?: Reading; detail?: Detail; running: boolean; broken: boolean; level: Level; empty: boolean; /** პანელი აქტიურ სქემას ეხება და არა დაფას. */ sheet?: boolean; /** სქემის სადენის, მიწის, სახელის ან ხელსაწყოს პანელი. */ extra?: ReactNode;
+  onMirror?(): void; onModel?(name: string): void;
   onParams(p: Params): void; onControl(v: number): void; onRotate(): void; onRemove(): void; onStraighten(): void; onColor(c: string): void;
 }
 
@@ -22,13 +25,25 @@ export function Control({ part, set }: { part: Part; set: (v: number) => void })
   return <button className="wide" aria-pressed={!!v} onPointerDown={() => set(1)} onPointerUp={() => set(0)} onPointerLeave={() => v && set(0)} onKeyDown={(e) => { if (e.code === 'Space' && !e.repeat) set(1); }} onKeyUp={() => set(0)}>{part.ref}: დააჭირეთ და გეჭიროთ</button>;
 }
 
+/** მწარმოებლის მოდელი SPICE-ის გამოთვლისთვის. */
+function ModelField({ value, set }: { value: string; set(v: string): void }) {
+  const [text, setText] = useState(value), ok = /^([A-Za-z][\w-]{0,40})?$/.test(text);
+  return <label className="field"><span>SPICE-ის მოდელი</span><input value={text} placeholder="მაგ. BC547" aria-invalid={!ok} onChange={(e) => setText(e.target.value.trim())} onBlur={() => ok && text !== value && set(text)} onKeyDown={(e) => { if (e.key === 'Enter' && ok) set(text); }} /><small className="fine">მხოლოდ SPICE-ის გამოთვლაში მოქმედებს. .model სტრიქონი დირექტივებში ჩასვით.</small></label>;
+}
+
 export function Inspector(p: Props) {
   if (p.jumper) return (
     <section className="panel"><h2>სადენი</h2><p>აკავშირებს ხვრელებს <b>{p.jumper.from}</b> და <b>{p.jumper.to}</b>. ბოლოები ცალ-ცალკე გადააქვთ. შუაში მოჰკიდეთ და გასწიეთ: სადენი იქ მოიღუნება. მოღუნვის წერტილს ორმაგი დაჭერა შლის.</p>
       {!p.running && <><div className="colors" role="group" aria-label="ფერი">{wireColors.map((c) => <button key={c} aria-label={`ფერი ${c}`} aria-pressed={p.jumper!.color === c} style={{ background: c }} onClick={() => p.onColor(c)} />)}</div><div className="row">{p.jumper.via?.length ? <button onClick={p.onStraighten}>გასწორება</button> : null}<button onClick={p.onRemove}>წაშლა</button></div></>}
     </section>
   );
-  if (!p.part) return (
+  if (p.extra) return p.extra;
+  if (!p.part) return p.sheet ? (
+    <section className="panel"><h2>როგორ დავხატოთ</h2>
+      <ol><li>აირჩიეთ კომპონენტი მარცხნივ და დააჭირეთ სქემაზე.</li><li>სადენი ფეხიდან გასწიეთ მეორე ფეხამდე, ან დააჭირეთ „სადენს“.</li><li>დააჭირეთ „ჩართვას“.</li></ol>
+      <p>წითელი კვადრატი მიუერთებელ ფეხს ნიშნავს. R აბრუნებს, M სარკისებურად აბრუნებს, Delete შლის. ცარიელი ადგილის გაწევა ფურცელს ამოძრავებს, ბორბალი კი ადიდებს. Shift-ით გაწევა რამდენიმე ელემენტს მონიშნავს.</p>
+    </section>
+  ) : (
     <section className="panel"><h2>როგორ ავაწყოთ</h2>
       <ol><li>გახსენით ჯგუფი მარცხნივ და გადმოიტანეთ კომპონენტი დაფაზე.</li><li>დააჭირეთ „სადენს“ და შეაერთეთ ორი ხვრელი.</li><li>დააჭირეთ „ჩართვას“.</li></ol>
       <p>მიუახლოვეთ კურსორი ხვრელს: მწვანედ მონიშნული ხვრელები დაფის შიგნით ერთმანეთთანაა შეერთებული.</p>
@@ -53,9 +68,10 @@ export function Inspector(p: Props) {
       </dl>}
       {params.map((q) => <ParamField key={part.uuid + q.key} def={q} value={part.params[q.key]} presets={q.level === 'child'} slider={part.def === 'supply' || part.def === 'generator'} set={(v) => p.onParams({ ...part.params, [q.key]: v })} />)}
       {part.def === 'resistor' && <p className="bands" aria-hidden="true">{colorCode(part.params.resistance).map((c, i) => <i key={i} style={{ background: c }} />)}</p>}
-      {level !== 'child' && <p className="fine">{pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id} (${part.board[q.id][0]})`).join(', ')}.</>}{level === 'pro' && <><br />მოდელი: {trustLabel[d.trust]}. {d.source}.</>}</p>}
-      {!p.running && isSource(part.def) && <p className="fine">მოწყობილობა მაუსით გადააქვთ. სადენს შუაში მოჰკიდეთ და მოიღუნება.</p>}
-      {!p.running && <div className="row">{part.via && <button onClick={p.onStraighten}>სადენების გასწორება</button>}{d.place.kind !== 'leads' && <button onClick={p.onRotate} title="R">შემობრუნება</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
+      {level !== 'child' && <p className="fine">{pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id}${part.board[q.id] && !p.sheet ? ` (${part.board[q.id][0]})` : ''}`).join(', ')}.</>}{level === 'pro' && <><br />მოდელი: {trustLabel[d.trust]}. {d.source}.</>}</p>}
+      {p.onModel && modelPins[part.def] && <ModelField key={part.uuid} value={part.model ?? ''} set={p.onModel} />}
+      {!p.running && !p.sheet && isSource(part.def) && <p className="fine">მოწყობილობა მაუსით გადააქვთ. სადენს შუაში მოჰკიდეთ და მოიღუნება.</p>}
+      {!p.running && <div className="row">{part.via && !p.sheet && <button onClick={p.onStraighten}>სადენების გასწორება</button>}{(p.sheet || d.place.kind !== 'leads') && <button onClick={p.onRotate} title="R">შემობრუნება</button>}{p.sheet && <button onClick={p.onMirror} title="M">სარკე</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
     </section>
   );
 }

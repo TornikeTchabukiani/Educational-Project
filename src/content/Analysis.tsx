@@ -3,7 +3,7 @@ import { nodeName } from '../engine/build';
 import { Circuit, waveAt } from '../engine/circuit';
 import { rcCharge, rcTimeTo, rlCurrent } from '../engine/reference';
 import { Simulation, solveDC } from '../engine/simulation';
-import { connections } from '../model/board';
+import { connections } from '../model/connect';
 import { eng, ledColors } from '../model/library';
 import type { ParamDef, Params, Project } from '../model/types';
 import { Chart, type ChartProps } from '../ui/Chart';

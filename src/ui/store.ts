@@ -1,8 +1,10 @@
 import { newId } from '../model/uuid';
 import { useSyncExternalStore } from 'react';
 import { HOME, isHole } from '../model/board';
+import { isSpot } from '../model/connect';
+import type { Placed, XY } from '../model/geometry';
 import { defaults, isSource, library } from '../model/library';
-import type { Channel, Instrument, Level, Point, Project } from '../model/types';
+import type { Analysis, Channel, Instrument, Level, Point, Project, SchematicView, SpiceSetup } from '../model/types';
 
 const KEY = 'wredebi.project', LEVEL = 'wredebi.level', ORIGIN = 'wredebi.origin';
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -41,25 +43,44 @@ export function parseProject(text: string): Project {
   const hole = (v: unknown) => { if (typeof v !== 'string' || !isHole(v) || used.has(v)) throw bad('კომპონენტების ადგილები დაზიანებულია.'); used.add(v); return v; };
   const point = (v: unknown): v is Point => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && Math.abs(x) <= 1000);
   const bends = (v: unknown): Point[] => (Array.isArray(v) ? v.filter(point).slice(0, 40) : []);
+  const grid = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) < 2000;
+  const placed = (v: any): Placed | undefined => (v && grid(v.x) && grid(v.y) && [0, 90, 180, 270].includes(v.rot) ? { x: v.x, y: v.y, rot: v.rot, ...(v.mirror === true ? { mirror: true } : {}) } : undefined);
   const parts = j.parts.map((p) => {
     const d = library.get(p?.def);
     if (!d) throw bad(`უცნობი კომპონენტი „${String(p?.def).slice(0, 40)}“.`);
     const params = defaults(d);
     for (const q of d.params) { const v = p.params?.[q.key]; if (v !== undefined) { if (typeof v !== 'number' || !(v >= q.min && v <= q.max)) throw bad(`${d.name}: დაუშვებელი მნიშვნელობა (${q.label}).`); params[q.key] = q.options ? q.options.reduce((a, o) => (Math.abs(o.value - v) < Math.abs(a - v) ? o.value : a), q.default) : v; } }
-    const board = Object.fromEntries(d.pins.map((pin) => { const h = p.board?.[pin.id]; if (!Array.isArray(h) || !h.length || h.length > 2) throw bad('კომპონენტების ადგილები დაზიანებულია.'); return [pin.id, h.map(hole)]; }));
+    const loose = !p.board || !Object.keys(p.board).length, board = loose ? {} : Object.fromEntries(d.pins.map((pin) => { const h = p.board?.[pin.id]; if (!Array.isArray(h) || !h.length || h.length > 2) throw bad('კომპონენტების ადგილები დაზიანებულია.'); return [pin.id, h.map(hole)]; }));
     const control = d.control && typeof p.control === 'number' ? Math.min(d.control.max, Math.max(d.control.min, p.control)) : undefined;
     const cords = isSource(d.id) ? Object.fromEntries(d.pins.map((pin) => [pin.id, bends(p.via?.[pin.id])] as const).filter(([, v]) => v.length)) : {};
-    return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }), ...(isSource(d.id) && point(p.at) && p.at.join() !== HOME.join() ? { at: p.at } : {}), ...(Object.keys(cords).length ? { via: cords } : {}) };
-  });
+    return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }), ...(isSource(d.id) && point(p.at) && p.at.join() !== HOME.join() ? { at: p.at } : {}), ...(Object.keys(cords).length ? { via: cords } : {}), ...(placed(p.sch) ? { sch: placed(p.sch) } : {}), ...(typeof p.model === 'string' && /^[A-Za-z][\w-]{0,40}$/.test(p.model) ? { model: p.model } : {}) };
+  }).filter((p) => p.sch || Object.keys(p.board).length);
   const jumpers = j.jumpers.map((w) => ({ uuid: id(w.uuid), from: hole(w.from), to: hole(w.to), color: /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : '#22262b', ...(bends(w.via).length ? { via: bends(w.via) } : {}) }));
   const spot = (v: unknown) => (typeof v === 'string' && isHole(v) ? v : undefined), own = new Set(parts.map((p) => p.uuid));
   const instruments = (Array.isArray(j.instruments) ? j.instruments : []).slice(0, 12).flatMap((q: Instrument): Instrument[] => {
-    if (q?.kind === 'meter') return [{ kind: 'meter', uuid: id(q.uuid), mode: (['V', 'A', 'R', 'V~', 'A~'] as const).find((m) => m === q.mode) ?? 'V', red: spot(q.red), black: spot(q.black) }];
+    if (q?.kind === 'meter') return [{ kind: 'meter', uuid: id(q.uuid), mode: (['V', 'A', 'R', 'V~', 'A~'] as const).find((m) => m === q.mode) ?? 'V', red: spot(q.red), black: spot(q.black), ...(placed(q.sch) ? { sch: placed(q.sch) } : {}) }];
     if (q?.kind !== 'scope' || !Array.isArray(q.channels)) return [];
-    const channels = q.channels.slice(0, 4).map((c): Channel => ({ id: id(c.id), source: c.source === 'A' ? 'A' : 'V', red: spot(c.red), black: spot(c.black), part: own.has(c.part!) ? c.part : undefined }));
+    const channels = q.channels.slice(0, 4).map((c): Channel => ({ id: id(c.id), source: c.source === 'A' ? 'A' : 'V', red: spot(c.red), black: spot(c.black), part: own.has(c.part!) ? c.part : undefined, ...(isSpot(c.sred) ? { sred: c.sred } : {}), ...(isSpot(c.sblack) ? { sblack: c.sblack } : {}) }));
     return [{ kind: 'scope', uuid: id(q.uuid), view: q.view === 'xy' ? 'xy' : 'yt', span: spans.includes(q.span) ? q.span : 2, channels }];
   });
-  return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: 'board', parts, jumpers, instruments };
+  const xy = (v: unknown): v is XY => Array.isArray(v) && v.length === 2 && v.every(grid), raw = j.schematic as Partial<SchematicView> | undefined, list = <T,>(v: T[] | undefined): T[] => (Array.isArray(v) ? v.slice(0, 2000) : []);
+  const schematic: SchematicView | undefined = raw && typeof raw === 'object' ? {
+    wires: list(raw.wires).filter((w) => xy(w?.from) && xy(w.to) && (w.from[0] === w.to[0] || w.from[1] === w.to[1])).map((w) => ({ uuid: id(w.uuid), from: w.from, to: w.to })),
+    grounds: list(raw.grounds).filter((g) => grid(g?.x) && grid(g.y)).map((g) => ({ uuid: id(g.uuid), x: g.x, y: g.y })),
+    labels: list(raw.labels).filter((l) => grid(l?.x) && grid(l.y) && /^\w{1,20}$/.test(l.text)).map((l) => ({ uuid: id(l.uuid), x: l.x, y: l.y, text: l.text })),
+  } : undefined, spice = setup(j.spice);
+  return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: j.source === 'schematic' ? 'schematic' : 'board', parts, jumpers, instruments, ...(schematic ? { schematic } : {}), ...(spice ? { spice } : {}) };
+}
+
+/** SPICE-ის პარამეტრები ფაილიდან; საეჭვო ჩანაწერი უბრალოდ იკარგება. */
+function setup(v: any): SpiceSetup | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const a = v.analysis, num = (...k: string[]) => k.every((q) => typeof a[q] === 'number' && Number.isFinite(a[q])); let analysis: Analysis = { k: 'op' };
+  if (a?.k === 'tran' && num('stop', 'step', 'start') && a.step > 0 && a.stop > 0) analysis = { k: 'tran', stop: a.stop, step: a.step, start: a.start, zero: a.zero === true };
+  if (a?.k === 'ac' && num('from', 'to', 'points') && a.from > 0) analysis = { k: 'ac', from: a.from, to: a.to, points: a.points };
+  if (a?.k === 'dc' && num('from', 'to', 'step') && a.step > 0) analysis = { k: 'dc', part: String(a.part), from: a.from, to: a.to, step: a.step };
+  const s = v.sweep;
+  return { analysis, directives: String(v.directives ?? '').slice(0, 20000), traces: (Array.isArray(v.traces) ? v.traces : []).filter((t: unknown) => typeof t === 'string' && t.length < 200).slice(0, 12), ...(s && typeof s.part === 'string' && typeof s.key === 'string' ? { sweep: { part: s.part, key: s.key, values: String(s.values ?? '').slice(0, 200) } } : {}) };
 }
 
 function initial(): Project { const s = read(KEY); try { return s ? parseProject(s) : emptyProject(); } catch { return emptyProject(); } }
@@ -82,6 +103,6 @@ export const store = {
   origin(o?: Origin) { write(ORIGIN, JSON.stringify(o ?? null)); set({ origin: o }); },
   level(level: Level) { write(LEVEL, level); set({ level }); },
   /** წრედის ასლი სახელოსნოში; წინა წრედი „უკან“ ღილაკით ბრუნდება. */
-  open(p: Project, from?: Origin) { store.origin(from); store.edit({ ...structuredClone(p), uuid: newId(), source: 'board', schematic: undefined }); },
+  open(p: Project, from?: Origin) { store.origin(from); store.edit({ ...structuredClone(p), uuid: newId(), source: state.project.source }); },
 };
 export const useStore = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, store.get);

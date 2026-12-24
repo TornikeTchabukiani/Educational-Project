@@ -1,6 +1,6 @@
 import { newId } from './uuid';
-import type { ComponentDef, Jumper, Net, Part, Point, Project } from './types';
-import { defOf, isSource } from './library';
+import type { ComponentDef, Jumper, Part, Point, Project } from './types';
+import { isSource } from './library';
 
 /**
  * 400-ხვრელიანი სამაკეტო დაფა, ზომები მილიმეტრებში.
@@ -114,7 +114,7 @@ export function defaultLeads(p: Project, at: Point = HOME): Part['board'] | unde
 const spots: Point[] = [[-67, 0], [69, 0], [-22, 68], [28, 68], [-22, -68], [28, -68], [-67, 68], [69, 68], [-67, -68], [69, -68]];
 export const HOME = spots[0];
 export function freeSpot(p: Project): Point {
-  const taken = p.parts.filter((q) => isSource(q.def)).map((q) => q.at ?? HOME);
+  const taken = p.parts.filter((q) => isSource(q.def) && Object.keys(q.board).length).map((q) => q.at ?? HOME);
   return spots.find(([x, z]) => taken.every(([a, b]) => Math.hypot(a - x, b - z) > 40)) ?? [-67 - 45 * (taken.length - spots.length + 1), 0];
 }
 
@@ -141,60 +141,6 @@ export function fits(p: Project, def: ComponentDef, board: Part['board'], except
   const [a, b] = def.place.pins.map((q) => holeOf(board[q][0]));
   const d = Math.hypot(a.x - b.x, a.z - b.z);
   return d >= def.place.min - 0.1 && d <= def.place.max + 0.1;
-}
-
-class Union {
-  private parent = new Map<string, string>();
-  find(x: string): string { const q = this.parent.get(x); if (q === undefined || q === x) return x; const r = this.find(q); this.parent.set(x, r); return r; }
-  join(a: string, b: string) { this.parent.set(this.find(a), this.find(b)); }
-}
-
-export interface Connections { nets: Net[]; netOfPin(uuid: string, pin: string): string; netOfHole(hole: string): string }
-
-/** შეერთებები დაფიდან: ხვრელების ზოლები და სადენები. კვების მინუსი GND-ია. */
-export function connections(p: Project): Connections {
-  const u = new Union();
-  for (const j of p.jumpers) u.join(stripOf(j.from), stripOf(j.to));
-  for (const q of p.parts) for (const list of Object.values(q.board)) for (const h of list.slice(1)) u.join(stripOf(h), stripOf(list[0]));
-  const names = new Map<string, string>();
-  const supply = p.parts.find((q) => q.def === 'supply') ?? p.parts.find((q) => isSource(q.def));
-  if (supply) { names.set(u.find(stripOf(supply.board['-'][0])), 'GND'); const plus = u.find(stripOf(supply.board['+'][0])); if (!names.has(plus)) names.set(plus, 'VCC'); }
-  const nets = new Map<string, Net>();
-  let n = 1;
-  for (const q of p.parts) for (const pin of defOf(q.def).pins) {
-    const root = u.find(stripOf(q.board[pin.id][0]));
-    if (!names.has(root)) names.set(root, `N${n++}`);
-    const name = names.get(root)!;
-    if (!nets.has(name)) nets.set(name, { name, pins: [] });
-    nets.get(name)!.pins.push({ part: q.ref, pin: pin.id });
-  }
-  const netOfHole = (h: string) => names.get(u.find(stripOf(h))) ?? `H${u.find(stripOf(h))}`;
-  const map = new Map(p.parts.map((q) => [q.uuid, q]));
-  return { nets: [...nets.values()], netOfHole, netOfPin: (id, pin) => netOfHole(map.get(id)!.board[pin][0]) };
-}
-
-export interface BoardIssue { kind: 'open' | 'short'; text: string }
-
-/** ადარებს დაფას სქემას, როცა პროექტს ორივე აქვს. */
-export function compareBoard(p: Project): BoardIssue[] {
-  if (!p.schematic) return [];
-  const board = new Map(connections(p).nets.flatMap((n) => n.pins.map((c) => [`${c.part}.${c.pin}`, n.name])));
-  const issues: BoardIssue[] = [];
-  const seen = new Map<string, string>();
-  for (const net of p.schematic.nets) {
-    const keys = net.pins.map((c) => `${c.part}.${c.pin}`);
-    const groups = group(keys, (k) => board.get(k));
-    if (groups.size > 1) {
-      const lone = [...groups.values()].sort((a, b) => a.length - b.length)[0];
-      issues.push({ kind: 'open', text: `კვანძი ${net.name} გაწყვეტილია: ${lone.map((k) => k.replace(/\.(.+)$/, ' ($1)')).join(', ')} დანარჩენებთან არ არის შეერთებული.` });
-    }
-    for (const g of groups.keys()) {
-      const other = seen.get(g!);
-      if (other && other !== net.name) issues.push({ kind: 'short', text: `დაფაზე ერთმანეთთან შეერთებულია სხვადასხვა კვანძი: ${other} და ${net.name}.` });
-      seen.set(g!, net.name);
-    }
-  }
-  return issues;
 }
 
 export const wireColors = ['#c62f2f', '#22262b', '#2463b5', '#2f8f45', '#e0a11b', '#e2711d', '#7a3f98', '#f2f2ee'];

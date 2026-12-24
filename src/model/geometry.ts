@@ -1,31 +1,21 @@
-import { defOf } from './library';
-import type { Part, PinDef, SchematicView } from './types';
+/** სქემის გეომეტრია. ერთეული ბადის ბიჯია (2.54 mm), y ქვემოთ იზრდება. */
+export type XY = [number, number];
+/** სიმბოლოს მდებარეობა. mirror სიმბოლოს მარცხნიდან მარჯვნივ აბრუნებს, rot კი საათის ისრის საწინააღმდეგოდ. */
+export interface Placed { x: number; y: number; rot: number; mirror?: boolean }
 
-type Drawn = Part & { sch: NonNullable<Part['sch']> };
-
-/** სიმბოლოს წერტილი → ფურცლის წერტილი (ფურცელზე y ქვემოთ იზრდება, როგორც KiCad-ში). */
-export function toSheet(part: Drawn, x: number, y: number): [number, number] {
-  let [px, py] = [x, -y];
-  for (let a = 0; a < part.sch.rot; a += 90) [px, py] = [py, -px];
-  return [round(part.sch.x + px), round(part.sch.y + py)];
-}
+export const STEP = 2.54;
 export const round = (v: number) => Math.round(v * 1e4) / 1e4 + 0;
-export const pinPos = (part: Drawn, pin: PinDef) => toSheet(part, pin.x, pin.y);
-
-/** წერტილები, სადაც სამი ან მეტი ბოლო ხვდება ან სადენი სხვის შუაში ერთდება. */
-export function junctions(parts: Drawn[], view: SchematicView, sheet: string): [number, number][] {
-  const count = new Map<string, number>();
-  const add = (q: [number, number], n = 1) => count.set(q.join(), (count.get(q.join()) ?? 0) + n);
-  const wires = view.wires.filter((w) => w.sheet === sheet);
-  for (const w of wires) { add(w.from); add(w.to); }
-  for (const part of parts) if (part.sch.sheet === sheet) for (const pin of defOf(part.def).pins) add(pinPos(part, pin));
-  for (const key of [...count.keys()]) {
-    const [x, y] = key.split(',').map(Number);
-    for (const w of wires) if (insideWire(w.from, w.to, x, y)) add([x, y], 2);
-  }
-  return [...count].filter(([, n]) => n >= 3).map(([k]) => k.split(',').map(Number) as [number, number]);
+/** სიმბოლოს წერტილი (mm, y ზემოთ) → ნახაზის წერტილი ბადის ბიჯებში. */
+export function at(p: Placed, x: number, y: number): XY {
+  let [a, b] = [(p.mirror ? -x : x) / STEP, -y / STEP];
+  for (let r = 0; r < p.rot; r += 90) [a, b] = [b, -a];
+  return [Math.round((p.x + a) * 1000) / 1000 + 0, Math.round((p.y + b) * 1000) / 1000 + 0];
 }
-function insideWire(a: [number, number], b: [number, number], x: number, y: number) {
-  if (a[0] === b[0]) return x === a[0] && y > Math.min(a[1], b[1]) && y < Math.max(a[1], b[1]);
-  return y === a[1] && x > Math.min(a[0], b[0]) && x < Math.max(a[0], b[0]);
+export const same = (a: XY, b: XY) => a[0] === b[0] && a[1] === b[1];
+/** წერტილი მონაკვეთზე, ბოლოების ჩათვლით. */
+export const inside = (a: XY, b: XY, p: XY) => (b[0] - a[0]) * (p[1] - a[1]) === (b[1] - a[1]) * (p[0] - a[0]) && Math.min(a[0], b[0]) <= p[0] && p[0] <= Math.max(a[0], b[0]) && Math.min(a[1], b[1]) <= p[1] && p[1] <= Math.max(a[1], b[1]);
+/** შეერთების წერტილები: სადაც სამი ან მეტი გამტარი ხვდება. */
+export function dots(pins: XY[], wires: XY[][]): XY[] {
+  const ends = [...pins, ...wires.flatMap((w) => [w[0], w[w.length - 1]])], uniq = [...new Map(ends.map((p) => [p.join(), p])).values()];
+  return uniq.filter((p) => pins.filter((q) => q.join() === p.join()).length + wires.reduce((s, w) => { let n = 0; const e = w[0].join() === p.join() || w[w.length - 1].join() === p.join(); for (let i = 1; i < w.length; i++) if (inside(w[i - 1], w[i], p)) { n = e ? 1 : 2; break; } return s + n; }, 0) >= 3);
 }
