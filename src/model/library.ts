@@ -161,7 +161,7 @@ const defs: ComponentDef[] = [
     },
     params: [P('resistance', 'სრული წინაღობა', 'Ω', 10000, 10, 1e7, 'child'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.5, 0.05, 5)],
     pins: [
-      { id: '1', number: '1', label: 'უძრავი ფეხი 1', x: 0, y: 5.08, dir: 270, length: 2.54 }, { id: 'W', number: '2', label: 'მცოცი ფეხი', x: 5.08, y: 0, dir: 180, length: 2.54 },
+      { id: '1', number: '1', label: 'უძრავი ფეხი 1', x: 0, y: 5.08, dir: 270, length: 2.54 }, { id: 'W', number: '2', label: 'მცოცი კონტაქტი', x: 5.08, y: 0, dir: 180, length: 2.54 },
       { id: '2', number: '3', label: 'უძრავი ფეხი 2', x: 0, y: -5.08, dir: 90, length: 2.54 },
     ],
     graphics: [{ t: 'rect', a: [-1.016, 2.54], b: [1.016, -2.54] }, { t: 'poly', pts: [[2.54, 0], [1.27, 0]] }, { t: 'poly', pts: [[1.016, 0], [2.032, 0.508], [2.032, -0.508], [1.016, 0]], fill: true }],

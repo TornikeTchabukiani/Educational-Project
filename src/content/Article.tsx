@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { LiveBoard } from '../ui/LiveBoard';
 import { analyses } from './Analysis';
 import { circuits, type CircuitId } from './circuits';
-import { Book } from './Formula';
 
 /** კითხვა: პირობა, მინიშნება (შეიძლება ცარიელი იყოს) და ამოხსნა ნაბიჯებად. */
 export type Question = [ask: ReactNode, hint: ReactNode, answer: ReactNode];
@@ -25,7 +24,8 @@ export interface Entry {
   change?: ReactNode; remember: ReactNode;
   /** სულ მცირე ხუთი, მარტივიდან რთულისკენ. */
   quiz: Question[];
-  pages: string; more?: ReactNode;
+  /** დამატებით წასაკითხი. */
+  more?: ReactNode;
 }
 
 const has = (id: string): id is CircuitId => id in circuits;
@@ -49,7 +49,7 @@ export function Article({ entry: e }: { entry: Entry }) {
       <p className="remember"><b>დავიმახსოვროთ!</b> {e.remember}</p>
       <h2>შევამოწმოთ თავი</h2><p>კითხვები მარტივიდან რთულისკენაა დალაგებული. ჯერ თავად სცადეთ და მხოლოდ შემდეგ გახსენით ამოხსნა.</p>
       <ol className="quiz">{e.quiz.map(([q, h, a], i) => <li key={i}><div className="ask"><span className="rank">{i + 1}. {ranks[Math.min(i, 4)]}</span>{q}</div>{h && <details><summary>მინიშნება</summary><div>{h}</div></details>}<details><summary>ამოხსნა</summary><div>{a}</div></details></li>)}</ol>
-      <footer><b>წყარო.</b> <Book pages={e.pages} />{e.more}</footer>
+      {e.more && <footer>{e.more}</footer>}
     </article>
   );
 }

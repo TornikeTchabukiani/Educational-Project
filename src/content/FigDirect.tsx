@@ -46,12 +46,12 @@ function trace(qs: Q[], x: number, y: number, dir: 1 | -1, stop: (x: number, y: 
 const layouts: Q[][] = [[[320, 160, 1]], [[320, 160, -1]], [[220, 160, 1], [420, 160, -1]], [[220, 160, 1], [420, 160, 1]]];
 const linesOf = layouts.map((qs) => qs.flatMap(([x, y, q], k) => (q < 0 && qs.length > 1 ? [] : Array.from({ length: 16 }, (_, i) => { const a = ((i + 0.5) / 16) * 2 * Math.PI; const l = trace(qs, x + Math.cos(a) * 18, y + Math.sin(a) * 18, q > 0 ? 1 : -1, (u, w) => qs.some(([m, n], j) => j !== k && Math.hypot(u - m, w - n) < 16)); return q > 0 ? l : l.reverse(); }))));
 export const FieldLines = fig({
-  h: 320, label: 'ელექტრული ველის ძალწირები და საცდელი მუხტის მოძრაობა', knobs: [{ key: 'k', label: 'მუხტები', min: 0, max: 3, def: 2, options: ['+', '−', '+ და −', '+ და +'] }],
+  h: 320, label: 'ელექტრული ველის ძალწირები და სასინჯი მუხტის მოძრაობა', knobs: [{ key: 'k', label: 'მუხტები', min: 0, max: 3, def: 2, options: ['+', '−', '+ და −', '+ და +'] }],
   draw(p, _t, v) {
     const qs = layouts[v.k];
     for (const l of linesOf[v.k]) { p.curve(l, { color: '#7f938c', w: 1.7 }); const i = Math.min(l.length - 2, Math.max(8, Math.floor(Math.min(l.length, 90) * 0.45))), [a, b] = [l[i], l[i + 1]]; if (b) p.head(b[0], b[1], Math.atan2(b[1] - a[1], b[0] - a[0]), { color: '#5c7069' }, 10); }
     for (const [x, y, q] of qs) p.ball(x, y, 19, q > 0 ? ink.plus : ink.minus, q > 0 ? '+' : '-');
-    // საცდელი მუხტები ველის გასწვრივ მოძრაობს; ძლიერ ველში უფრო სწრაფად
+    // სასინჯი მუხტები ველის გასწვრივ მოძრაობს; ძლიერ ველში უფრო სწრაფად
     const s = (p.store[`c${v.k}`] ??= Array.from({ length: 6 }, (_, i) => ({ x: 60 + rnd(i + v.k * 9) * 520, y: 30 + rnd(i * 7 + 3 + v.k) * 260, age: rnd(i) * 3 })));
     for (const q of s) {
       const [ex, ey] = fieldAt(qs, q.x, q.y), e = Math.hypot(ex, ey), sp = Math.min(150, 25 + e * 9e5); q.x += (ex / e) * sp * p.dt; q.y += (ey / e) * sp * p.dt; q.age += p.dt;
@@ -59,7 +59,7 @@ export const FieldLines = fig({
       const L = Math.min(46, 10 + e * 5e4); p.arrow(q.x, q.y, q.x + (ex / e) * L, q.y + (ey / e) * L, { color: ink.orange, w: 3 }); p.ball(q.x, q.y, 7, ink.orange, '+');
     }
   },
-  note: (v) => <>ნაცრისფერი ხაზები ძალწირებია, ნარინჯისფერი ბურთულები კი პატარა დადებითი საცდელი მუხტები; ისარი მათზე მოქმედ ძალას აჩვენებს. {['ერთი დადებითი მუხტის ველი ყველა მხარეს გარეთაა მიმართული.', 'უარყოფითი მუხტის ველი მისკენაა მიმართული.', 'ხაზები პლიუსიდან გამოდის და მინუსში შედის. მუხტებს შორის ისინი ყველაზე ხშირია: იქ ველი ყველაზე ძლიერია.', 'ხაზები ერთმანეთს გაურბის. ზუსტად შუაში ველი ნულია: ორივე მუხტი ერთნაირად უბიძგებს.'][v.k]}</>,
+  note: (v) => <>ნაცრისფერი ხაზები ძალწირებია, ნარინჯისფერი ბურთულები კი პატარა დადებითი სასინჯი მუხტები; ისარი მათზე მოქმედ ძალას აჩვენებს. {['ერთი დადებითი მუხტის ველი ყველა მხარეს გარეთაა მიმართული.', 'უარყოფითი მუხტის ველი მისკენაა მიმართული.', 'ხაზები პლიუსიდან გამოდის და მინუსში შედის. მუხტებს შორის ისინი ყველაზე ხშირია: იქ ველი ყველაზე ძლიერია.', 'ხაზები ერთმანეთს გაურბის. ზუსტად შუაში ველი ნულია: ორივე მუხტი ერთნაირად უბიძგებს.'][v.k]}</>,
 });
 export const UniformField = fig({
   h: 270, label: 'ერთგვაროვანი ველი ორ დამუხტულ ფირფიტას შორის', knobs: [{ key: 'u', label: 'ძაბვა', min: 2, max: 12, step: 1, def: 6, show: (v) => `${v} V` }, { key: 'd', label: 'მანძილი', min: 4, max: 10, step: 1, def: 8, show: (v) => `${v} cm` }],
@@ -144,7 +144,7 @@ export const WaterPump = fig({
 
 /* ---------- დენი ---------- */
 export const CountCharge = fig({
-  h: 230, label: 'გამტარის განიკვეთში წამში გასული მუხტის დათვლა', knobs: [{ key: 'i', label: 'დენი', min: 0.2, max: 2, step: 0.2, def: 1, show: (v) => `${n1(v)} A` }],
+  h: 230, label: 'გამტარის განივ კვეთში წამში გასული მუხტის დათვლა', knobs: [{ key: 'i', label: 'დენი', min: 0.2, max: 2, step: 0.2, def: 1, show: (v) => `${n1(v)} A` }],
   draw(p, _t, v) {
     p.rect(30, 50, 580, 100, ink.metal, ink.copper, 50); for (let i = 0; i < 18; i++) p.ion(70 + (i % 9) * 62, 78 + Math.floor(i / 9) * 44, 8);
     const s = p.acc('s', v.i * 60); for (let i = 0; i < 30; i++) { const x = (((i * 97.3 - s) % 580) + 580) % 580; p.electron(30 + x, 64 + rnd(i) * 72, 6); }
@@ -153,7 +153,7 @@ export const CountCharge = fig({
     p.text(`t = ${n1(T)} s`, 130, 200, { size: 22, bold: true, color: ink.text }); p.text(`q = ${n1(q)} C`, 320, 200, { size: 22, bold: true, color: ink.orange }); p.text(T > 0.3 ? `I = q / t = ${n1(q / T)} A` : 'I = q / t', 510, 200, { size: 22, bold: true, color: ink.green });
     p.arrow(400, 24, 480, 24, { color: ink.green }); p.text('დენი', 520, 24, { color: ink.green }); p.arrow(240, 24, 160, 24, { color: ink.minus }); p.text('ელექტრონები', 85, 24, { color: ink.minus });
   },
-  note: 'ნარინჯისფერი ხაზი განიკვეთია. ვითვლით, რამდენი კულონი გაივლის მასში, და დროზე ვყოფთ. ერთი ბურთულა აქ ძალიან ბევრ ელექტრონს აღნიშნავს: 1 კულონში 6.24 · 10¹⁸ ელექტრონია.',
+  note: 'ნარინჯისფერი ხაზი განივი კვეთია. ვითვლით, რამდენი კულონი გაივლის მასში, და დროზე ვყოფთ. ერთი ბურთულა აქ ძალიან ბევრ ელექტრონს აღნიშნავს: 1 კულონში 6.24 · 10¹⁸ ელექტრონია.',
 });
 export const Domino = fig({
   h: 210, label: 'ჩართვისას ყველა ელექტრონი თითქმის ერთდროულად იძვრება', 
@@ -184,13 +184,13 @@ export const Scattering = fig({
   note: 'ელექტრონს ველი პლიუსისკენ აჩქარებს, მაგრამ ის მალე კრისტალის რხევის გამო იბნევა და მიმართულებას კარგავს. რაც უფრო ცხელია ლითონი, მით უფრო ხშირია გაბნევა და მით მეტია წინაღობა.',
 });
 export const WireShape = fig({
-  h: 210, still: true, label: 'წინაღობის დამოკიდებულება სიგრძესა და განიკვეთზე', knobs: [{ key: 'l', label: 'სიგრძე', min: 1, max: 4, step: 1, def: 2, show: (v) => `${v} m` }, { key: 's', label: 'განიკვეთი', min: 1, max: 4, step: 1, def: 1, show: (v) => `${v} mm²` }],
+  h: 210, still: true, label: 'წინაღობის დამოკიდებულება სიგრძესა და განივ კვეთზე', knobs: [{ key: 'l', label: 'სიგრძე', min: 1, max: 4, step: 1, def: 2, show: (v) => `${v} m` }, { key: 's', label: 'განივი კვეთი', min: 1, max: 4, step: 1, def: 1, show: (v) => `${v} mm²` }],
   draw(p, _t, v) {
     const L = v.l * 95, r = 14 * Math.sqrt(v.s), x = 70, y = 80; p.rect(x, y - r, L, 2 * r, ink.copper, undefined, 0); p.ring(x, y, r * 0.4, r, { color: '#8a5a2c' }); const c = p.c; c.fillStyle = '#e4b27f'; c.beginPath(); c.ellipse(x + L, y, r * 0.4, r, 0, 0, 7); c.fill(); p.ring(x + L, y, r * 0.4, r, { color: '#8a5a2c' });
     for (let i = 1; i < v.l; i++) p.line(x + i * 95, y - r, x + i * 95, y + r, { color: '#8a5a2c', w: 1.5, dash: [4, 4] });
     p.arrow(x, y + r + 18, x + L, y + r + 18, { color: ink.soft, w: 2 }); p.text('l', x + L / 2, y + r + 32); const R = v.l / v.s; p.rect(490, 180 - R * 36, 60, R * 36, ink.orange); p.line(470, 180, 570, 180, { color: ink.soft }); p.text(`R = ${Number(R.toFixed(2))} · R₀`, 520, 197, { bold: true, color: ink.text });
   },
-  note: (v) => `R₀ არის 1 m სიგრძისა და 1 mm² განიკვეთის სადენის წინაღობა. ${v.l > 1 ? `სიგრძე ${v.l}-ჯერ მეტია, ამიტომ ელექტრონს ${v.l}-ჯერ გრძელი გზა აქვს.` : 'სიგრძე ისევ 1 m-ია.'} ${v.s > 1 ? `განიკვეთი ${v.s}-ჯერ მეტია, თითქოს ${v.s} ასეთი სადენი გვერდიგვერდ დევს.` : 'განიკვეთი ისევ 1 mm²-ია.'}`,
+  note: (v) => `R₀ არის 1 m სიგრძისა და 1 mm² განივი კვეთის სადენის წინაღობა. ${v.l > 1 ? `სიგრძე ${v.l}-ჯერ მეტია, ამიტომ ელექტრონს ${v.l}-ჯერ გრძელი გზა აქვს.` : 'სიგრძე ისევ 1 m-ია.'} ${v.s > 1 ? `განივი კვეთი ${v.s}-ჯერ მეტია, თითქოს ${v.s} ასეთი სადენი გვერდიგვერდ დევს.` : 'განივი კვეთი ისევ 1 mm²-ია.'}`,
 });
 
 /* ---------- ომის კანონი და სიმძლავრე ---------- */

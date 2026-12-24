@@ -56,9 +56,9 @@ const N = 8.5e28;
 const drift = (p: Params): Result => {
   const x = steps(0, p.i * 2, 60), v = (i: number) => (i / (N * E * p.s * 1e-6)) * 1000, t = 1000 / v(p.i);
   return { chart: { series: [{ name: 'სიჩქარე', x, y: x.map(v), color: SIM }], xLabel: 'დენი, A', yLabel: 'ელექტრონების მიმართული სიჩქარე, mm/s', format: (q) => `${q.toPrecision(3)} mm/s`, xFormat: (q) => `${q.toFixed(2)} A` },
-    rows: [['მიმართული სიჩქარე', `${v(p.i).toPrecision(3)} mm/s`], ['1 მეტრს ელექტრონი გაივლის', t > 5400 ? `${(t / 3600).toFixed(1)} საათში` : `${(t / 60).toFixed(0)} წუთში`], ['წამში განიკვეთში გადის', `${power(p.i / E)} ელექტრონი`]] };
+    rows: [['მიმართული სიჩქარე', `${v(p.i).toPrecision(3)} mm/s`], ['1 მეტრს ელექტრონი გაივლის', t > 5400 ? `${(t / 3600).toFixed(1)} საათში` : `${(t / 60).toFixed(0)} წუთში`], ['წამში განივ კვეთში გადის', `${power(p.i / E)} ელექტრონი`]] };
 };
-export const DriftAnalysis = () => <Analysis title="ანალიზი: რა სისწრაფით მოძრაობს ელექტრონი" intro="სპილენძის სადენში თავისუფალი ელექტრონი იმდენად ბევრია, რომ დიდი დენისთვისაც მათი ნელი მოძრაობა საკმარისია. ნათურა მაინც მაშინვე ინთება, რადგან ელექტრული ველი სადენში თითქმის სინათლის სისწრაფით ვრცელდება." params={[P('i', 'დენი', 'A', 1, 1e-3, 100), P('s', 'განიკვეთი', 'mm²', 1, 0.01, 100)]} compute={drift} />;
+export const DriftAnalysis = () => <Analysis title="ანალიზი: რა სისწრაფით მოძრაობს ელექტრონი" intro="სპილენძის სადენში თავისუფალი ელექტრონი იმდენად ბევრია, რომ დიდი დენისთვისაც მათი ნელი მოძრაობა საკმარისია. ნათურა მაინც მაშინვე ინთება, რადგან ელექტრული ველი სადენში თითქმის სინათლის სისწრაფით ვრცელდება." params={[P('i', 'დენი', 'A', 1, 1e-3, 100), P('s', 'განივი კვეთი', 'mm²', 1, 0.01, 100)]} compute={drift} />;
 
 export const materials = [
   { value: 0, label: 'ვერცხლი', rho: 1.59e-8 }, { value: 1, label: 'სპილენძი', rho: 1.68e-8 }, { value: 2, label: 'ოქრო', rho: 2.44e-8 }, { value: 3, label: 'ალუმინი', rho: 2.65e-8 },
@@ -69,7 +69,7 @@ const resistance = (p: Params): Result => {
   return { chart: { series: [{ name: m.label, x, y: x.map((l) => r(l, m.rho)), color: SIM }, ...(p.m === 1 ? [] : [{ name: 'სპილენძი', x, y: x.map((l) => r(l, materials[1].rho)), color: FORMULA, dashed: true }])], xLabel: 'სიგრძე, m', yLabel: 'წინაღობა, Ω', format: (v) => eng(v, 'Ω'), xFormat: (v) => `${v.toFixed(1)} m` },
     rows: [['სადენის წინაღობა', eng(r(p.l, m.rho), 'Ω')], ['ძაბვის ვარდნა 1 A დენზე', eng(r(p.l, m.rho), 'V')], ['კუთრი წინაღობა 20 °C-ზე', `${(m.rho * 1e8).toFixed(2)} · 10⁻⁸ Ω·m`]] };
 };
-export const WireAnalysis = () => <Analysis title="ანალიზი: რამდენი ომია სადენი" intro="შევცვალოთ მასალა, სიგრძე და განიკვეთი. გრძელ და წვრილ სადენს მეტი წინაღობა აქვს, ზუსტად ისე, როგორც გრძელ და ვიწრო მილს." params={[{ ...P('m', 'მასალა', '', 1, 0, 6), options: materials }, P('l', 'სიგრძე', 'm', 10, 0.01, 10000), P('s', 'განიკვეთი', 'mm²', 0.5, 0.001, 500)]} compute={resistance} />;
+export const WireAnalysis = () => <Analysis title="ანალიზი: რამდენი ომია სადენი" intro="შევცვალოთ მასალა, სიგრძე და განივი კვეთი. გრძელ და წვრილ სადენს მეტი წინაღობა აქვს, ზუსტად ისე, როგორც გრძელ და ვიწრო მილს." params={[{ ...P('m', 'მასალა', '', 1, 0, 6), options: materials }, P('l', 'სიგრძე', 'm', 10, 0.01, 10000), P('s', 'განივი კვეთი', 'mm²', 0.5, 0.001, 500)]} compute={resistance} />;
 
 const ohm = (p: Params): Result => {
   const x = steps(0, 12, 24), sim = x.map((u) => solveDC(vary({ ...circuits.ohm, jumpers: [...circuits.ohm.jumpers, { uuid: 'close', from: 'b10', to: 'FN10', color: '#000000' }] }, { V1: { voltage: u, current: 3 }, R1: { resistance: p.r } })).part('R1').i['1']), f = x.map((u) => u / p.r);

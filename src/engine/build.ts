@@ -27,7 +27,7 @@ export function build(p: Project, o: BuildOptions = {}): { els: Placed[]; con: C
     const node = { a: nodeName(con.netOfHole(red)), b: nodeName(con.netOfHole(black)) };
     if (node.a !== node.b) els.push({ ...e, a: 'a', b: 'b', key, node } as Placed);
   };
-  // ვოლტმეტრი და ოსცილოსკოპი 10 MΩ-ია, ამპერმეტრი 0.1 Ω, ომმეტრი კი სუსტ საცდელ დენს აწვდის
+  // ვოლტმეტრი და ოსცილოსკოპი 10 MΩ-ია, ამპერმეტრი 0.1 Ω, ომმეტრი კი სუსტ სასინჯ დენს აწვდის
   for (const q of o.instruments ?? []) {
     if (q.kind === 'meter') between(q.uuid, q.red, q.black, q.mode === 'R' ? { k: 'V', v: 0.3, r: 1000 } : { k: 'R', r: q.mode[0] === 'V' ? 1e7 : 0.1 });
     else for (const c of q.channels) if (c.source === 'V') between(c.id, c.red, c.black, { k: 'R', r: 1e7 });
