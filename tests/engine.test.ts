@@ -33,7 +33,9 @@ describe('ანალიტიკურ ამოხსნებთან', () 
 });
 
 describe('მუდმივი რეჟიმი ngspice-თან, ზღვარი 1%', () => {
-  const cases: [string, Project][] = [['ohm', circuits.ohm], ['led', circuits.led], ['divider', circuits.divider], ['delay', on(circuits.delay, { SW1: 1 })], ['night-dark', on(circuits.night, { R3: 0 })], ['night-dusk', on(circuits.night, { R3: 1.3 })], ['night-light', on(circuits.night, { R3: 3 })]];
+  const cases: [string, Project][] = [['ohm', circuits.ohm], ['led', circuits.led], ['divider', circuits.divider], ['delay', on(circuits.delay, { SW1: 1 })], ['night-dark', on(circuits.night, { R3: 0 })], ['night-dusk', on(circuits.night, { R3: 1.3 })], ['night-light', on(circuits.night, { R3: 3 })],
+    ['thermistor-cold', on(circuits.thermistor, { TH1: 0 })], ['thermistor-hot', on(circuits.thermistor, { TH1: 100 })], ['photodiode-dark', on(circuits.photodiode, { D1: -1 })], ['photodiode', circuits.photodiode], ['photodiode-sun', on(circuits.photodiode, { D1: 4 })],
+    ['microphone', circuits.microphone], ['darlington-off', circuits.darlington], ['darlington', on(circuits.darlington, { SW1: 1 })]];
   it.each(cases)('%s', async (_, p) => {
     const { els } = build(p, { instruments: p.instruments });
     const c = new Circuit(); c.setElements(els);
@@ -147,4 +149,16 @@ describe('ცვლადი ძაბვა, რელე და წყარ�
     const p: Project = { ...circuits.ac, parts: circuits.ac.parts.map((q) => (q.def === 'generator' ? { ...q, params: { ...q.params, frequency: 1000 } } : q)) }, s = new Simulation(p); for (let i = 0; i < 40; i++) s.advance(0.016, 0.1);
     expect([...s.meters().values()][1]! / ((5 * 1000) / 1050 / Math.SQRT2)).toBeCloseTo(1, 2); expect(s.pace).toBeGreaterThan(0.9);
   });
+});
+
+describe('სენსორები და ხმა', () => {
+  const last = (p: Project, seconds = 0.5) => { const s = new Simulation(p); for (let i = 0; i < seconds * 60; i++) s.advance(1 / 60, 1); return [...s.meters().values()] as number[]; };
+  it('თერმისტორის წინაღობა 25 °C-ზე ნომინალურია, 50 °C-ზე 2.8-ჯერ ნაკლები', () => {
+    const u = (t: number) => last(on(circuits.thermistor, { TH1: t }), 0.3)[0], r = (t: number) => (1e4 * u(t)) / (5 - u(t));
+    expect(r(25)).toBeCloseTo(1e4, -2); expect(r(25) / r(50)).toBeCloseTo(2.79, 1);
+  });
+  it('ფოტოდენი განათების პროპორციულია', () => { const i = (e: number) => last(on(circuits.photodiode, { D1: e }), 0.3)[0]; expect(i(3)).toBeCloseTo(7e-5, 7); expect(i(3) / i(2)).toBeCloseTo(10, 1); });
+  it('მიკროფონის სიგნალი 20 dB-ზე ათჯერ იზრდება', () => { const u = (d: number) => last(on(circuits.microphone, { MK1: d }))[1]; expect(u(94) / u(74)).toBeCloseTo(10, 0); expect(u(94)).toBeGreaterThan(0.007); expect(u(94)).toBeLessThan(0.01); });
+  it('დინამიკზე გენერატორის ძაბვის მხოლოდ ნაწილი მოდის', () => { const [i, u] = last(circuits.speaker); expect(i).toBeCloseTo(5 / Math.SQRT2 / 58, 3); expect(u).toBeCloseTo(i * 8, 2); });
+  it('დარლინგტონის წყვილი მიკროამპერებით მილიამპერებს მართავს', () => { const [b, c] = last(on(circuits.darlington, { SW1: 1 }), 0.3); expect(c / b).toBeGreaterThan(1500); });
 });

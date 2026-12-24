@@ -152,6 +152,28 @@ function photo(a: V3, b: V3, pose: Pose) {
   disc.rotation.x = Math.PI / 2; disc.position.y = 2.6; f.position.set(0, 2.6, 0.82); body.add(disc, f);
   return radial(a, b, body, pose, { rise: 3, r: 1 });
 }
+function thermistor(a: V3, b: V3, pose: Pose) {
+  const s = mesh(new THREE.SphereGeometry(2.1, 24, 16), mat('#2f5f4a', 0.45)); s.scale.set(1, 1.1, 0.6); s.position.y = 1.9;
+  const g = new THREE.Group(); g.add(s);
+  return radial(a, b, g, pose, { rise: 3, r: 1.2 });
+}
+function photodiode(a: V3, k: V3, pose: Pose) {
+  const prof: [number, number][] = [[0, 0], [2.9, 0], [2.9, 1], [2.5, 1], [2.5, 5.2]]; for (let i = 1; i <= 10; i++) prof.push([2.5 * Math.cos((i / 20) * Math.PI), 5.2 + 1.7 * Math.sin((i / 20) * Math.PI)]);
+  const lens = new THREE.MeshPhysicalMaterial({ color: '#1b1f2b', roughness: 0.1, transparent: true, opacity: 0.86 }), body = new THREE.Group(), chip = mesh(box(2.4, 0.4, 2.4), mat('#3a4f8f', 0.25, 0.3)), post = mesh(cyl(0.5, 3), mat('#e8ebee', 0.3, 0.7));
+  chip.position.y = 3.4; post.position.y = 1.7; body.add(chip, post, mesh(lathe(prof), lens));
+  return radial(a, k, body, pose, { rise: 5.5, r: 2.7, kink: true });
+}
+function microphone(a: V3, b: V3, pose: Pose) {
+  const body = new THREE.Group(), can = mesh(cyl(4.6, 5.6, 40), mat('#c3c7cb', 0.28, 0.85)), felt = mesh(cyl(3.9, 0.3, 40), mat('#1c1d1f', 0.95)), rim = mesh(new THREE.TorusGeometry(4.25, 0.35, 10, 40), mat('#d9dcdf', 0.25, 0.9));
+  can.position.y = 2.8; felt.position.y = 5.65; rim.rotation.x = Math.PI / 2; rim.position.y = 5.6; body.add(can, felt, rim);
+  return radial(a, b, body, pose, { rise: 3, r: 4.4 });
+}
+function speaker(a: V3, b: V3, pose: Pose) {
+  const body = new THREE.Group(), magnet = mesh(cyl(5, 3, 40), mat('#6e7378', 0.4, 0.6)), basket = mesh(lathe([[5, 0], [9.6, 3.4], [10.4, 3.4], [10.4, 4.2], [9.4, 4.2]]), mat('#2c2f33', 0.5, 0.4)), cone = mesh(lathe([[2.6, 1.4], [8.6, 3.7], [9, 4.3], [9.6, 4.1]]), mat('#3f4347', 0.85)), cap = mesh(new THREE.SphereGeometry(3, 28, 14, 0, 7, 0, 1.25), mat('#22252a', 0.6));
+  for (const q of [basket, cone]) (q.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  magnet.position.y = -1.5; cap.position.y = 0.6; body.add(magnet, basket, cone, cap);
+  return radial(a, b, body, pose, { rise: 8, foot: 5, r: 3 });
+}
 /** TO-92: ბრტყელი მხარე, წარწერით, დამკვირვებლისკენაა, როცა პირველი ფეხი მარცხნივაა. */
 function to92(first: V3, mid: V3, last: V3, name: string, pose: Pose) {
   const g = new THREE.Group(), s = new THREE.Shape();
@@ -317,7 +339,7 @@ function relay(p: Part) {
 
 /** ნიშანი ხვრელზე: რომელი ფეხი სად ზის. */
 const marks: Record<string, Record<string, [string, string]>> = {
-  supply: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, led: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, diode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, 'capacitor-pol': { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] },
+  supply: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, led: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, diode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, photodiode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, microphone: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, 'capacitor-pol': { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] },
   npn: { E: ['E', '#2b4c7e'], B: ['B', '#7a4a12'], C: ['C', '#2b4c7e'] }, pnp: { E: ['E', '#2b4c7e'], B: ['B', '#7a4a12'], C: ['C', '#2b4c7e'] }, nmos: { S: ['S', '#2b4c7e'], G: ['G', '#7a4a12'], D: ['D', '#2b4c7e'] },
   relay: { A1: ['', '#7a4a12'], A2: ['', '#7a4a12'], C1: ['C', '#2b4c7e'], C2: ['C', '#2b4c7e'], NO1: ['NO', '#2f8f45'], NO2: ['NO', '#2f8f45'], NC1: ['NC', '#7a3f98'], NC2: ['NC', '#7a3f98'] },
   potentiometer: { 1: ['1', '#2b4c7e'], W: ['W', '#7a4a12'], 2: ['2', '#2b4c7e'] },
@@ -349,6 +371,10 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true): THREE.Gr
       case 'resistor': return resistor(p, h('1'), h('2'));
       case 'potentiometer': return pot(h('1'), h('W'), h('2'));
       case 'photoresistor': return photo(h('1'), h('2'), pose);
+      case 'thermistor': return thermistor(h('1'), h('2'), pose);
+      case 'speaker': return speaker(h('1'), h('2'), pose);
+      case 'microphone': return microphone(h('+'), h('-'), pose);
+      case 'photodiode': return photodiode(h('A'), h('K'), pose);
       case 'capacitor': return ceramic(h('1'), h('2'), pose);
       case 'capacitor-pol': return electrolytic(p, h('+'), h('-'), pose);
       case 'inductor': return inductor(h('1'), h('2'));

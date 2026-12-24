@@ -32,7 +32,7 @@ const levels: Record<Level, [name: string, text: string]> = {
   pro: ['პროფესიონალი', 'დამატებით: მოდელის პარამეტრები (β, ESR, γ და სხვა), მათი წყარო და შეზღუდვები.'],
 };
 const remember = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* არ არის აუცილებელი */ } return null; };
-const groups = ['წყაროები', 'პასიური', 'ნახევარგამტარი', 'მართვა'];
+const groups = ['წყაროები', 'პასიური', 'ნახევარგამტარი', 'ბგერა', 'მართვა'];
 const speeds: [number, string][] = [[1, 'რეალური დრო'], [0.1, '10-ჯერ ნელა'], [0.01, '100-ჯერ ნელა'], [0.001, '1000-ჯერ ნელა'], [0.0001, '10 000-ჯერ ნელა']];
 
 function nextRef(p: Project, prefix: string) { let n = 1; while (p.parts.some((q) => q.ref === `${prefix}${n}`)) n++; return `${prefix}${n}`; }

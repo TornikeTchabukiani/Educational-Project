@@ -21,11 +21,11 @@ const page = (e: Entry): Page => ({ ...e, circuit: circuitIds.has(e.id), view: <
 export const chapters: Chapter[] = [
   { title: 'მუდმივი დენი', about: 'მუხტიდან და ელექტრული ველიდან წრედამდე: ძირითადი სიდიდეები და შეერთების წესები.', pages: [...basics, ...ohmLaw, ...direct].map(page) },
   { title: 'კონდენსატორი', about: 'მუხტის შენახვა ელექტრულ ველში და პირველი წრედი, სადაც დროს მნიშვნელობა აქვს.', pages: capacitors.map(page) },
-  { title: 'მაგნიტური მოვლენები', about: 'მაგნიტი, დენის ველი, ძალა და ინდუქცია. შემდეგ კოჭა, რელე, ცვლადი დენი და ფილტრები.', pages: magnetism.map(page) },
-  { title: 'ნახევარგამტარები', about: 'სინათლე და მინარევი კრისტალში, დიოდი, შუქდიოდი და ტრანზისტორი. ბოლოს კი წრედები, სადაც ყველაფერი ერთად მუშაობს.', pages: [...semiconductors, ...standard].map(page) },
+  { title: 'მაგნიტური მოვლენები', about: 'მაგნიტი, დენის ველი, ძალა და ინდუქცია. შემდეგ კოჭა, რელე, ცვლადი დენი, ხმა და ფილტრები.', pages: magnetism.map(page) },
+  { title: 'ნახევარგამტარები', about: 'სინათლე, სითბო და მინარევი კრისტალში, დიოდი, შუქდიოდი, ფოტოდიოდი და ტრანზისტორი. ბოლოს კი წრედები, სადაც ყველაფერი ერთად მუშაობს.', pages: [...semiconductors, ...standard].map(page) },
 ];
 /** რომელ სტატიაში ჩნდება კომპონენტი პირველად. */
 export const introduced: Record<string, string> = {
   supply: 'voltage', resistor: 'current', potentiometer: 'rheostat', 'capacitor-pol': 'capacitor', capacitor: 'capacitor', button: 'capacitor', switch: 'rc', inductor: 'coil', relay: 'relay', generator: 'ac',
-  photoresistor: 'photo', diode: 'diode', led: 'led', npn: 'transistor',
+  photoresistor: 'photo', thermistor: 'thermistor', speaker: 'speaker', microphone: 'microphone', photodiode: 'photodiode', diode: 'diode', led: 'led', npn: 'transistor',
 };

@@ -90,7 +90,7 @@ export class Simulation {
     }));
   }
   private sample(key: string, x: number) { let m = this.sums.get(key); if (!m) this.sums.set(key, (m = new Mean())); m.add(x); }
-  private get waves() { return this.project.parts.filter((q) => q.def === 'generator').map((q) => q.params.frequency); }
+  private get waves() { return this.project.parts.filter((q) => q.def === 'generator' || q.def === 'microphone').map((q) => q.params.frequency); }
   holeVoltage(hole: string): number { return this.circuit.voltage(nodeName(this.con.netOfHole(hole))); }
 
   /** real: გასული რეალური წამები, speed: დროის მასშტაბი. */

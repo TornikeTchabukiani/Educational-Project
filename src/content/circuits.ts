@@ -55,6 +55,13 @@ export const circuits = {
   rectifier: make(23, 'გამმართველი', [['G1', 'generator', { '+': 'FP1', '-': 'FN1' }, { amplitude: 10 }], ['D1', 'diode', { A: 'c5', K: 'c8' }], ['C1', 'capacitor-pol', { '+': 'b8', '-': 'b9' }], ['R1', 'resistor', { 1: 'd8', 2: 'd13' }, { resistance: 1000 }]], [['FP5', 'a5', RED], ['a9', 'FN7', BLACK], ['a13', 'FN11', BLACK]], [['V', 'a8', 'FN9'], ['V~', 'e8', 'FN10']]),
   transistor: make(24, 'ტრანზისტორი', [V, ['RV1', 'potentiometer', { 1: 'c4', W: 'c5', 2: 'c6' }, {}, 0.6], ['R1', 'resistor', { 1: 'b7', 2: 'b12' }, { resistance: 47000 }], ['Q1', 'npn', { E: 'a11', B: 'a12', C: 'a13' }], ['D1', 'led', { A: 'e17', K: 'e15' }], ['R2', 'resistor', { 1: 'FP17', 2: 'd17' }, { resistance: 220 }]],
     [['FP4', 'a6', RED], ['a4', 'FN3', BLACK], ['b11', 'FN10', BLACK]], [['A', 'd5', 'd7'], ['A', 'b15', 'b13']]),
+  thermistor: make(26, 'თერმისტორი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 10000 }], ['TH1', 'thermistor', { 1: 'd10', 2: 'd12' }, {}, 25]], [['FP5', 'a5', RED], ['a12', 'FN10', BLACK]], [['V', 'a10', 'FN9']]),
+  speaker: make(27, 'დინამიკი', [['G1', 'generator', { '+': 'FP1', '-': 'FN1' }, { frequency: 440, amplitude: 5 }], ['LS1', 'speaker', { 1: 'd10', 2: 'd14' }]], [['FP5', 'a5', RED], ['a14', 'FN12', BLACK]], [['A~', 'b5', 'b10'], ['V~', 'a10', 'b14']]),
+  microphone: make(28, 'მიკროფონი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c9' }, { resistance: 2200 }], ['MK1', 'microphone', { '+': 'd9', '-': 'd10' }, {}, 80], ['C1', 'capacitor', { 1: 'b9', 2: 'b13' }, { capacitance: 1e-6 }], ['R2', 'resistor', { 1: 'c13', 2: 'c18' }, { resistance: 10000 }]],
+    [['FP5', 'a5', RED], ['a10', 'FN8', BLACK], ['a18', 'FN16', BLACK]], [['V', 'a9', 'FN7'], ['V~', 'a13', 'FN12']]),
+  photodiode: make(29, 'ფოტოდიოდი', [V, ['D1', 'photodiode', { K: 'c5', A: 'c7' }, {}, 2.7], ['R1', 'resistor', { 1: 'c11', 2: 'c16' }, { resistance: 10000 }]], [['FP5', 'a5', RED], ['a16', 'FN14', BLACK]], [['A', 'b7', 'b11'], ['V', 'a11', 'FN10']]),
+  darlington: make(30, 'შედგენილი ტრანზისტორი', [V, ['SW1', 'button', { 1: 'f3 e3', 2: 'f5 e5' }], ['R1', 'resistor', { 1: 'c5', 2: 'c9' }, { resistance: 1e6 }], ['Q1', 'npn', { E: 'a10', B: 'a11', C: 'a12' }], ['Q2', 'npn', { E: 'a14', B: 'a15', C: 'a16' }], ['D1', 'led', { A: 'e20', K: 'e18' }], ['R2', 'resistor', { 1: 'FP20', 2: 'd20' }, { resistance: 330 }]],
+    [['FP2', 'a3', RED], ['c10', 'c15', YELLOW], ['d12', 'd16', BLUE], ['b14', 'FN13', BLACK]], [['A', 'b9', 'b11'], ['A', 'b18', 'b16']]),
 } satisfies Record<string, Project>;
 // მეორე წყარო დაფის მარჯვნივ დგას
 circuits.sources.parts[1].at = [69, 0];

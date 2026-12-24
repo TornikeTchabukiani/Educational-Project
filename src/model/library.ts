@@ -24,7 +24,7 @@ const current = (pin: string, max: (p: Params) => number, breakAt: number, tau: 
 const drain = (breakAt: number, tau: number): Limit => ({ label: 'დენი', unit: 'A', value: (r) => Math.abs(r.i['+']), max: (p) => p.iMax, breakAt, tau, fix: 'შეამოწმეთ, მოკლედ ხომ არ არის ჩართული. დენის შესამცირებლად გაზარდეთ წრედის წინაღობა.' });
 const HEADER = 'Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical';
 /** კონტაქტი: შეკრული 50 mΩ, გახსნილი 1 GΩ. გახსნილ ღრეჩოში დაახლოებით 330 V-ზე ნაპერწკალი ჩნდება, ამას ორი დიოდი აღწერს. */
-const contact = (a: string, b: string, closed: boolean): El[] => [{ k: 'R', a, b, r: closed ? 0.05 : 1e9 }, { k: 'D', a, b, is: 1e-15, n: 400 }, { k: 'D', a: b, b: a, is: 1e-15, n: 400 }];
+const contact = (a: string, b: string, closed: boolean): El[] => [{ k: 'R', a, b, r: closed ? 0.05 : 1e11 }, { k: 'D', a, b, is: 1e-15, n: 400 }, { k: 'D', a: b, b: a, is: 1e-15, n: 400 }];
 const batteryArt: Prim[] = [
   { t: 'poly', pts: [[-2.032, 1.778], [2.032, 1.778]] }, { t: 'poly', pts: [[-1.016, 0.762], [1.016, 0.762]] }, { t: 'poly', pts: [[-2.032, -0.762], [2.032, -0.762]] }, { t: 'poly', pts: [[-1.016, -1.778], [1.016, -1.778]] },
   { t: 'poly', pts: [[1.27, 3.048], [2.286, 3.048]] }, { t: 'poly', pts: [[1.778, 3.556], [1.778, 2.54]] },
@@ -57,6 +57,9 @@ const lightArrows: Prim[] = [
   { t: 'poly', pts: [[-3.81, 0.762], [-2.032, -1.016], [-2.032, -0.254]] }, { t: 'poly', pts: [[-2.032, -1.016], [-2.794, -1.016]] },
 ];
 const arcs = [2.54, 1.27, 0, -1.27].map((y0): [number, number][] => Array.from({ length: 9 }, (_, i) => [Math.round(Math.sin((i / 8) * Math.PI) * 635) / 1000, Math.round((y0 - 0.635 + Math.cos((i / 8) * Math.PI) * 0.635) * 1000) / 1000]));
+
+/** თერმისტორის წინაღობა t °C-ზე. */
+export const ntc = (r25: number, beta: number, t: number) => r25 * Math.exp(beta * (1 / (t + 273.15) - 1 / 298.15));
 
 const defs: ComponentDef[] = [
   {
@@ -186,6 +189,21 @@ const defs: ComponentDef[] = [
     elements: (p, c) => [{ k: 'R', a: '1', b: '2', r: p.r10 * (10 ** c / 10) ** -p.gamma }],
   },
   {
+    id: 'thermistor', name: 'თერმისტორი', refPrefix: 'TH', group: 'პასიური',
+    description: {
+      child: 'სიცხეს „გრძნობს“: რაც უფრო თბილა, მით ადვილად ატარებს დენს.',
+      hobby: 'გათბობისას მისი წინაღობა მცირდება. გამოიყენება თერმომეტრებსა და 3D პრინტერებში.',
+      pro: 'NTC, R = R₂₅ · exp(B(1/T − 1/298.15 K)). საკუთარი დენით გათბობა გათვალისწინებული არ არის.',
+    },
+    params: [P('r25', 'წინაღობა 25 °C-ზე', 'Ω', 10000, 10, 1e6, 'child'), P('beta', 'მუდმივა B', 'K', 3950, 1500, 6000, 'pro'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.05, 0.005, 1)],
+    pins: two(['1', '1'], ['2', '2'], 2.54), graphics: [{ t: 'rect', a: [-1.016, 2.54], b: [1.016, -2.54] }, { t: 'poly', pts: [[-2.54, 3.302], [-2.54, 2.032], [2.54, -2.032]] }],
+    footprint: 'Capacitor_THT:C_Disc_D3.0mm_W2.0mm_P2.50mm', trust: 'typical', source: 'ტიპური 10 kΩ NTC, B = 3950 K',
+    place: { kind: 'flex', pins: ['1', '2'], span: 2 * G, min: G, max: 6 * G },
+    control: { kind: 'slider', label: 'ტემპერატურა', min: -20, max: 120, default: 25, text: (v) => `${Math.round(v)} °C` },
+    limits: [heat((p) => p.power, 3, 3, 'მიმდევრობით დაამატეთ რეზისტორი.')], valueText: (p) => `NTC ${tight(p.r25, 'Ω')}`,
+    elements: (p, c) => [{ k: 'R', a: '1', b: '2', r: ntc(p.r25, p.beta, c) }],
+  },
+  {
     id: 'capacitor', name: 'კერამიკული კონდენსატორი', refPrefix: 'C', group: 'პასიური',
     description: {
       child: 'მუხტის პაწაწინა ავზია. ძალიან სწრაფად ივსება და იცლება.',
@@ -235,6 +253,35 @@ const defs: ComponentDef[] = [
     elements: (p) => [{ k: 'L', a: '1', b: '2', l: p.inductance, dcr: p.dcr }],
   },
   {
+    id: 'speaker', name: 'დინამიკი', refPrefix: 'LS', group: 'ბგერა',
+    description: {
+      child: 'დენს ხმად აქცევს: კოჭა მაგნიტის ველში ირხევა და ჰაერს არხევს.',
+      hobby: '8 Ω-იანი პატარა დინამიკი. მუდმივ დენს ნუ მიაწვდით: ხმა არ გამოვა, კოჭა კი გაცხელდება.',
+      pro: 'კოჭის წინაღობა და ინდუქტივობა. მექანიკური რეზონანსი გათვალისწინებული არ არის.',
+    },
+    params: [P('resistance', 'კოჭის წინაღობა', 'Ω', 8, 2, 200, 'child'), P('inductance', 'კოჭის ინდუქტივობა', 'H', 1e-4, 1e-6, 0.01, 'pro'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.25, 0.05, 100)],
+    pins: two(['1', '1'], ['2', '2'], 3.81), graphics: [{ t: 'rect', a: [-1.27, 1.27], b: [0.508, -1.27] }, { t: 'poly', pts: [[0.508, 1.27], [2.54, 3.302], [2.54, -3.302], [0.508, -1.27]] }],
+    footprint: HEADER, trust: 'typical', source: 'ტიპური 8 Ω, 0.25 W დინამიკი', place: { kind: 'flex', pins: ['1', '2'], span: 4 * G, min: 3.9 * G, max: 14 * G },
+    limits: [heat((p) => p.power, 2, 3, 'მიმდევრობით დაამატეთ რეზისტორი ან შეამცირეთ ძაბვა.')], valueText: (p) => tight(p.resistance, 'Ω'),
+    elements: (p) => [{ k: 'L', a: '1', b: '2', l: p.inductance, dcr: p.resistance }],
+  },
+  {
+    id: 'microphone', name: 'მიკროფონი', refPrefix: 'MK', group: 'ბგერა',
+    description: {
+      child: 'ხმას დენის ცვლილებად აქცევს.',
+      hobby: 'ელექტრეტული მიკროფონი. კვება რეზისტორის გავლით სჭირდება, სიგნალი კი მილივოლტებია.',
+      pro: 'დენის წყარო 0.25 mA, რომელსაც ბგერის წნევა ცვლის. მგრძნობელობა −40 dBV/Pa 2.2 kΩ დატვირთვით. ბგერა სინუსოიდურია.',
+    },
+    params: [P('frequency', 'ბგერის სიხშირე', 'Hz', 440, 20, 20000, 'child'), P('iBias', 'მოხმარებული დენი', 'A', 2.5e-4, 5e-5, 1e-3, 'pro')],
+    pins: two(['+', '1', 'პლიუსი'], ['-', '2', 'მინუსი'], 2.54), graphics: [{ t: 'circle', c: [0, 0], r: 2.54 }, { t: 'poly', pts: [[-2.54, 2.54], [-2.54, -2.54]] }, { t: 'poly', pts: [[0.762, 3.556], [1.778, 3.556]] }, { t: 'poly', pts: [[1.27, 4.064], [1.27, 3.048]] }],
+    footprint: 'Sensor_Audio:POM-2244P-C3310-2-R', trust: 'typical', source: 'ტიპური ელექტრეტული კაფსულა', place: { kind: 'flex', pins: ['+', '-'], span: G, min: G, max: 4 * G },
+    control: { kind: 'slider', label: 'ხმამაღლობა', min: 40, max: 110, default: 80, text: (v) => `${Math.round(v)} dB` },
+    limits: [{ label: 'ძაბვა', unit: 'V', value: (r) => Math.abs(volt(r, '+', '-')), max: () => 10, breakAt: 1.3, tau: 0.5, fix: 'მიკროფონთან მიმდევრობით ჩართეთ 2.2 kΩ რეზისტორი და შეამცირეთ კვების ძაბვა.' }],
+    valueText: () => 'Electret',
+    // ველის ტრანზისტორი კაფსულის შიგნით: 94 dB (1 Pa) 2.2 kΩ-ზე 10 mV მოქმედ ძაბვას იძლევა
+    elements: (p, c) => [{ k: 'V', a: '_g', b: '-', v: 0, r: 1000, wave: { shape: 0, f: p.frequency, amp: (0.01 * Math.SQRT2 * 10 ** ((c - 94) / 20)) / (2 * p.iBias * 2200), duty: 0.5 } }, { k: 'M', d: '+', g: '_g', s: '-', vto: -1, kp: 2 * p.iBias, lambda: 0.005 }],
+  },
+  {
     id: 'led', name: 'შუქდიოდი', refPrefix: 'D', group: 'ნახევარგამტარი', basic: true,
     description: {
       child: 'პატარა ნათურაა, რომელიც დენს მხოლოდ ერთი მიმართულებით ატარებს. გრძელი ფეხი პლიუსია.',
@@ -271,6 +318,21 @@ const defs: ComponentDef[] = [
     place: { kind: 'flex', pins: ['A', 'K'], span: 3 * G, min: 2.9 * G, max: 12 * G },
     limits: [current('A', (p) => p.iMax, 3, 0.3, 'მიმდევრობით ჩართეთ რეზისტორი.'), { label: 'უკუძაბვა', unit: 'V', value: (r) => Math.max(0, volt(r, 'K', 'A')), max: (p) => p.vMax, breakAt: 1.2, tau: 0.3, fix: 'აირჩიეთ დიოდი უფრო მაღალი უკუძაბვით.' }],
     valueText: () => '1N4148', elements: () => [{ k: 'D', a: 'A', b: '_j', is: 2.5e-9, n: 1.75 }, { k: 'R', a: '_j', b: 'K', r: 0.6 }],
+  },
+  {
+    id: 'photodiode', name: 'ფოტოდიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',
+    description: {
+      child: 'დიოდია, რომელშიც სინათლე დენს აჩენს.',
+      hobby: 'უკუღმა რთავენ: დენი განათების პროპორციულია და წამის მემილიონედში იცვლება.',
+      pro: 'შოკლის დიოდი, ფოტოდენი S · E და 1 GΩ გაჟონვის წინაღობა. გადასასვლელის ტევადობა გათვალისწინებული არ არის.',
+    },
+    params: [P('sens', 'დენი 1000 lx-ზე', 'A', 7e-5, 1e-7, 1e-2, 'hobby'), P('iMax', 'მაქსიმალური დენი', 'A', 0.05, 1e-3, 1)],
+    pins: two(['A', '2', 'ანოდი (+)'], ['K', '1', 'კათოდი (−)'], 3.81),
+    graphics: [{ t: 'poly', pts: [[-1.27, 1.27], [1.27, 1.27], [0, -1.27], [-1.27, 1.27]] }, { t: 'poly', pts: [[-1.27, -1.27], [1.27, -1.27]] }, ...lightArrows],
+    footprint: 'LED_THT:LED_D5.0mm', trust: 'typical', source: 'BPW34-ის მსგავსი მგრძნობელობა', place: { kind: 'flex', pins: ['A', 'K'], span: G, min: G, max: 4 * G },
+    control: { kind: 'slider', label: 'განათება', min: -1, max: 4, default: 2.7, text: (v) => eng(10 ** v, 'lx') },
+    limits: [current('A', (p) => p.iMax, 3, 0.3, 'მიმდევრობით ჩართეთ რეზისტორი.')], valueText: () => 'Photodiode',
+    elements: (p, c) => [{ k: 'D', a: 'A', b: 'K', is: 5e-11, n: 1 }, { k: 'V', a: 'A', b: 'K', v: (p.sens * 10 ** c * 1e9) / 1000, r: 1e9 }],
   },
   ...([['npn', 'NPN ტრანზისტორი', '2N3904', false], ['pnp', 'PNP ტრანზისტორი', '2N3906', true]] as const).map(([id, name, value, pnp]): ComponentDef => ({
     id, name, refPrefix: 'Q', group: 'ნახევარგამტარი',
