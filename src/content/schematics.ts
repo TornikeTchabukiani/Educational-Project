@@ -9,7 +9,7 @@ import type { Project } from '../model/types';
  * ელემენტი: "x,y[,rot[,m]]"; m სიმბოლოს სარკისებურად აბრუნებს. სადენები: ტეხილები, ";"-ით გამოყოფილი.
  * ტესტი ამოწმებს, რომ ნახაზის შეერთებები დაფისას ემთხვევა.
  */
-export interface Drawing { parts: Record<string, string>; meters?: string[]; wires: string }
+export interface Drawing { parts: Record<string, string>; meters?: string[]; wires: string; /** ოსცილოსკოპის არხები: წითელი და შავი შუპის წერტილი. */ probes?: [string, string][] }
 
 const rc: Drawing = {
   parts: { V1: '0,6', SW1: '4,0', R1: '9,0,90', C1: '14,6', SW2: '20,3,270', R2: '20,8' }, meters: ['25,6'],
@@ -44,6 +44,13 @@ export const drawings: Record<string, Drawing> = {
   led: { parts: { V1: '0,4', R1: '6,0,90', D1: '11,4' }, wires: '0,2 0,0 4,0; 8,0 11,0 11,2; 11,6 11,8 0,8 0,6' },
   transistor: { parts: { V1: '-5,11', RV1: '1,14,180,m', R1: '13,14,90', Q1: '20,14', D1: '21,6', R2: '21,2' }, meters: ['7,14,90', '21,10'], wires: '-5,9 -5,0 21,0; 1,0 1,12; 3,14 5,14; 9,14 11,14; 15,14 18,14; 1,16 1,20; 21,16 21,20 -5,20 -5,13' },
   night: { parts: { V1: '0,8', R2: '7,4', R3: '7,13', Q1: '14,10', D1: '15,6', R1: '15,2' }, wires: '0,6 0,0 15,0; 7,0 7,2; 7,6 7,11; 7,10 12,10; 7,15 7,16; 15,12 15,16 0,16 0,10' },
+  contacts: { parts: { V1: '0,6', R1: '7,2', SW1: '7,9,270' }, meters: ['13,8'], wires: '0,4 0,0 7,0; 7,4 7,7; 7,5 13,5 13,6; 7,11 7,12; 13,10 13,12 0,12 0,8' },
+  mosfet: { parts: { V1: '-5,11', RV1: '1,14,180,m', Q1: '20,14', D1: '21,6', R1: '21,2' }, meters: ['10,17', '21,10'], wires: '-5,9 -5,0 21,0; 1,0 1,12; 3,14 18,14; 10,14 10,15; 10,19 10,20; 1,16 1,20; 21,16 21,20 -5,20 -5,13' },
+  battery: { parts: { BT1: '0,6', SW1: '13,0', R1: '19,6' }, meters: ['8,6'], wires: '0,4 0,0 11,0; 8,0 8,4; 15,0 19,0 19,4; 19,8 19,12; 8,8 8,12; 19,12 0,12 0,8' },
+  psu: { parts: { V1: '0,6', R1: '10,0,90', RV1: '15,4' }, meters: ['5,6', '21,8'], wires: '0,4 0,0 8,0; 5,0 5,4; 12,0 15,0 15,2; 17,4 21,4 21,6; 21,10 21,12 0,12 0,8; 5,8 5,12' },
+  siggen: { parts: { G1: '0,4', RV1: '11,4' }, meters: ['19,4'], wires: '0,2 0,0 19,0 19,2; 11,0 11,2; 13,4 14,4 14,8; 19,6 19,8 0,8 0,6' },
+  multimeter: divider,
+  oscilloscope: { parts: { G1: '0,4', R1: '6,0,90', C1: '11,4' }, wires: '0,2 0,0 4,0; 8,0 11,0 11,2; 11,6 11,8 0,8 0,6', probes: [['0,0', '0,8'], ['11,0', '11,8']] },
   delay: { parts: { V1: '0,8', SW1: '4,0', R2: '9,4', C1: '9,13', Q1: '19,10', D1: '20,6', R1: '20,2' }, meters: ['14,13'], wires: '0,6 0,0 2,0; 6,0 20,0; 9,0 9,2; 9,6 9,11; 9,10 17,10; 14,10 14,11; 9,15 9,16; 14,15 14,16; 20,12 20,16 0,16 0,10' },
   blinker: {
     parts: { V1: '-14,9', R1: '4,2', R2: '11,2', R3: '17,2', R4: '24,2', C1: '8,7,90', C2: '20,10,270', Q1: '5,14,0,m', Q2: '23,14', D1: '-4,15', D2: '29,15' }, meters: ['-9,15'],
@@ -73,5 +80,5 @@ export function withSheet(project: Project, d: Drawing, flip: string[] = []): Pr
   let n = 0;
   const wires = lines(d).flatMap((l) => l.slice(1).map((to, i) => ({ uuid: `${project.uuid}-w${i}-${l[0].join('_')}-${n++}`, from: l[i], to }))).filter((w) => !same(w.from, w.to));
   let k = 0;
-  return { ...project, schematic: { wires: tidy(wires), grounds: [], labels: [] }, parts: project.parts.map((q) => ({ ...q, sch: placed(d.parts[q.ref], flip.includes(q.ref) ? 180 : 0) })), instruments: project.instruments.map((q) => (q.kind === 'meter' ? { ...q, sch: placed(d.meters![k++], flip.includes('M') ? 180 : 0) } : q)) };
+  return { ...project, schematic: { wires: tidy(wires), grounds: [], labels: [] }, parts: project.parts.map((q) => ({ ...q, sch: placed(d.parts[q.ref], flip.includes(q.ref) ? 180 : 0) })), instruments: project.instruments.map((q) => (q.kind === 'meter' ? { ...q, sch: placed(d.meters![k++], flip.includes('M') ? 180 : 0) } : { ...q, channels: q.channels.map((c, i) => (d.probes?.[i] ? { ...c, sred: `@${d.probes[i][0]}`, sblack: `@${d.probes[i][1]}` } : c)) })) };
 }

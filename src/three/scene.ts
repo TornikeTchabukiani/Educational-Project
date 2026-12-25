@@ -64,6 +64,8 @@ export class BoardScene {
   private mode: Pose = 'top';
   private ghostSig = '';
   private hintSig = '';
+  private lead = new THREE.Group();
+  private leadSig = '';
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -71,11 +73,11 @@ export class BoardScene {
     this.canvas = this.renderer.domElement; host.prepend(this.canvas);
     this.scene.background = new THREE.Color('#b9c8c2'); lights(this.scene, this.renderer);
     const table = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), std('#6f8a80', 0.95)); table.receiveShadow = true;
-    this.scene.add(table, makeBoard(), this.items, this.overlay, this.ghostBox, this.probes);
+    this.scene.add(table, makeBoard(), this.items, this.overlay, this.ghostBox, this.probes, this.lead);
     this.controls = new OrbitControls(this.camera, this.canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.03, minDistance: 30, maxDistance: 500 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('top');
-    this.renderer.setAnimationLoop(() => { this.controls.update(); this.renderer.render(this.scene, this.camera); });
+    this.renderer.setAnimationLoop(() => { this.controls.update(); if (this.leadSig) { const k = 1 + 0.18 * Math.sin(performance.now() / 260); for (const o of this.lead.children) if (o.userData.ring) o.scale.set(k, 1, k); } this.renderer.render(this.scene, this.camera); });
   }
 
   view(v: Pose) {
@@ -129,6 +131,15 @@ export class BoardScene {
     if (hole) { for (const h of stripHoles(hole)) disc(h.id, 0.75, '#37d08a', H + 0.06); disc(hole, 1.15, '#ff8a00', H + 0.08); }
     for (const id of handles) disc(id, 1.3, '#ff8a00', H + 0.1);
     for (const [x, z] of bends) for (const [r, color] of [[1.7, '#ff8a00'], [1.05, '#fff']] as const) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, toneMapped: false })); m.position.set(x, H + 3, z); m.renderOrder = r > 1.5 ? 6 : 7; this.overlay.add(m); }
+  }
+  /** მინიშნება: საიდან სად უნდა მივიდეს შემდეგი სადენი. თავად სადენს მომხმარებელი დებს. */
+  guide(wire?: [string, string]) {
+    const sig = wire?.join() ?? ''; if (sig === this.leadSig) return;
+    this.leadSig = sig; dispose(this.lead); this.lead.clear(); if (!wire) return;
+    const add = (g: THREE.BufferGeometry, color: string, order: number) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, toneMapped: false, side: THREE.DoubleSide })); m.renderOrder = order; this.lead.add(m); return m; };
+    const [a, b] = wire.map(holeOf), y = H + 1.5, len = Math.hypot(b.x - a.x, b.z - a.z), turn = -Math.atan2(b.z - a.z, b.x - a.x), n = Math.max(1, Math.round((len - 5) / 3.4));
+    for (let i = 0; i < n && len > 5; i++) for (const [w, color, order] of [[1.5, '#fff', 8], [0.8, '#d6006c', 9]] as const) { const k = (2.5 + ((i + 0.5) * (len - 5)) / n) / len, m = add(new THREE.PlaneGeometry(Math.min(2.1, (len - 5) / n) + w - 0.8, w).rotateX(-Math.PI / 2), color, order); m.position.set(a.x + (b.x - a.x) * k, y, a.z + (b.z - a.z) * k); m.rotation.y = turn; }
+    for (const h of [a, b]) for (const [r0, r1, color, order] of [[1.2, 2.5, '#fff', 8], [1.45, 2.25, '#d6006c', 9]] as const) { const m = add(new THREE.RingGeometry(r0, r1, 32).rotateX(-Math.PI / 2), color, order); m.position.set(h.x, y, h.z); m.userData.ring = true; }
   }
   ghost(project?: Pick2, ok = true) {
     const sig = project ? JSON.stringify([project, ok]) : '';

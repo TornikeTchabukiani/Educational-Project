@@ -74,6 +74,8 @@ export type Placement =
 
 export interface ComponentDef {
   id: string; name: string; refPrefix: string; group: string;
+  /** ცნობარის სტატია, სადაც მუშაობის პრინციპია ახსნილი. სავალდებულოა: ახალი კომპონენტი სტატიის გარეშე არ ემატება. */
+  article: string;
   /** ბავშვის დონეზეც ჩანს პანელში. */
   basic?: boolean;
   description: Record<Level, string>;

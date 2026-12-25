@@ -5,6 +5,8 @@ import type { Jumper, Level, Params, Part, Reading } from '../model/types';
 import type { Detail } from '../engine/simulation';
 import { colorCode } from '../three/parts';
 import { modelPins } from '../spice/netlist';
+import { guides } from '../content/guides';
+import { Learn } from './Learn';
 import { ParamField } from './Num';
 
 interface Props {
@@ -34,6 +36,7 @@ function ModelField({ value, set }: { value: string; set(v: string): void }) {
 export function Inspector(p: Props) {
   if (p.jumper) return (
     <section className="panel"><h2>სადენი</h2><p>აკავშირებს ხვრელებს <b>{p.jumper.from}</b> და <b>{p.jumper.to}</b>. ბოლოები ცალ-ცალკე გადააქვთ. შუაში მოჰკიდეთ და გასწიეთ: სადენი იქ მოიღუნება. მოღუნვის წერტილს ორმაგი დაჭერა შლის.</p>
+      <p><Learn id={guides.wire} /></p>
       {!p.running && <><div className="colors" role="group" aria-label="ფერი">{wireColors.map((c) => <button key={c} aria-label={`ფერი ${c}`} aria-pressed={p.jumper!.color === c} style={{ background: c }} onClick={() => p.onColor(c)} />)}</div><div className="row">{p.jumper.via?.length ? <button onClick={p.onStraighten}>გასწორება</button> : null}<button onClick={p.onRemove}>წაშლა</button></div></>}
     </section>
   );
@@ -42,11 +45,13 @@ export function Inspector(p: Props) {
     <section className="panel"><h2>როგორ დავხატოთ</h2>
       <ol><li>აირჩიეთ კომპონენტი მარცხნივ და დააჭირეთ სქემაზე.</li><li>სადენი ფეხიდან გასწიეთ მეორე ფეხამდე, ან დააჭირეთ „სადენს“.</li><li>დააჭირეთ „ჩართვას“.</li></ol>
       <p>წითელი კვადრატი მიუერთებელ ფეხს ნიშნავს. R აბრუნებს, M სარკისებურად აბრუნებს, Delete შლის. ცარიელი ადგილის გაწევა ფურცელს ამოძრავებს, ბორბალი კი ადიდებს. Shift-ით გაწევა რამდენიმე ელემენტს მონიშნავს.</p>
+      <p><Learn id={guides.workshop} text="სახელმძღვანელო" /></p>
     </section>
   ) : (
     <section className="panel"><h2>როგორ ავაწყოთ</h2>
       <ol><li>გახსენით ჯგუფი მარცხნივ და გადმოიტანეთ კომპონენტი დაფაზე.</li><li>დააჭირეთ „სადენს“ და შეაერთეთ ორი ხვრელი.</li><li>დააჭირეთ „ჩართვას“.</li></ol>
       <p>მიუახლოვეთ კურსორი ხვრელს: მწვანედ მონიშნული ხვრელები დაფის შიგნით ერთმანეთთანაა შეერთებული.</p>
+      <p className="row"><Learn id={guides.workshop} text="სახელოსნოს სახელმძღვანელო" /><Learn id={guides.board} text="როგორ მუშაობს დაფა" /></p>
     </section>
   );
   const { part, level } = p, reading = p.detail?.reading ?? p.reading, D = p.detail, ac = (x?: number, dc = 0) => x !== undefined && x > 1e-6 && x > Math.abs(dc) * 0.02, d = defOf(part.def), pins = d.pins;
@@ -56,6 +61,7 @@ export function Inspector(p: Props) {
       <h2>{d.name} <small>{part.ref}</small></h2>
       {p.broken && <p className="warn">კომპონენტი დაზიანებულია. სიმულაციის გაჩერების შემდეგ ახლით შეიცვლება.</p>}
       <p>{d.description[level]}</p>
+      <p><Learn id={d.article} /></p>
       <Control part={part} set={p.onControl} />
       {p.running && reading && <dl>
         {pins.length === 2 && <div><dt>ძაბვა</dt><dd>{eng(reading.v[pins[0].id] - reading.v[pins[1].id], 'V')}</dd></div>}

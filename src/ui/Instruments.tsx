@@ -5,6 +5,8 @@ import { defOf, eng } from '../model/library';
 import type { Channel, Instrument, Meter, MeterMode, Project, Scope } from '../model/types';
 import { newId } from '../model/uuid';
 import { channelColors } from '../three/scene';
+import { guides } from '../content/guides';
+import { Learn } from './Learn';
 import { cut, ScopeScreen, stats } from './Scope';
 import { spans } from './store';
 import type { Snapshot } from './useSimulation';
@@ -117,7 +119,7 @@ export function Instruments(p: Omit<Common, 'change'> & { edit(list: Instrument[
       {list.map((q) => {
         const title = q.kind === 'meter' ? `მულტიმეტრი ${++n}` : 'ოსცილოსკოპი';
         return <Frame key={q.uuid} title={title} wide={q.kind === 'scope'} place={places[q.uuid] ?? 'dock'} setPlace={(x) => setPlaces((o) => ({ ...o, [q.uuid]: x }))} onRemove={() => { p.edit(list.filter((x) => x.uuid !== q.uuid)); p.setAim(undefined); }}>
-          {q.kind === 'meter' ? <MeterBody {...p} change={change} m={q} /> : <ScopeBody {...p} change={change} s={q} />}</Frame>;
+          {q.kind === 'meter' ? <MeterBody {...p} change={change} m={q} /> : <ScopeBody {...p} change={change} s={q} />}<p className="learnrow"><Learn id={guides[q.kind]} /></p></Frame>;
       })}
       <section className="panel adders"><h2>ხელსაწყოები</h2>
         <div className="row"><button disabled={list.length > 10} onClick={() => (p.sheet ? p.draw() : p.edit([...list, { kind: 'meter', uuid: newId(), mode: 'V' }]))}>+ მულტიმეტრი</button>

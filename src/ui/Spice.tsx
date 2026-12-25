@@ -5,6 +5,8 @@ import type { Analysis, Part, Project, SpiceSetup } from '../model/types';
 import { canStop, simulate, SpiceError, stop, type Run } from '../spice/engine';
 import { evaluate, parseList, unitOf, type Curve } from '../spice/expr';
 import { metersOf, netlist, ownAnalysis, sourceName } from '../spice/netlist';
+import { guides } from '../content/guides';
+import { Learn } from './Learn';
 import { ParamField } from './Num';
 import { Plot, type Line } from './Plot';
 
@@ -80,6 +82,7 @@ export function Spice({ project, edit, picking, pick, onTags, onClose, save }: P
         <select aria-label="ანალიზი" value={a.k} onChange={(e) => { const k = e.target.value as Analysis['k']; analysis(k === 'op' ? { k } : k === 'tran' ? newSetup().analysis : k === 'ac' ? { k, from: 1, to: 1e6, points: 50 } : { k, part: sources[0]?.uuid ?? '', from: 0, to: 5, step: 0.01 }); }}>{kinds.map(([k, n, s]) => <option key={k} value={k}>{n} ({s})</option>)}</select>
         {busy && canStop() ? <button className="primary stopit" onClick={stop}>■ შეწყვეტა</button> : <button className="primary" disabled={busy} onClick={() => void go()}>{busy ? 'ითვლება…' : '▶ გამოთვლა'}</button>}
         <span className="tabs" role="tablist">{([['plot', 'შედეგი'], ['text', 'დირექტივები'], ['net', 'ნეტლისტი'], ['log', 'ჟურნალი']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</span>
+        <span className="help"><Learn id={guides.spice} text="ინსტრუქცია" /><Learn id={guides.solver} /></span>
         <button className="icon" aria-label="SPICE-ის პანელის დახურვა" onClick={onClose}>×</button></div>
       <div className="spicebody">
         <div className="setup">

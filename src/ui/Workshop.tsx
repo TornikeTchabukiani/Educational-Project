@@ -7,9 +7,13 @@ import { defaults, defOf, eng, isSource, library } from '../model/library';
 import { activeView, onBoard } from '../model/connect';
 import { bounds, flipped, insertInline, layOut, moveItems, removeItems, sheetOf, turned } from '../model/sheet';
 import type { Instrument, Jumper, Level, Meter, Part, Point, Project } from '../model/types';
+import { compare, inspect, type Issue } from '../model/check';
 import { BoardScene, thumbnails } from '../three/scene';
+import { Check } from './Check';
 import { Inspector } from './Inspector';
+import { guides } from '../content/guides';
 import { Instruments, type Aim } from './Instruments';
+import { Learn, visit } from './Learn';
 import { Sheet, spotName, type SheetHandle } from './Sheet';
 import { newSetup, Spice } from './Spice';
 import { emptyProject, parseProject, store, useStore } from './store';
@@ -51,13 +55,14 @@ const fileName = (t: string) => t.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'circ
 export function Workshop() {
   const { project, past, future, level, origin } = useStore();
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), tip = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
-  const [tool, renderTool] = useState<Tool>({ k: 'select' }), [chosen, renderChosen] = useState<string[]>([]), [running, setRunning] = useState(false), [speed, setSpeed] = useState(1);
+  const [tool, renderTool] = useState<Tool>({ k: 'select' }), [chosen, renderChosen] = useState<string[]>(() => visit.back?.chosen ?? []), [running, setRunning] = useState(false), [speed, setSpeed] = useState(1);
   const [message, setMessage] = useState(''), [view, setView] = useState<'top' | 'angle'>('top'), [broken3d, setBroken3d] = useState(false), viewRef = useRef<'top' | 'angle'>('top'), [color, setColor] = useState<string>();
   const [pics, setPics] = useState<Record<string, string>>({}), [group, setGroup] = useState(() => (remember('wredebi.group') ?? 'კვება').replace('კვება', 'წყაროები')), [left, setLeft] = useState(() => remember('wredebi.left') !== '0'), [right, setRight] = useState(true), [menu, setMenu] = useState(false);
   const selected = chosen.length === 1 ? chosen[0] : undefined, sheetPane = useRef<SheetHandle>(undefined), drawing = project.source === 'schematic';
-  const [pane, renderPane] = useState<Pane>(() => (level === 'child' || innerWidth <= 720 ? 'board' : ((['sheet', 'board', 'both'] as const).find((k) => k === remember('wredebi.pane')) ?? 'both'))), [spice, setSpice] = useState(false), [tags, setTags] = useState<Map<string, string>>();
+  const [pane, renderPane] = useState<Pane>(() => (level === 'child' || innerWidth <= 720 ? 'board' : ((['sheet', 'board', 'both'] as const).find((k) => k === remember('wredebi.pane')) ?? 'both'))), [spice, setSpice] = useState(() => !!visit.back?.spice), [checking, setChecking] = useState(() => !!visit.back?.checking), [asked, setAsked] = useState<Issue>(), [tags, setTags] = useState<Map<string, string>>();
   // მოვლენები რენდერს არ ელოდება: სწრაფი დაჭერისას ხელსაწყო და მონიშვნა მაშინვე უნდა განახლდეს
   const live = useRef({ tool, selected, chosen, running, color, get project() { return store.get().project; }, });
+  visit.now = { chosen, spice, checking }; useEffect(() => { visit.back = undefined; }, []);
   live.current.running = running; live.current.color = color;
   const setTool = useCallback((t: Tool) => { live.current.tool = t; renderTool(t); }, []), choose = useCallback((ids: string[]) => { live.current.chosen = ids; live.current.selected = ids.length === 1 ? ids[0] : undefined; renderChosen(ids); }, []), setSelected = useCallback((id?: string) => choose(id ? [id] : []), [choose]);
   const activate = useCallback((source: Project['source']) => { const p = store.get().project; if (p.source !== source) store.edit({ ...p, source }, false); }, []);
@@ -66,6 +71,12 @@ export function Workshop() {
   const { snap, sim } = useSimulation(view3d, running, speed, scene, selected);
   const part = project.parts.find((q) => q.uuid === selected), jumper = project.jumpers.find((q) => q.uuid === selected);
   const powered = view3d.parts.some((q) => isSource(q.def));
+
+  const findings = useMemo(() => (checking ? inspect(project, level !== 'child') : []), [checking, project, level]), issues = useMemo(() => (checking ? compare(project) : []), [checking, project]);
+  // მინიშნება მხოლოდ ერთ ნაბიჯს ეხება: შესრულების შემდეგ თავისით ქრება
+  const hint = !running && asked ? issues.find((q) => q.text === asked.text && q.wire?.join() === asked.wire?.join()) : undefined;
+  useEffect(() => { if (asked && !hint) setAsked(undefined); scene.current?.guide(hint?.wire); }, [asked, hint]);
+  const reveal = (where: 'sheet' | 'board') => { if (pane !== 'both' && pane !== where) showPane(innerWidth > 720 ? 'both' : where); activate(where === 'sheet' ? 'schematic' : 'board'); };
 
   /** კურსორის ბოლო ადგილი: შემობრუნებისას გამჭვირვალე კომპონენტი მაუსის გაუნძრევლადაც ახლდება. */
   const lastMove = useRef<() => void>(undefined);
@@ -373,10 +384,10 @@ export function Workshop() {
   const meterSel = project.instruments.find((q): q is Meter => q.kind === 'meter' && q.uuid === selected && !!q.sch), labelSel = drawn.labels.find((l) => l.uuid === selected);
   const placing = !running && (tool.k === 'place' || tool.k === 'meter' || tool.k === 'ground') ? <PlacingPanel tool={tool} sheet={drawing} part={tool.k === 'place' ? project.parts.find((q) => q.uuid === tool.id) : undefined} onRotate={turn} onMirror={mirror} onCancel={() => setTool({ k: 'select' })} /> : undefined;
   const extra = placing ?? (!drawing || part || jumper || running ? undefined : chosen.length > 1 ? <SheetPanel title={`მონიშნულია: ${chosen.length}`} text="მონიშნული ელემენტები ერთად გადააქვთ." onRemove={() => remove()} />
-    : meterSel ? <SheetPanel title="მულტიმეტრი" text="ვოლტმეტრი პარალელურად ერთვება, ამპერმეტრი მიმდევრობით. რეჟიმს ქვემოთ ცვლით." onRotate={turn} onRemove={() => remove()} />
+    : meterSel ? <SheetPanel learn={guides.meter} title="მულტიმეტრი" text="ვოლტმეტრი პარალელურად ერთვება, ამპერმეტრი მიმდევრობით. რეჟიმს ქვემოთ ცვლით." onRotate={turn} onRemove={() => remove()} />
     : labelSel ? <LabelPanel key={labelSel.uuid} text={labelSel.text} set={(text) => store.edit({ ...project, schematic: { ...drawn, labels: drawn.labels.map((l) => (l === labelSel ? { ...l, text } : l)) } })} onRemove={() => remove()} />
     : drawn.wires.some((w) => w.uuid === selected) ? <SheetPanel title="სადენი" text={`კვანძი: ${spotName(project, `@${drawn.wires.find((w) => w.uuid === selected)!.from.join()}`)}. სადენის გაწევა მას პარალელურად გადაიტანს.`} onRemove={() => remove()} />
-    : drawn.grounds.some((g) => g.uuid === selected) ? <SheetPanel title="მიწა" onRotate={turn} text="ამ წერტილის ძაბვა 0 V-ია და სხვა ძაბვები მისგან ითვლება. ყველა მიწის ნიშანი ერთმანეთთან შეერთებულია." onRemove={() => remove()} /> : undefined);
+    : drawn.grounds.some((g) => g.uuid === selected) ? <SheetPanel learn={guides.ground} title="მიწა" onRotate={turn} text="ამ წერტილის ძაბვა 0 V-ია და სხვა ძაბვები მისგან ითვლება. ყველა მიწის ნიშანი ერთმანეთთან შეერთებულია." onRemove={() => remove()} /> : undefined);
   const failure = snap?.failures.at(-1), supply = view3d.parts.find((q) => snap?.limiting.has(q.uuid)), out = supply && snap?.readings.get(supply.uuid);
   const shorted = !!supply && !!out && out.v['+'] - out.v['-'] < Math.min(0.3, supply.params.voltage * 0.1);
   const status = snap?.stuck ? 'ამ წრედის გამოთვლა ვერ მოხერხდა. გააჩერეთ, შეამოწმეთ მნიშვნელობები და სცადეთ თავიდან.'
@@ -400,6 +411,7 @@ export function Workshop() {
           {drawing && <><button disabled={running} aria-pressed={tool.k === 'ground'} onClick={() => { setMessage(''); setTool(tool.k === 'ground' ? { k: 'select' } : { k: 'ground', rot: 0 }); }}>მიწა</button>{level !== 'child' && <button disabled={running} aria-pressed={tool.k === 'label'} onClick={() => { setMessage(''); setTool(tool.k === 'label' ? { k: 'select' } : { k: 'label' }); }}>სახელი</button>}</>}
           {level !== 'child' && <button aria-pressed={spice} disabled={running} title="SPICE-ის ანალიზი სქემიდან" onClick={() => { if (!spice) { if (pane === 'board') showPane('both'); activate('schematic'); if (!project.spice) store.edit({ ...store.get().project, spice: newSetup() }, false); } else if (tool.k === 'trace') setTool({ k: 'select' }); setSpice(!spice); }}>SPICE</button>}
         </span>
+        <button className="checkbtn" disabled={running} aria-pressed={checking && !running} title="სქემის შეცდომები და დაფის შედარება სქემასთან" onClick={() => { setChecking(!checking); if (!checking) setRight(true); }}>შემოწმება</button>
         {pane !== 'sheet' && <span className="views" role="group" aria-label="დაფის ხედი">{(['top', 'angle'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => { setView(v); viewRef.current = v; scene.current?.view(v); }}>{v === 'top' ? 'ზემოდან' : '3D'}</button>)}</span>}
         <span className="level"><button aria-expanded={menu} onClick={() => setMenu(!menu)}>დონე: {levels[level][0]} ▾</button>
           {menu && <div className="menu" role="menu">{(Object.keys(levels) as Level[]).map((k) => <button key={k} role="menuitemradio" aria-checked={k === level} onClick={() => { store.level(k); setMenu(false); }}><b>{levels[k][0]}</b><span>{levels[k][1]}</span></button>)}</div>}</span>
@@ -431,7 +443,7 @@ export function Workshop() {
         <div className="tip" ref={tip} hidden />
         {pane === 'both' && <span className="paneno">დაფა{drawing ? '' : ', აქტიური'}</span>}
         {broken3d && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკა ვერ ჩაირთო. სცადეთ სხვა ბრაუზერი.</p>}
-        {!broken3d && !project.parts.some(onBoard) && !project.jumpers.length && tool.k === 'select' && <p className="notice empty">დაფა ცარიელია. დაიწყეთ კვების ბლოკით: დააჭირეთ მას მარცხენა პანელში.</p>}
+        {!broken3d && !project.parts.some(onBoard) && !project.jumpers.length && tool.k === 'select' && <p className="notice empty">{project.parts.some((q) => q.sch) ? 'დაფა ცარიელია. ააწყვეთ მასზე სქემა: აიღეთ კომპონენტები მარცხნივ, სიიდან „სქემიდან დაფაზე“.' : 'დაფა ცარიელია. დაიწყეთ კვების ბლოკით: დააჭირეთ მას მარცხენა პანელში.'}</p>}
         {!drawing && (status || guide || message) && <p className={`notice ${status || (message && !guide) ? (failure || shorted || snap?.stuck ? 'bad' : 'warnish') : ''}`} role="status">{status || message || guide}</p>}
       </div>
         <button className="edge l" aria-label={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} title={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} onClick={() => { setLeft(!left); remember('wredebi.left', left ? '0' : '1'); }}>{left ? '‹' : '›'}</button>
@@ -444,6 +456,7 @@ export function Workshop() {
       </div>
       {spice && pane !== 'board' && <Spice project={project} edit={(q) => store.edit({ ...store.get().project, spice: q }, false)} picking={tool.k === 'trace'} pick={(on) => setTool(on ? { k: 'trace' } : { k: 'select' })} onTags={setTags} onClose={() => { setSpice(false); if (tool.k === 'trace') setTool({ k: 'select' }); }} save={(name, data) => save(name, data, 'text/plain')} />}
       <aside className="side">
+        {checking && !running && <Check findings={findings} issues={issues} hint={hint} drawn={project.parts.some((q) => q.sch) || drawn.wires.length > 0} built={project.parts.some(onBoard)} chosen={chosen} show={(ids, where) => { setTool({ k: 'select' }); reveal(where); choose(ids); }} onHint={(q) => { if (q) { setTool({ k: 'select' }); reveal('board'); } setAsked(q); }} onClose={() => setChecking(false)} />}
         <Inspector sheet={drawing} extra={extra} onMirror={mirror} onModel={level !== 'child' && drawing ? (model) => setPart(part!.uuid, { model: model || undefined }) : undefined} part={part} jumper={jumper} reading={part && snap?.readings.get(part.uuid)} detail={snap?.detail?.uuid === selected ? snap?.detail : undefined} onStraighten={() => { let p = project; for (const pin of part ? Object.keys(part.via ?? {}) : [undefined]) p = withVia(p, selected!, pin, []); store.edit(p); }} running={running} broken={!!snap?.failures.some((f) => f.uuid === selected)} level={level} empty={!project.parts.length}
           onParams={(params) => setPart(part!.uuid, { params }, !running)} onControl={(control) => setPart(part!.uuid, { control }, false)} onRotate={turn} onRemove={() => remove()}
           onColor={(c) => store.edit({ ...project, jumpers: project.jumpers.map((j) => (j.uuid === selected ? { ...j, color: c } : j)) })} />
@@ -455,8 +468,8 @@ export function Workshop() {
 }
 
 /** სქემის ელემენტის მოკლე პანელი. */
-function SheetPanel({ title, text, onRotate, onRemove }: { title: string; text: string; onRotate?(): void; onRemove(): void }) {
-  return <section className="panel"><h2>{title}</h2><p>{text}</p><div className="row">{onRotate && <button onClick={onRotate} title="R">შემობრუნება</button>}<button onClick={onRemove} title="Delete">წაშლა</button></div></section>;
+function SheetPanel({ title, text, learn, onRotate, onRemove }: { title: string; text: string; learn?: string; onRotate?(): void; onRemove(): void }) {
+  return <section className="panel"><h2>{title}</h2><p>{text}</p>{learn && <p><Learn id={learn} /></p>}<div className="row">{onRotate && <button onClick={onRotate} title="R">შემობრუნება</button>}<button onClick={onRemove} title="Delete">წაშლა</button></div></section>;
 }
 function LabelPanel({ text: value, set, onRemove }: { text: string; set(v: string): void; onRemove(): void }) {
   const [text, setText] = useState(value), ok = /^\w{1,20}$/.test(text), done = () => { if (ok && text !== value) set(text); };
@@ -469,5 +482,6 @@ function PlacingPanel({ tool, sheet, part, onRotate, onMirror, onCancel }: { too
   return <section className="panel"><h2>{d?.name ?? (tool.k === 'ground' ? 'მიწა' : 'მულტიმეტრი')}</h2>
     {sheet ? <div className="sheet preview"><svg viewBox="-170 -90 340 180" aria-hidden="true">{d ? <PartArt part={part ?? { uuid: '', ref: d.refPrefix, def: d.id, params: defaults(d), board: {} }} sch={sch} /> : tool.k === 'ground' ? <GroundArt {...sch} /> : <MeterArt mode="V" sch={sch} />}</svg></div> : <p>{d && isSource(d.id) ? 'წყარო დაფის გვერდით დგება.' : `შემობრუნება: ${tool.rot}°`}</p>}
     <p>{sheet ? 'მოაბრუნეთ და შემდეგ დააჭირეთ სქემაზე, სადაც უნდა დადგეს.' : 'მოაბრუნეთ და შემდეგ დააჭირეთ დაფას.'} კლავიატურაზე R, მაუსზე მარჯვენა ღილაკი.</p>
+    <p><Learn id={d?.article ?? (tool.k === 'ground' ? guides.ground : guides.meter)} /></p>
     <div className="row"><button className="primary" onClick={onRotate} title="R">შემობრუნება</button>{sheet && d && <button onClick={onMirror} title="M">სარკე</button>}<button onClick={onCancel} title="Esc">გაუქმება</button></div></section>;
 }

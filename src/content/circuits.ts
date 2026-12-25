@@ -62,7 +62,16 @@ export const circuits = {
   photodiode: make(29, 'ფოტოდიოდი', [V, ['D1', 'photodiode', { K: 'c5', A: 'c7' }, {}, 2.7], ['R1', 'resistor', { 1: 'c11', 2: 'c16' }, { resistance: 10000 }]], [['FP5', 'a5', RED], ['a16', 'FN14', BLACK]], [['A', 'b7', 'b11'], ['V', 'a11', 'FN10']]),
   darlington: make(30, 'შედგენილი ტრანზისტორი', [V, ['SW1', 'button', { 1: 'f3 e3', 2: 'f5 e5' }], ['R1', 'resistor', { 1: 'c5', 2: 'c9' }, { resistance: 1e6 }], ['Q1', 'npn', { E: 'a10', B: 'a11', C: 'a12' }], ['Q2', 'npn', { E: 'a14', B: 'a15', C: 'a16' }], ['D1', 'led', { A: 'e20', K: 'e18' }], ['R2', 'resistor', { 1: 'FP20', 2: 'd20' }, { resistance: 330 }]],
     [['FP2', 'a3', RED], ['c10', 'c15', YELLOW], ['d12', 'd16', BLUE], ['b14', 'FN13', BLACK]], [['A', 'b9', 'b11'], ['A', 'b18', 'b16']]),
+  contacts: make(31, 'ღილაკი და დამჭერი რეზისტორი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 10000 }], ['SW1', 'button', { 1: 'e10 f10', 2: 'e12 f12' }]], [['FP5', 'a5', RED], ['a12', 'FN10', BLACK]], [['V', 'a10', 'FN9']]),
+  mosfet: make(32, 'ველის ტრანზისტორი', [V, ['RV1', 'potentiometer', { 1: 'c4', W: 'c5', 2: 'c6' }, {}, 0.4], ['Q1', 'nmos', { S: 'a11', G: 'a12', D: 'a13' }], ['D1', 'led', { A: 'e17', K: 'e15' }], ['R1', 'resistor', { 1: 'FP17', 2: 'd17' }, { resistance: 220 }]],
+    [['FP4', 'a6', RED], ['a4', 'FN3', BLACK], ['b5', 'b12', GREEN], ['b11', 'FN10', BLACK]], [['V', 'c12', 'FN9'], ['A', 'b15', 'b13']]),
+  battery: make(33, 'ელემენტები დატვირთვაზე', [['BT1', 'cell-aa', { '+': 'BP1', '-': 'FN1' }], ['SW1', 'switch', { 1: 'f4', 2: 'e4' }], ['R1', 'resistor', { 1: 'c4', 2: 'c9' }, { resistance: 10, power: 2 }]], [['BP4', 'j4', RED], ['a9', 'FN8', BLACK]], [['V', 'BP6', 'FN6']]),
+  psu: make(34, 'დენის შეზღუდვა', [['V1', 'supply', { '+': 'FP1', '-': 'FN1' }, { voltage: 5, current: 0.05 }], ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 47, power: 1 }], ['RV1', 'potentiometer', { 1: 'd10', W: 'd11', 2: 'd12' }, { resistance: 1000 }, 0.5]], [['FP5', 'a5', RED]], [['V', 'FP8', 'FN8'], ['A', 'a11', 'FN11']]),
+  siggen: make(35, 'გენერატორი დატვირთვაზე', [G, ['RV1', 'potentiometer', { 1: 'c5', W: 'c6', 2: 'c7' }, { resistance: 1000 }, 0.5]], [['FP5', 'a5', RED], ['a6', 'FN6', BLACK]], [['V~', 'b5', 'FN8']]),
+  multimeter: make(36, 'ვოლტმეტრი დიდ წინაღობებთან', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1e6 }], ['R2', 'resistor', { 1: 'd10', 2: 'd15' }, { resistance: 1e6 }]], [['FP5', 'a5', RED], ['FN13', 'a15', BLACK]], [['V', 'a10', 'FN10']]),
+  oscilloscope: make(37, 'მართკუთხა სიგნალი და კონდენსატორი', [['G1', 'generator', { '+': 'FP1', '-': 'FN1' }, { shape: 1, frequency: 5, amplitude: 5 }], ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 10000 }], ['C1', 'capacitor', { 1: 'd10', 2: 'd12' }, { capacitance: 2.2e-6 }]], [['FP5', 'a5', RED], ['a12', 'FN10', BLACK]]),
 } satisfies Record<string, Project>;
+circuits.oscilloscope.instruments.push({ kind: 'scope', uuid: uid(37, 200), view: 'yt', span: 0.5, channels: [{ id: uid(37, 201), source: 'V', red: 'b5', black: 'FN5' }, { id: uid(37, 202), source: 'V', red: 'a10', black: 'FN7' }] });
 // მეორე წყარო დაფის მარჯვნივ დგას
 circuits.sources.parts[1].at = [69, 0];
 export type CircuitId = keyof typeof circuits;

@@ -6,6 +6,7 @@ import { drawings, withSheet } from '../content/schematics';
 import { Control } from './Inspector';
 import { Schematic } from './Schematic';
 import { display } from './Instruments';
+import { ScopeScreen } from './Scope';
 import { store, type Origin } from './store';
 import { useSimulation } from './useSimulation';
 
@@ -41,7 +42,7 @@ export function LiveBoard({ initial, origin, children, off, flip }: { initial: P
   }, []);
   useEffect(() => scene.current?.setProject(current), [current]);
 
-  const controls = current.parts.filter((p) => defOf(p.def).control), meters = current.instruments.filter((q): q is Meter => q.kind === 'meter');
+  const controls = current.parts.filter((p) => defOf(p.def).control), meters = current.instruments.filter((q): q is Meter => q.kind === 'meter'), scope = current.instruments.find((q) => q.kind === 'scope');
   const open = () => {
     try { sessionStorage.setItem(scrollKey(origin.id), String(scrollY)); } catch { /* დაბრუნებისას სტატია თავიდან გაიხსნება */ }
     store.open(drawings[origin.id] ? withSheet(current, drawings[origin.id], flip) : current, origin); location.hash = 'workshop';
@@ -49,6 +50,7 @@ export function LiveBoard({ initial, origin, children, off, flip }: { initial: P
   return (
     <div className="liveboard">
       <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკა ვერ ჩაირთო.</p>}<div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>
+      {scope && <div className="livescope">{snap && snap.trace.t.length > 1 ? <ScopeScreen scope={scope} trace={snap.trace} hold={false} /> : <div className="screen off">სიგნალს ველოდებით</div>}</div>}
       <div className="under">
         <div className="knobs">{children}{controls.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div>
         {meters.map((m, i) => <div className="reads" key={m.uuid}><span>{names[m.mode]}{meters.length > 1 ? ` ${i + 1}` : ''}</span><output className="lcd">{display(m, current, snap)}</output></div>)}

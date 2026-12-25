@@ -63,7 +63,7 @@ export const ntc = (r25: number, beta: number, t: number) => r25 * Math.exp(beta
 
 const defs: ComponentDef[] = [
   {
-    id: 'supply', name: 'კვების ბლოკი', refPrefix: 'V', group: 'წყაროები', basic: true,
+    id: 'supply', article: 'psu', name: 'კვების ბლოკი', refPrefix: 'V', group: 'წყაროები', basic: true,
     description: {
       child: 'წრედის ტუმბოა: ის აიძულებს მუხტებს, იმოძრაონ. წითელი სადენი პლიუსია, შავი - მინუსი.',
       hobby: 'ლაბორატორიული კვების ბლოკი. აყენებთ ძაბვას და უდიდეს დასაშვებ დენს. თუ წრედი მეტს მოითხოვს, ბლოკი ძაბვას თავად შეამცირებს.',
@@ -80,7 +80,7 @@ const defs: ComponentDef[] = [
     elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.voltage, r: 0.01, lim: p.current }],
   },
   {
-    id: 'cell-aa', name: 'AA ელემენტები', refPrefix: 'BT', group: 'წყაროები', basic: true,
+    id: 'cell-aa', article: 'battery', name: 'AA ელემენტები', refPrefix: 'BT', group: 'წყაროები', basic: true,
     description: {
       child: 'ჩვეულებრივი ელემენტებია, როგორიც პულტშია. თითოეული 1.5 ვოლტს იძლევა და მიმდევრობით ჩართვისას ძაბვები იკრიბება.',
       hobby: 'ერთიდან ოთხამდე მიმდევრობით შეერთებული AA ელემენტი ბუდეში. დენი შეზღუდული არ არის, ამიტომ მოკლე ჩართვა საშიშია.',
@@ -92,7 +92,7 @@ const defs: ComponentDef[] = [
     valueText: (p) => `${p.count}xAA ${tight(p.count * p.voltage, 'V')}`, elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.count * p.voltage, r: p.count * p.rInt }],
   },
   {
-    id: 'battery-9v', name: '9 V ბატარეა', refPrefix: 'BT', group: 'წყაროები', basic: true,
+    id: 'battery-9v', article: 'battery', name: '9 V ბატარეა', refPrefix: 'BT', group: 'წყაროები', basic: true,
     description: {
       child: 'ოთხკუთხა ბატარეაა. შიგნით ექვსი პატარა ელემენტია მიმდევრობით შეერთებული: 6 · 1.5 V = 9 V.',
       hobby: 'მოსახერხებელია მცირე დენის წრედებისთვის. შიდა წინაღობა საკმაოდ დიდი აქვს, ამიტომ დატვირთვისას ძაბვა შესამჩნევად ეცემა.',
@@ -104,7 +104,7 @@ const defs: ComponentDef[] = [
     valueText: (p) => tight(p.voltage, 'V'), elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.voltage, r: p.rInt }],
   },
   {
-    id: 'cell-coin', name: 'ღილაკიანი ელემენტი CR2032', refPrefix: 'BT', group: 'წყაროები',
+    id: 'cell-coin', article: 'battery', name: 'ღილაკიანი ელემენტი CR2032', refPrefix: 'BT', group: 'წყაროები',
     description: {
       child: 'მონეტის მსგავსი ელემენტია საათებისა და სათამაშოებისთვის. პატარა ბავშვს არ უნდა მოხვდეს: გადაყლაპვა ძალიან საშიშია!',
       hobby: 'ლითიუმის 3 V ელემენტი. მხოლოდ მცირე დენისთვისაა: რამდენიმე მილიამპერზე მეტის გაცემა უჭირს.',
@@ -116,7 +116,7 @@ const defs: ComponentDef[] = [
     valueText: () => 'CR2032', elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.voltage, r: p.rInt }],
   },
   {
-    id: 'cell-liion', name: 'ლითიუმ-იონის აკუმულატორი', refPrefix: 'BT', group: 'წყაროები',
+    id: 'cell-liion', article: 'liion', name: 'ლითიუმ-იონის აკუმულატორი', refPrefix: 'BT', group: 'წყაროები',
     description: {
       child: 'დამუხტვადი ელემენტია, როგორიც ტელეფონებსა და ელექტრომობილებშია.',
       hobby: '18650 ზომის აკუმულატორი, 3.7 V. ძალიან დიდი დენის გაცემა შეუძლია, ამიტომ მოკლე ჩართვამ შეიძლება ხანძარი გამოიწვიოს.',
@@ -128,7 +128,7 @@ const defs: ComponentDef[] = [
     valueText: (p) => `18650 ${tight(p.voltage, 'V')}`, elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.voltage, r: p.rInt }],
   },
   {
-    id: 'generator', name: 'სიგნალის გენერატორი', refPrefix: 'G', group: 'წყაროები',
+    id: 'generator', article: 'siggen', name: 'სიგნალის გენერატორი', refPrefix: 'G', group: 'წყაროები',
     description: {
       child: 'ისეთი წყაროა, რომლის ძაბვაც თავად იცვლება: ხან იზრდება, ხან მცირდება.',
       hobby: 'ცვლად ძაბვას ქმნის: სინუსოიდურს, მართკუთხასა და სამკუთხას. აყენებთ სიხშირეს, ამპლიტუდასა და მუდმივ დონეს.',
@@ -142,7 +142,7 @@ const defs: ComponentDef[] = [
     elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.offset, r: 50, wave: { shape: p.shape, f: p.frequency, amp: p.amplitude, duty: p.duty } }],
   },
   {
-    id: 'resistor', name: 'რეზისტორი', refPrefix: 'R', group: 'პასიური', basic: true,
+    id: 'resistor', article: 'resistance', name: 'რეზისტორი', refPrefix: 'R', group: 'პასიური', basic: true,
     description: {
       child: 'ეწინააღმდეგება მუხტების მოძრაობას, როგორც კენჭები წყლის მილში.',
       hobby: 'ზღუდავს დენს. მაგალითად, შუქდიოდს გადაწვისგან იცავს. მნიშვნელობა ფერადი რგოლებით წერია.',
@@ -156,7 +156,7 @@ const defs: ComponentDef[] = [
     valueText: (p) => tight(p.resistance, 'Ω'), elements: (p) => [{ k: 'R', a: '1', b: '2', r: p.resistance }],
   },
   {
-    id: 'potentiometer', name: 'ცვლადი წინაღობა', refPrefix: 'RV', group: 'პასიური', basic: true,
+    id: 'potentiometer', article: 'rheostat', name: 'ცვლადი წინაღობა', refPrefix: 'RV', group: 'პასიური', basic: true,
     description: {
       child: 'სახელურს ატრიალებთ და წინაღობა იცვლება, როგორც ხმის რეგულატორში.',
       hobby: 'სამი ფეხი აქვს. განაპირა ფეხებს შორის წინაღობა უცვლელია, შუა ფეხი კი მათ შორის მოძრაობს.',
@@ -174,7 +174,7 @@ const defs: ComponentDef[] = [
     elements: (p, c) => [{ k: 'R', a: '1', b: 'W', r: 1 + p.resistance * c }, { k: 'R', a: 'W', b: '2', r: 1 + p.resistance * (1 - c) }],
   },
   {
-    id: 'photoresistor', name: 'ფოტორეზისტორი', refPrefix: 'R', group: 'პასიური', basic: true,
+    id: 'photoresistor', article: 'photo', name: 'ფოტორეზისტორი', refPrefix: 'R', group: 'პასიური', basic: true,
     description: {
       child: 'სინათლეს „ხედავს“: რაც უფრო ნათელა, მით ადვილად ატარებს დენს.',
       hobby: 'განათების ზრდისას მისი წინაღობა მცირდება. გამოიყენება ღამის ნათურებში.',
@@ -189,7 +189,7 @@ const defs: ComponentDef[] = [
     elements: (p, c) => [{ k: 'R', a: '1', b: '2', r: p.r10 * (10 ** c / 10) ** -p.gamma }],
   },
   {
-    id: 'thermistor', name: 'თერმისტორი', refPrefix: 'TH', group: 'პასიური',
+    id: 'thermistor', article: 'thermistor', name: 'თერმისტორი', refPrefix: 'TH', group: 'პასიური',
     description: {
       child: 'სიცხეს „გრძნობს“: რაც უფრო თბილა, მით ადვილად ატარებს დენს.',
       hobby: 'გათბობისას მისი წინაღობა მცირდება. გამოიყენება თერმომეტრებსა და 3D პრინტერებში.',
@@ -204,7 +204,7 @@ const defs: ComponentDef[] = [
     elements: (p, c) => [{ k: 'R', a: '1', b: '2', r: ntc(p.r25, p.beta, c) }],
   },
   {
-    id: 'capacitor', name: 'კერამიკული კონდენსატორი', refPrefix: 'C', group: 'პასიური',
+    id: 'capacitor', article: 'captypes', name: 'კერამიკული კონდენსატორი', refPrefix: 'C', group: 'პასიური',
     description: {
       child: 'მუხტის პაწაწინა ავზია. ძალიან სწრაფად ივსება და იცლება.',
       hobby: 'მცირე ტევადობისაა და პოლარობა არ აქვს. ხშირად ხელშეშლების ჩასახშობად იყენებენ.',
@@ -218,7 +218,7 @@ const defs: ComponentDef[] = [
     valueText: (p) => tight(p.capacitance, 'F'), elements: (p) => [{ k: 'C', a: '1', b: '2', c: p.capacitance, esr: p.esr }],
   },
   {
-    id: 'capacitor-pol', name: 'ელექტროლიტური კონდენსატორი', refPrefix: 'C', group: 'პასიური', basic: true,
+    id: 'capacitor-pol', article: 'captypes', name: 'ელექტროლიტური კონდენსატორი', refPrefix: 'C', group: 'პასიური', basic: true,
     description: {
       child: 'მუხტის ავზია: ჯერ ივსება, მერე გასცემს. პლიუსი და მინუსი არ უნდა აგვერიოს!',
       hobby: 'დიდი ტევადობა აქვს. მინუს ფეხი კორპუსზე ღია ზოლითაა მონიშნული.',
@@ -239,7 +239,7 @@ const defs: ComponentDef[] = [
     valueText: (p) => tight(p.capacitance, 'F'), elements: (p) => [{ k: 'C', a: '+', b: '-', c: p.capacitance, esr: p.esr }],
   },
   {
-    id: 'inductor', name: 'კოჭა', refPrefix: 'L', group: 'პასიური',
+    id: 'inductor', article: 'coil', name: 'კოჭა', refPrefix: 'L', group: 'პასიური',
     description: {
       child: 'დახვეული სადენია. დენის უეცარ ცვლილებას ეწინააღმდეგება.',
       hobby: 'მაგნიტურ ველში ინახავს ენერგიას. დენის უცბად გაწყვეტისას მაღალ ძაბვას ქმნის.',
@@ -253,7 +253,7 @@ const defs: ComponentDef[] = [
     elements: (p) => [{ k: 'L', a: '1', b: '2', l: p.inductance, dcr: p.dcr }],
   },
   {
-    id: 'speaker', name: 'დინამიკი', refPrefix: 'LS', group: 'ბგერა',
+    id: 'speaker', article: 'speaker', name: 'დინამიკი', refPrefix: 'LS', group: 'ბგერა',
     description: {
       child: 'დენს ხმად აქცევს: კოჭა მაგნიტის ველში ირხევა და ჰაერს არხევს.',
       hobby: '8 Ω-იანი პატარა დინამიკი. მუდმივ დენს ნუ მიაწვდით: ხმა არ გამოვა, კოჭა კი გაცხელდება.',
@@ -266,7 +266,7 @@ const defs: ComponentDef[] = [
     elements: (p) => [{ k: 'L', a: '1', b: '2', l: p.inductance, dcr: p.resistance }],
   },
   {
-    id: 'microphone', name: 'მიკროფონი', refPrefix: 'MK', group: 'ბგერა',
+    id: 'microphone', article: 'microphone', name: 'მიკროფონი', refPrefix: 'MK', group: 'ბგერა',
     description: {
       child: 'ხმას დენის ცვლილებად აქცევს.',
       hobby: 'ელექტრეტული მიკროფონი. კვება რეზისტორის გავლით სჭირდება, სიგნალი კი მილივოლტებია.',
@@ -282,7 +282,7 @@ const defs: ComponentDef[] = [
     elements: (p, c) => [{ k: 'V', a: '_g', b: '-', v: 0, r: 1000, wave: { shape: 0, f: p.frequency, amp: (0.01 * Math.SQRT2 * 10 ** ((c - 94) / 20)) / (2 * p.iBias * 2200), duty: 0.5 } }, { k: 'M', d: '+', g: '_g', s: '-', vto: -1, kp: 2 * p.iBias, lambda: 0.005 }],
   },
   {
-    id: 'led', name: 'შუქდიოდი', refPrefix: 'D', group: 'ნახევარგამტარი', basic: true,
+    id: 'led', article: 'led', name: 'შუქდიოდი', refPrefix: 'D', group: 'ნახევარგამტარი', basic: true,
     description: {
       child: 'პატარა ნათურაა, რომელიც დენს მხოლოდ ერთი მიმართულებით ატარებს. გრძელი ფეხი პლიუსია.',
       hobby: 'ანათებს პირდაპირი ჩართვისას. რეზისტორის გარეშე ადვილად იწვის.',
@@ -305,7 +305,7 @@ const defs: ComponentDef[] = [
     elements: (p) => { const c = ledColors[p.color]; return [{ k: 'D', a: 'A', b: '_j', is: ledIs(c), n: c.n }, { k: 'R', a: '_j', b: 'K', r: c.rs }]; },
   },
   {
-    id: 'diode', name: 'დიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',
+    id: 'diode', article: 'diode', name: 'დიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',
     description: {
       child: 'ცალმხრივი კარია დენისთვის: ერთი მიმართულებით უშვებს, მეორით არა.',
       hobby: 'პირდაპირი ჩართვისას მასზე დაახლოებით 0.7 V ეცემა. კათოდი შავი რგოლითაა მონიშნული.',
@@ -320,7 +320,7 @@ const defs: ComponentDef[] = [
     valueText: () => '1N4148', elements: () => [{ k: 'D', a: 'A', b: '_j', is: 2.5e-9, n: 1.75 }, { k: 'R', a: '_j', b: 'K', r: 0.6 }],
   },
   {
-    id: 'photodiode', name: 'ფოტოდიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',
+    id: 'photodiode', article: 'photodiode', name: 'ფოტოდიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',
     description: {
       child: 'დიოდია, რომელშიც სინათლე დენს აჩენს.',
       hobby: 'უკუღმა რთავენ: დენი განათების პროპორციულია და წამის მემილიონედში იცვლება.',
@@ -335,7 +335,7 @@ const defs: ComponentDef[] = [
     elements: (p, c) => [{ k: 'D', a: 'A', b: 'K', is: 5e-11, n: 1 }, { k: 'V', a: 'A', b: 'K', v: (p.sens * 10 ** c * 1e9) / 1000, r: 1e9 }],
   },
   ...([['npn', 'NPN ტრანზისტორი', '2N3904', false], ['pnp', 'PNP ტრანზისტორი', '2N3906', true]] as const).map(([id, name, value, pnp]): ComponentDef => ({
-    id, name, refPrefix: 'Q', group: 'ნახევარგამტარი',
+    id, article: 'transistor', name, refPrefix: 'Q', group: 'ნახევარგამტარი',
     description: {
       child: pnp ? 'დენის ონკანია, რომელიც მაშინ იღება, როცა ბაზიდან სუსტი დენი გამოდის.' : 'დენის ონკანია: ბაზაში შესული სუსტი დენი დიდ დენს უღებს გზას.',
       hobby: pnp ? 'იხსნება, როცა ბაზა ემიტერზე დაახლოებით 0.7 V-ით დაბალია.' : 'იხსნება, როცა ბაზა ემიტერზე დაახლოებით 0.7 V-ით მაღალია.',
@@ -349,7 +349,7 @@ const defs: ComponentDef[] = [
     valueText: () => value, elements: (p) => [{ k: 'Q', c: 'C', b: 'B', e: 'E', is: 6.7e-15, bf: p.beta, br: 2, vaf: 75, pnp }],
   })),
   {
-    id: 'nmos', name: 'ველის ტრანზისტორი (N)', refPrefix: 'Q', group: 'ნახევარგამტარი',
+    id: 'nmos', article: 'mosfet', name: 'ველის ტრანზისტორი (N)', refPrefix: 'Q', group: 'ნახევარგამტარი',
     description: {
       child: 'დენის ონკანია, რომელსაც ძაბვა აღებს და არა დენი.',
       hobby: 'იხსნება, როცა ჩამკეტზე ძაბვა ზღვრულს გადააჭარბებს. ჩამკეტი დენს თითქმის არ მოიხმარს.',
@@ -370,7 +370,7 @@ const defs: ComponentDef[] = [
     valueText: () => '2N7000', elements: (p) => [{ k: 'M', d: 'D', g: 'G', s: 'S', vto: p.vth, kp: p.kp, lambda: 0.01 }, { k: 'D', a: 'S', b: 'D', is: 1e-14, n: 1 }],
   },
   {
-    id: 'switch', name: 'ჩამრთველი', refPrefix: 'SW', group: 'მართვა', basic: true,
+    id: 'switch', article: 'contacts', name: 'ჩამრთველი', refPrefix: 'SW', group: 'მართვა', basic: true,
     description: {
       child: 'ხიდია: ჩართვისას გზა იკვრება და დენი გადის.',
       hobby: 'კრავს ან წყვეტს წრედს და მდგომარეობას ინარჩუნებს.',
@@ -384,7 +384,7 @@ const defs: ComponentDef[] = [
     limits: [current('1', (p) => p.iMax, 3, 2, 'შეამცირეთ დენი.')], valueText: () => 'SPST', elements: (_, c) => contact('1', '2', !!c),
   },
   {
-    id: 'relay', name: 'რელე', refPrefix: 'K', group: 'მართვა',
+    id: 'relay', article: 'relay', name: 'რელე', refPrefix: 'K', group: 'მართვა',
     description: {
       child: 'ელექტრომაგნიტით მართული ჩამრთველია: სუსტი დენი კოჭაში დიდ დენს რთავს.',
       hobby: 'კოჭაში დენის გავლისას ორივე გადამრთველი C კონტაქტს NC-დან NO-ზე გადართავს. კოჭისა და კონტაქტების წრედები ერთმანეთისგან იზოლირებულია.',
@@ -411,7 +411,7 @@ const defs: ComponentDef[] = [
     elements: (p, c) => [{ k: 'L', a: 'A1', b: 'A2', l: p.inductance, dcr: p.resistance }, ...contact('C1', 'NC1', !c), ...contact('C1', 'NO1', !!c), ...contact('C2', 'NC2', !c), ...contact('C2', 'NO2', !!c)],
   },
   {
-    id: 'button', name: 'ღილაკი', refPrefix: 'SW', group: 'მართვა', basic: true,
+    id: 'button', article: 'contacts', name: 'ღილაკი', refPrefix: 'SW', group: 'მართვა', basic: true,
     description: {
       child: 'დენი მხოლოდ მაშინ გადის, როცა თითს აჭერთ.',
       hobby: 'ოთხი ფეხი აქვს, მაგრამ ისინი წყვილ-წყვილადაა შეერთებული. დაჭერა ამ ორ წყვილს აკავშირებს.',

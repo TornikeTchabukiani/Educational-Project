@@ -1,0 +1,145 @@
+import { holes, occupied } from './board';
+import { boardView, connections, isGround, meterPins, onBoard, sheetView } from './connect';
+import { inside, same } from './geometry';
+import { defOf, isSource } from './library';
+import { anchors, sheetOf } from './sheet';
+import type { Meter, Part, Project } from './types';
+
+/** კომპონენტები, რომელთა ორი ფეხი ერთნაირია: დაფაზე მათი შებრუნება შეცდომა არ არის. */
+const SYMMETRIC = new Set(['resistor', 'photoresistor', 'thermistor', 'capacitor', 'inductor', 'speaker', 'switch', 'button']);
+const LOOP = 8;
+/** ფეხის სახელი მომხმარებლისთვის: „R1“, „D1 (ანოდი)“. */
+export function pinName(part: Part, pin: string): string {
+  if (SYMMETRIC.has(part.def)) return part.ref;
+  const d = defOf(part.def).pins.find((q) => q.id === pin)!; return `${part.ref} (${(d.label ?? pin).replace(/\s*\([+−]\)$/, '').toLowerCase()})`;
+}
+
+export interface Issue {
+  k: 'reversed' | 'short' | 'place' | 'extra' | 'wire'; text: string; /** რა მოინიშნოს დაჭერისას. */ ids: string[];
+  /** შემდეგი სადენის ორი ბოლო დაფაზე. */ wire?: [from: string, to: string]; /** სქემის კვანძი, რომელსაც ეხება. */ net?: string;
+}
+interface Pin { part: Part; pin: string; s: string; b: string }
+
+/** ამპერმეტრი ორივე ხედში სადენად ითვლება, რომ შედარებას მხოლოდ თავად წრედი აინტერესებდეს. */
+function plain(p: Project): { board: Project; sheet: Project } {
+  const amps = p.instruments.filter((q): q is Meter => q.kind === 'meter' && q.mode[0] === 'A'), v = sheetOf(p);
+  return {
+    board: { ...boardView(p), jumpers: [...p.jumpers, ...amps.flatMap((m) => (m.red && m.black ? [{ uuid: `~${m.uuid}`, from: m.red, to: m.black, color: '' }] : []))] },
+    sheet: sheetView({ ...p, schematic: { ...v, wires: [...v.wires, ...amps.flatMap((m) => { if (!m.sch) return []; const [from, to] = meterPins(m.sch); return [{ uuid: `~${m.uuid}`, from, to }]; })] } }),
+  };
+}
+/** რამდენი წყვილია სწორად შეერთებული, გამოკლებული ზედმეტი შეერთებები. */
+function score(pins: Pin[]): number { let n = 0; for (let i = 0; i < pins.length; i++) for (let j = 0; j < i; j++) if (pins[i].b === pins[j].b && pins[i].part !== pins[j].part) n += pins[i].s === pins[j].s ? 1 : -1; return n; }
+const swap = (pins: Pin[], id: string): Pin[] => { const [a, b] = pins.filter((q) => q.part.uuid === id); return pins.map((q) => (q === a ? { ...q, b: b.b } : q === b ? { ...q, b: a.b } : q)); };
+const excess = (pins: Pin[]) => { const m = new Map<string, Set<string>>(); for (const q of pins) { if (!m.has(q.b)) m.set(q.b, new Set()); m.get(q.b)!.add(q.s); } return [...m.values()].reduce((s, x) => s + x.size - 1, 0); };
+
+/** დაფის შედარება სქემასთან: ჯერ შეცდომები, შემდეგ დასადები კომპონენტები და ბოლოს სადენები, აწყობის თანმიმდევრობით. */
+export function compare(p: Project): Issue[] {
+  const drawn = p.parts.filter((q) => q.sch); if (!drawn.length) return [];
+  const { board, sheet } = plain(p), sc = connections(sheet), both = drawn.filter(onBoard), out: Issue[] = [];
+  const read = (view: Project): Pin[] => { const bc = connections(view); return both.flatMap((part) => defOf(part.def).pins.map((d) => ({ part, pin: d.id, s: sc.netOfPin(part.uuid, d.id), b: bc.netOfPin(part.uuid, d.id) }))); };
+  /** ერთნაირი ფეხების ისეთი განაწილება, რომელიც სქემას ყველაზე კარგად ემთხვევა. */
+  const settle = (pins: Pin[]): Pin[] => {
+    const free = both.filter((q) => SYMMETRIC.has(q.def)); let best = pins, top = score(pins);
+    if (free.length <= LOOP) { for (let m = 1; m < 1 << free.length; m++) { let t = pins; free.forEach((q, i) => { if (m & (1 << i)) t = swap(t, q.uuid); }); const x = score(t); if (x > top) { top = x; best = t; } } return best; }
+    for (let go = true; go;) { go = false; for (const a of free) for (const b of [undefined, ...free]) { if (a === b) continue; let t = swap(best, a.uuid); if (b) t = swap(t, b.uuid); const x = score(t); if (x > top) { top = x; best = t; go = true; } } }
+    return best;
+  };
+  let pins = settle(read(board));
+
+  // უკუღმა ჩართული პოლარული კომპონენტი
+  for (const q of both) {
+    if (SYMMETRIC.has(q.def) || defOf(q.def).pins.length !== 2) continue;
+    const t = settle(swap(pins, q.uuid)); if (score(t) <= score(pins) + 1 || excess(t) >= excess(pins)) continue;
+    pins = t; out.push({ k: 'reversed', ids: [q.uuid], text: isSource(q.def) ? `${q.ref}: პლიუსისა და მინუსის სადენებს ადგილები გაუცვალეთ.` : `${q.ref} უკუღმა დევს. მოაბრუნეთ 180°-ით: პლიუსი და მინუსი ერთმანეთშია არეული.` });
+  }
+
+  // ზედმეტი შეერთება: ჯერ სადენს ვეძებთ, რომლის მოხსნაც მას აცილებს, შემდეგ არასწორ ზოლში ჩასმულ ფეხს
+  let view = board;
+  for (let guard = 0; guard < 12 && !out.some((q) => q.k === 'reversed') && excess(pins) > 0; guard++) {
+    const now = excess(pins); let pick: { id: string; pins: Pin[]; gain: number; view: Project } | undefined;
+    for (const j of view.jumpers) { const v = { ...view, jumpers: view.jumpers.filter((x) => x !== j) }, t = settle(read(v)), gain = (now - excess(t)) * 100 + score(t) - score(pins); if (excess(t) < now && (!pick || gain > pick.gain)) pick = { id: j.uuid, pins: t, gain, view: v }; }
+    if (pick) {
+      const j = view.jumpers.find((x) => x.uuid === pick.id)!, meter = j.uuid[0] === '~';
+      out.push({ k: 'short', ids: meter ? [] : [j.uuid], text: meter ? `ამპერმეტრი (${j.from} და ${j.to}) ისეთ ადგილებს აერთებს, რომლებიც სქემაზე ცალკეა. ამპერმეტრი სადენივით ატარებს.` : `სადენი ${j.from}–${j.to} ზედმეტია: ის აერთებს იმას, რაც სქემაზე ცალკეა.` });
+      pins = pick.pins; view = pick.view; continue;
+    }
+    // ყველაზე „მარტოხელა“ ფეხი ზოლში
+    const groups = new Map<string, Pin[]>(); for (const q of pins) groups.set(q.b, [...(groups.get(q.b) ?? []), q]);
+    const mixed = [...groups.values()].find((g) => new Set(g.map((q) => q.s)).size > 1)!, size = (s: string) => mixed.filter((q) => q.s === s).length;
+    const own = both.find((q) => mixed.filter((x) => x.part === q).length > 1 && new Set(mixed.filter((x) => x.part === q).map((x) => x.s)).size > 1);
+    if (own) { out.push({ k: 'short', ids: [own.uuid], text: `${own.ref}: ფეხები ერთ ზოლშია და ერთმანეთთან პირდაპირ არის შეერთებული. გადაიტანეთ სხვადასხვა ზოლში.` }); pins = pins.filter((q) => q.part !== own); continue; }
+    const odd = [...mixed].sort((a, b) => size(a.s) - size(b.s) || +isSource(a.part.def) - +isSource(b.part.def))[0], rest = mixed.find((q) => q.s !== odd.s)!;
+    out.push({ k: 'short', ids: [odd.part.uuid], net: odd.s, text: `${pinName(odd.part, odd.pin)} სხვის ზოლშია ჩასმული: იქ უკვე არის ${pinName(rest.part, rest.pin)}, სქემაზე კი ისინი შეერთებული არ არის.` });
+    pins = pins.filter((q) => q !== odd);
+  }
+
+  const lost = drawn.filter((q) => !onBoard(q)).sort((a, b) => +isSource(b.def) - +isSource(a.def));
+  for (const q of lost) out.push({ k: 'place', ids: [q.uuid], text: `დადეთ დაფაზე ${q.ref}: ${defOf(q.def).name.toLowerCase()}.` });
+  const alien = p.parts.filter((q) => onBoard(q) && !q.sch); if (alien.length) { const twin = alien.map((q) => [q, lost.find((x) => x.def === q.def)] as const).find(([, x]) => x); out.push({ k: 'extra', ids: [alien[0].uuid], text: `სქემაზე არ არის: ${alien.map((q) => q.ref).join(', ')}. ${twin ? `თუ ${twin[0].ref} სქემის ${twin[1]!.ref}-ია, მოხსენით და ${twin[1]!.ref} სიიდან „სქემიდან დაფაზე“ აიღეთ.` : 'დახატეთ სქემაზეც ან დაფიდან მოხსენით.'}` }); }
+
+  // გაწყვეტილი კვანძები: ზოლებს შორის უმოკლესი სადენები
+  const bc = connections(view), used = occupied(p); for (const m of p.instruments) if (m.kind === 'meter') for (const h of [m.red, m.black]) if (h) used.set(h, 'შუპი');
+  const strips = new Map<string, typeof holes>(); for (const h of holes) if (!used.has(h.id)) { const n = bc.netOfHole(h.id); if (!strips.has(n)) strips.set(n, []); strips.get(n)!.push(h); }
+  const order = (n: string) => (n === 'VCC' ? 0 : n === 'GND' ? 1 : 2);
+  for (const net of [...sc.nets].sort((a, b) => order(a.name) - order(b.name))) {
+    const mine = pins.filter((q) => q.s === net.name), trees = [...new Set(mine.map((q) => q.b))].map((b) => [b]);
+    while (trees.length > 1) {
+      let best: { d: number; i: number; j: number; from?: string; to?: string } = { d: Infinity, i: 0, j: 1 };
+      for (let i = 0; i < trees.length; i++) for (let j = i + 1; j < trees.length; j++) for (const a of trees[i].flatMap((n) => strips.get(n) ?? [])) for (const b of trees[j].flatMap((n) => strips.get(n) ?? [])) { const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < best.d) best = { d, i, j, from: a.id, to: b.id }; }
+      const say = (t: string[]) => { const q = mine.filter((x) => t.includes(x.b)); return pinName(q[0].part, q[0].pin); }, A = trees[best.i], B = trees[best.j];
+      out.push({ k: 'wire', net: net.name, ids: [], ...(best.from ? { wire: [best.from, best.to!] as [string, string] } : {}), text: `${say(A)} და ${say(B)} ერთმანეთთან უნდა შეაერთოთ${best.from ? '.' : ', მაგრამ მათ ზოლებში თავისუფალი ხვრელი აღარ დარჩა. ერთ-ერთი კომპონენტი სხვა ზოლში გადაიტანეთ.'}` });
+      trees[best.i] = [...A, ...B]; trees.splice(best.j, 1);
+    }
+  }
+  return out;
+}
+
+export interface Finding { level: 'bad' | 'warn' | 'info'; text: string; ids: string[] }
+/** სქემის შემოწმება ჩართვამდე: მიუერთებელი ფეხები, მოკლე ჩართვა და ხშირი შეცდომები. */
+export function inspect(p: Project, ground = true): Finding[] {
+  const v = sheetView(p), sheet = sheetOf(p), con = connections(v), out: Finding[] = [];
+  if (!v.parts.length && !sheet.wires.length) return out;
+  const net = (q: Part, pin: string) => con.netOfPin(q.uuid, pin), list = (qs: Part[]) => qs.map((q) => q.ref).join(', ');
+  const add = (level: Finding['level'], text: string, qs: { uuid: string }[] = []) => out.push({ level, text, ids: qs.map((q) => q.uuid) });
+  const meters = v.instruments.filter((q): q is Meter => q.kind === 'meter'), touch = new Map<string, number>(), up = (n: string) => touch.set(n, (touch.get(n) ?? 0) + 1);
+  for (const q of v.parts) for (const d of defOf(q.def).pins) up(net(q, d.id));
+  const ends = meters.map((m) => [con.netOfHole(m.red!), con.netOfHole(m.black!)] as const); for (const e of ends) e.forEach(up);
+  const sources = v.parts.filter((q) => isSource(q.def));
+  if (v.parts.length && !sources.length && !meters.some((m) => m.mode === 'R')) add('warn', 'სქემაზე წყარო არ არის, ამიტომ დენი ვერ გაივლის.');
+  for (const s of sources) if (net(s, '+') === net(s, '-')) add('bad', `${s.ref}: პლიუსი და მინუსი პირდაპირ არის შეერთებული. ეს მოკლე ჩართვაა.`, [s]);
+  for (let i = 0; i < sources.length; i++) for (const b of sources.slice(i + 1)) { const a = sources[i]; if (net(a, '+') === net(a, '-') || net(b, '+') === net(b, '-')) continue; if (net(a, '+') === net(b, '-') && net(a, '-') === net(b, '+')) add('bad', `${a.ref} და ${b.ref} ერთმანეთის პირისპირ არის ჩართული: დიდი დენი გაივლის.`, [a, b]); else if (net(a, '+') === net(b, '+') && net(a, '-') === net(b, '-') && a.params.voltage !== b.params.voltage) add('warn', `${a.ref} და ${b.ref} პარალელურადაა, ძაბვა კი სხვადასხვა აქვს. ერთი წყარო მეორეს მოუწევს.`, [a, b]); }
+
+  const across = (a: string, b: string) => sources.find((s) => (net(s, '+') === a && net(s, '-') === b) || (net(s, '+') === b && net(s, '-') === a));
+  for (const q of v.parts) {
+    if (isSource(q.def) && net(q, '+') === net(q, '-')) continue;
+    const d = defOf(q.def), open = d.pins.filter((x) => touch.get(net(q, x.id)) === 1), two = d.pins.length === 2;
+    if (open.length === d.pins.length) add('warn', `${q.ref} არაფერთან არის მიერთებული.`, [q]);
+    else if (q.def === 'relay') { const coil = open.filter((x) => x.id[0] === 'A'); if (coil.length) add('warn', `${q.ref}: კოჭის ფეხი მიუერთებელია, რელე ვერ ჩაირთვება.`, [q]); }
+    else if (q.def === 'potentiometer') { if (open.length > 1 || open.some((x) => x.id === 'W')) add('warn', `${q.ref}: ${open.some((x) => x.id === 'W') ? 'მცოცი კონტაქტი მიუერთებელია, სახელურის ტრიალი არაფერს შეცვლის' : 'მხოლოდ ერთი ფეხია მიერთებული'}.`, [q]); }
+    else for (const x of open) add('warn', SYMMETRIC.has(q.def) ? `${q.ref}: ერთი ფეხი მიუერთებელია.` : `${pinName(q, x.id)}: ფეხი მიუერთებელია.`, [q]);
+    if (two && !isSource(q.def) && net(q, d.pins[0].id) === net(q, d.pins[1].id)) add('warn', `${q.ref}: ორივე ფეხი ერთ კვანძზეა, ამიტომ დენი მას გვერდს აუვლის.`, [q]);
+    if (q.def === 'led') { const a = net(q, 'A'), k = net(q, 'K'), s = a === k ? undefined : across(a, k); if (s) add('bad', net(s, '+') === a ? `${q.ref} წყაროზე პირდაპირ არის ჩართული და გადაიწვება. მიმდევრობით რეზისტორი დაამატეთ, მაგალითად 330 Ω.` : `${q.ref} უკუღმაა და წყაროზე პირდაპირ არის ჩართული. მოაბრუნეთ და მიმდევრობით რეზისტორი დაამატეთ.`, [q]); }
+    if (q.def === 'capacitor-pol') { const s = across(net(q, '+'), net(q, '-')); if (s && s.def !== 'generator' && net(s, '-') === net(q, '+') && net(q, '+') !== net(q, '-')) add('bad', `${q.ref} უკუღმაა: მისი პლიუსი წყაროს მინუსს უერთდება. ასეთი კონდენსატორი ფუჭდება.`, [q]); }
+  }
+  meters.forEach((m, i) => {
+    const [a, b] = ends[i], name = meters.length > 1 ? `მულტიმეტრი ${i + 1}` : 'მულტიმეტრი';
+    if (touch.get(a) === 1 || touch.get(b) === 1) add('warn', `${name}: ფეხი მიუერთებელია.`, [m]);
+    else if (m.mode[0] === 'A' && a !== b && across(a, b)) add('bad', `${name} ამპერმეტრად არის ჩართული და წყაროს პლიუსს მინუსთან აერთებს. ეს მოკლე ჩართვაა: ამპერმეტრი მიმდევრობით უნდა ჩაერთოს.`, [m]);
+    else if (a === b) add('warn', `${name}: ორივე ფეხი ერთ კვანძზეა და ${m.mode[0] === 'A' ? 'დენს' : 'ძაბვას'} ვერ გაზომავს.`, [m]);
+    else if (m.mode[0] === 'V') { const thin = [a, b].find((n) => { const own = con.nets.find((x) => x.name === n)?.pins ?? []; return own.length === 1 && touch.get(n) === 2 && SYMMETRIC.has(v.parts.find((q) => q.ref === own[0].part)!.def); }); if (thin && sources.length) add('warn', `${name} ვოლტმეტრია და მიმდევრობით არის ჩართული: დენს თითქმის არ გაატარებს. ვოლტმეტრი კომპონენტის პარალელურად ერთვება.`, [m]); }
+  });
+
+  // წრედის ნაწილი, რომელიც წყარომდე ვერ აღწევს
+  if (sources.length) {
+    const near = new Set(sources.flatMap((s) => [net(s, '+'), net(s, '-')])), left = new Set(v.parts.filter((q) => !isSource(q.def)));
+    ends.forEach(([a, b], i) => { if (meters[i].mode[0] === 'A') { if (near.has(a)) near.add(b); else if (near.has(b)) near.add(a); } });
+    for (let go = true; go;) { go = false; for (const q of left) { const n = defOf(q.def).pins.map((d) => net(q, d.id)); if (n.some((x) => near.has(x))) { n.forEach((x) => near.add(x)); left.delete(q); go = true; } } ends.forEach(([a, b], i) => { if (meters[i].mode[0] === 'A' && near.has(a) !== near.has(b)) { near.add(a); near.add(b); go = true; } }); }
+    const far = [...left].filter((q) => defOf(q.def).pins.some((d) => touch.get(net(q, d.id))! > 1)); if (far.length) add('warn', `წყაროსთან არ არის დაკავშირებული: ${list(far)}.`, far);
+  }
+  // სადენის ბოლო, რომელიც არსად მიდის
+  const pins = anchors(p), tail = sheet.wires.flatMap((w) => [w.from, w.to].filter((e) => !pins.some((a) => same(a, e)) && !sheet.wires.some((x) => x !== w && inside(x.from, x.to, e))).map(() => w));
+  if (tail.length) add('warn', tail.length === 1 ? 'ერთი სადენის ბოლო არსად მიდის.' : `${tail.length} სადენის ბოლო არსად მიდის.`, tail);
+  if (ground && sources.length && !sheet.grounds.length && !sheet.labels.some((l) => isGround(l.text))) add('info', `მიწის ნიშანი არ არის. ძაბვა ${(sources.find((q) => q.def === 'supply') ?? sources[0]).ref}-ის მინუსიდან ითვლება.`);
+  return out.sort((a, b) => 'bad warn info'.indexOf(a.level) - 'bad warn info'.indexOf(b.level));
+}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { circuits } from '../src/content/circuits';
 import { drawings, withSheet } from '../src/content/schematics';
-import { boardView, compareBoard, connections, loosePins, pinAt, sheetView } from '../src/model/connect';
+import { compare } from '../src/model/check';
+import { boardView, connections, loosePins, pinAt, sheetView } from '../src/model/connect';
 import { at, type Placed } from '../src/model/geometry';
 import { defaults, defOf, library } from '../src/model/library';
 import { addWire, artBox, flipped, insertInline, labelSide, layOut, moveItems, removeItems, sheetOf, shiftItems, tidy, turned } from '../src/model/sheet';
@@ -15,7 +16,7 @@ const right = (p: Project) => sheetOf(p).wires.every((w) => w.from[0] === w.to[0
 
 describe('სქემა', () => {
   it.each(all)('%s: ნახაზი და დაფა ერთსა და იმავე წრედს იძლევა', (id, p) => {
-    expect(nets(sheetView(p))).toEqual(nets(boardView(p))); expect(compareBoard(p)).toEqual([]); if (id !== 'relay' && id !== 'rheostat') expect(loosePins(p)).toEqual([]);
+    expect(nets(sheetView(p))).toEqual(nets(boardView(p))); expect(compare(p)).toEqual([]); if (!['relay', 'rheostat', 'psu', 'siggen'].includes(id)) expect(loosePins(p)).toEqual([]);
   });
   it.each(all)('%s: გადატანა და მობრუნება შეერთებებს არ ცვლის', (_, p) => {
     for (const q of p.parts) for (const [dx, dy] of [[0, -40], [0, 40], [-60, 0]]) { const n = shiftItems(p, new Set([q.uuid]), dx, dy); expect(right(n)).toBe(true); const lost = nets(sheetView(p)).flatMap((l) => l.split(' ').map((a) => [a, l] as const)); for (const [a, l] of lost) expect(connections(sheetView(n)).nets.some((x) => l.split(' ').every((k) => x.pins.some((c) => `${c.part}.${c.pin}` === k))), `${q.ref} ${a}`).toBe(true); }

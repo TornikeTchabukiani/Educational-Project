@@ -94,25 +94,3 @@ export function loosePins(p: Project): XY[] {
   for (const l of view?.labels ?? []) add([l.x, l.y]);
   return pins.filter((q) => count.get(q.join()) === 1 && !view?.wires.some((w) => inside(w.from, w.to, q)));
 }
-
-export interface BoardIssue { kind: 'open' | 'short'; text: string }
-/** ადარებს დაფას სქემას, როცა პროექტს ორივე აქვს. */
-export function compareBoard(p: Project): BoardIssue[] {
-  if (!p.schematic) return [];
-  const board = new Map(connections(boardView(p)).nets.flatMap((n) => n.pins.map((c) => [`${c.part}.${c.pin}`, n.name])));
-  const issues: BoardIssue[] = [], seen = new Map<string, string>();
-  for (const net of connections(sheetView(p)).nets) {
-    const groups = new Map<string | undefined, string[]>();
-    for (const c of net.pins) { const k = `${c.part}.${c.pin}`, g = board.get(k); groups.set(g, [...(groups.get(g) ?? []), k]); }
-    if (groups.size > 1) {
-      const lone = [...groups.values()].sort((a, b) => a.length - b.length)[0];
-      issues.push({ kind: 'open', text: `კვანძი ${net.name} გაწყვეტილია: ${lone.map((k) => k.replace(/\.(.+)$/, ' ($1)')).join(', ')} დანარჩენებთან არ არის შეერთებული.` });
-    }
-    for (const g of groups.keys()) if (g !== undefined) {
-      const other = seen.get(g);
-      if (other && other !== net.name) issues.push({ kind: 'short', text: `დაფაზე ერთმანეთთან შეერთებულია სხვადასხვა კვანძი: ${other} და ${net.name}.` });
-      seen.set(g, net.name);
-    }
-  }
-  return issues;
-}

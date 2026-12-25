@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import { Article, type Entry } from './Article';
 import { basics } from './Basics';
 import { capacitors } from './Capacitor';
+import { devices } from './Devices';
 import { direct } from './Direct';
 import { magnetism } from './Magnetism';
 import { ohmLaw } from './Ohm';
+import { captypes, contacts, mosfet } from './Parts';
 import { semiconductors } from './Semiconductor';
 import { standard } from './Standard';
 
@@ -20,12 +22,13 @@ const page = (e: Entry): Page => ({ ...e, circuit: circuitIds.has(e.id), view: <
  */
 export const chapters: Chapter[] = [
   { title: 'მუდმივი დენი', about: 'მუხტიდან და ელექტრული ველიდან წრედამდე: ძირითადი სიდიდეები და შეერთების წესები.', pages: [...basics, ...ohmLaw, ...direct].map(page) },
-  { title: 'კონდენსატორი', about: 'მუხტის შენახვა ელექტრულ ველში და პირველი წრედი, სადაც დროს მნიშვნელობა აქვს.', pages: capacitors.map(page) },
+  { title: 'კონდენსატორი', about: 'მუხტის შენახვა ელექტრულ ველში და პირველი წრედი, სადაც დროს მნიშვნელობა აქვს.', pages: [...capacitors, captypes, contacts].map(page) },
   { title: 'მაგნიტური მოვლენები', about: 'მაგნიტი, დენის ველი, ძალა და ინდუქცია. შემდეგ კოჭა, რელე, ცვლადი დენი, ხმა და ფილტრები.', pages: magnetism.map(page) },
-  { title: 'ნახევარგამტარები', about: 'სინათლე, სითბო და მინარევი კრისტალში, დიოდი, შუქდიოდი, ფოტოდიოდი და ტრანზისტორი. ბოლოს კი წრედები, სადაც ყველაფერი ერთად მუშაობს.', pages: [...semiconductors, ...standard].map(page) },
+  { title: 'ნახევარგამტარები', about: 'სინათლე, სითბო და მინარევი კრისტალში, დიოდი, შუქდიოდი, ფოტოდიოდი და ტრანზისტორი. ბოლოს კი წრედები, სადაც ყველაფერი ერთად მუშაობს.', pages: [...semiconductors.flatMap((e) => (e.id === 'transistor' ? [e, mosfet] : [e])), ...standard].map(page) },
+  { title: 'ხელსაწყოები და სიმულაცია', about: 'სახელოსნოს სახელმძღვანელო, დაფა, ელემენტები, კვების ბლოკი, გენერატორი, გამზომი ხელსაწყოები და SPICE: როგორ მუშაობს და როგორ გამოვიყენოთ.', pages: devices.map(page) },
 ];
 /** რომელ სტატიაში ჩნდება კომპონენტი პირველად. */
 export const introduced: Record<string, string> = {
-  supply: 'voltage', resistor: 'current', potentiometer: 'rheostat', 'capacitor-pol': 'capacitor', capacitor: 'capacitor', button: 'capacitor', switch: 'rc', inductor: 'coil', relay: 'relay', generator: 'ac',
+  supply: 'voltage', resistor: 'current', potentiometer: 'rheostat', 'capacitor-pol': 'capacitor', capacitor: 'capacitor', button: 'capacitor', switch: 'rc', inductor: 'coil', relay: 'relay', generator: 'ac', 'cell-aa': 'battery', nmos: 'mosfet',
   photoresistor: 'photo', thermistor: 'thermistor', speaker: 'speaker', microphone: 'microphone', photodiode: 'photodiode', diode: 'diode', led: 'led', npn: 'transistor',
 };
