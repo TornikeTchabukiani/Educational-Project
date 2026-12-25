@@ -14,7 +14,7 @@ const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტ�
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
-export function LiveBoard({ initial, origin, children, off, flip }: { initial: Project; origin: Origin; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
+export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip }: { initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
   const [control, setControl] = useState<Record<string, number>>({}), [failed, setFailed] = useState(false), [visible, setVisible] = useState(true), [view, setView] = useState<'angle' | 'top'>('angle');
   const project: Project = { ...initial, parts: initial.parts.map((p) => (p.uuid in control ? { ...p, control: control[p.uuid] } : p)) };
@@ -45,7 +45,7 @@ export function LiveBoard({ initial, origin, children, off, flip }: { initial: P
   const controls = current.parts.filter((p) => defOf(p.def).control), meters = current.instruments.filter((q): q is Meter => q.kind === 'meter'), scope = current.instruments.find((q) => q.kind === 'scope');
   const open = () => {
     try { sessionStorage.setItem(scrollKey(origin.id), String(scrollY)); } catch { /* დაბრუნებისას სტატია თავიდან გაიხსნება */ }
-    store.open(drawings[origin.id] ? withSheet(current, drawings[origin.id], flip) : current, origin); location.hash = 'workshop';
+    store.open(drawings[sheet] ? withSheet(current, drawings[sheet], flip) : current, origin); location.hash = 'workshop';
   };
   return (
     <div className="liveboard">
@@ -56,7 +56,7 @@ export function LiveBoard({ initial, origin, children, off, flip }: { initial: P
         {meters.map((m, i) => <div className="reads" key={m.uuid}><span>{names[m.mode]}{meters.length > 1 ? ` ${i + 1}` : ''}</span><output className="lcd">{display(m, current, snap)}</output></div>)}
         <button className="primary" onClick={open}>გახსენი სახელოსნოში</button>
       </div>
-      {drawings[origin.id] && <Schematic project={current} drawing={drawings[origin.id]} flip={flip} />}
+      {drawings[sheet] && <Schematic project={current} drawing={drawings[sheet]} flip={flip} />}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { rcCharge, rcTimeTo, rlCurrent } from '../engine/reference';
 import { Simulation, solveDC } from '../engine/simulation';
 import { connections } from '../model/connect';
 import { eng, ledColors } from '../model/library';
+import { solveLoops } from './FigPhysics';
 import type { ParamDef, Params, Project } from '../model/types';
 import { Chart, type ChartProps } from '../ui/Chart';
 import { ParamField } from '../ui/Num';
@@ -36,6 +37,32 @@ const worst = (a: number[], b: number[]) => (Math.max(...a.map((v, i) => Math.ab
 const percent = (v: number) => `${v < 0.01 ? '0.01%-ზე ნაკლები' : `${v.toPrecision(2)}%`}`;
 const power = (v: number) => v.toExponential(2).replace(/e\+?(-?\d+)$/, (_, e: string) => ` · 10${[...e].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d] ?? '⁻').join('')}`);
 const mA = (v: number) => v * 1e3;
+const fieldShape = (p: Params): Result => {
+  const f = [(r: number) => (K * p.q) / (r * r), (r: number) => (2 * K * p.q) / (p.l * r), () => (2 * Math.PI * K * p.q) / (p.l * p.l)][p.k], x = steps(p.r / 5, p.r * 3, 160);
+  return { chart: { series: [{ name: 'დაძაბულობა', x: x.map((r) => r * 100), y: x.map((r) => f(r) / 1e3), color: SIM }], xLabel: 'მანძილი, cm', yLabel: 'E, kV/m', yMin: 0, format: (v) => eng(v * 1e3, 'V/m'), xFormat: (v) => `${v.toFixed(1)} cm` },
+    rows: [[`დაძაბულობა ${eng(p.r, 'm')} მანძილზე`, eng(f(p.r), 'V/m')], ['დაძაბულობა ორჯერ მეტ მანძილზე', eng(f(2 * p.r), 'V/m')], ['რამდენჯერ შემცირდა', (f(p.r) / f(2 * p.r)).toFixed(0)], ['ჰაერი ირღვევა', f(p.r) > 3e6 ? 'დიახ, E > 3 MV/m' : 'არა']] };
+};
+const GaussAnalysis = () => <Analysis title="ანალიზი: როგორ სუსტდება სხვადასხვა ფორმის სხეულის ველი?" intro="ერთი და იგივე მუხტი ჯერ წერტილში მოათავსე, შემდეგ სადენზე გაანაწილე, ბოლოს კი კვადრატულ სიბრტყეზე. მანძილის გაორმაგებისას დაძაბულობა პირველ შემთხვევაში ოთხჯერ მცირდება, მეორეში ორჯერ, მესამეში კი არ იცვლება. სადენისა და სიბრტყის ფორმულები მაშინ არის ზუსტი, როდესაც მათი ზომა მანძილზე გაცილებით დიდია." params={[{ ...P('k', 'სხეული', '', 0, 0, 2), options: [{ value: 0, label: 'წერტილი' }, { value: 1, label: 'სადენი' }, { value: 2, label: 'სიბრტყე' }] }, P('q', 'მუხტი', 'C', 1e-8, 1e-12, 1e-3), P('l', 'სადენის სიგრძე ან სიბრტყის გვერდი', 'm', 1, 0.01, 100), P('r', 'მანძილი', 'm', 0.05, 1e-3, 10)]} compute={fieldShape} />;
+const workSum = (p: Params): Result => {
+  // მუშაობა r₁-დან r₂-მდე: ყოველ მონაკვეთზე ძალას მუდმივად ვთვლით და პატარა მუშაობებს ვკრებთ
+  const c = K * p.q1 * p.q2, d = (p.b - p.a) / p.n, x = [p.a], y = [0]; for (let i = 0, A = 0; i < p.n; i++) { const r = p.a + (i + 0.5) * d; A += (c / (r * r)) * d; x.push(p.a + (i + 1) * d); y.push(A); }
+  const exact = (r: number) => c * (1 / p.a - 1 / r), fine = steps(p.a, p.b, 120), A = y[y.length - 1], T = exact(p.b);
+  return { chart: { series: [{ name: `შეკრება, ${p.n} მონაკვეთი`, x: x.map((r) => r * 100), y: y.map((v) => v * 1e3), color: SIM }, { name: 'ფორმულა', x: fine.map((r) => r * 100), y: fine.map((r) => exact(r) * 1e3), color: FORMULA, dashed: true }], xLabel: 'მანძილი, cm', yLabel: 'მუშაობა, mJ', format: (v) => eng(v / 1e3, 'J'), xFormat: (v) => `${v.toFixed(1)} cm` },
+    rows: [['შეკრებით მიღებული მუშაობა', eng(A, 'J')], ['ფორმულით მიღებული მუშაობა', eng(T, 'J')], ['სხვაობა', percent(Math.abs((A - T) / T) * 100)]] };
+};
+const WorkAnalysis = () => <Analysis title="ანალიზი: გამოვთვალოთ მუშაობა მცირე ნაბიჯებით" intro="გზა მცირე მონაკვეთებად არის დაყოფილი. თითოეულზე ძალა უცვლელად ითვლება და შესრულებული მუშაობები იკრიბება. გაზარდე მონაკვეთების რაოდენობა და დარწმუნდი, რომ ჯამი ფორმულით მიღებულ შედეგს უახლოვდება." params={[P('q1', 'მუხტი q₁', 'C', 1e-6, 1e-9, 1e-3), P('q2', 'მუხტი q₂', 'C', 1e-6, 1e-9, 1e-3), P('a', 'საწყისი მანძილი', 'm', 0.05, 1e-3, 10), P('b', 'საბოლოო მანძილი', 'm', 0.3, 2e-3, 100), { ...P('n', 'მონაკვეთები', '', 4, 1, 100), options: [1, 2, 4, 10, 30, 100].map((v) => ({ value: v, label: String(v) })) }]} compute={workSum} />;
+const phiCurve = (p: Params): Result => {
+  const x = steps(p.r / 4, p.r * 4, 160), u = (r: number) => (K * p.q) / r, e = (r: number) => (K * p.q) / (r * r), u0 = u(p.r / 4), e0 = e(p.r / 4);
+  return { chart: { series: [{ name: 'პოტენციალი', x: x.map((r) => r * 100), y: x.map((r) => (u(r) / u0) * 100), color: SIM }, { name: 'დაძაბულობა', x: x.map((r) => r * 100), y: x.map((r) => (e(r) / e0) * 100), color: FORMULA }], xLabel: 'მანძილი, cm', yLabel: 'საწყისი მნიშვნელობის %', yMin: 0, yMax: 105, format: (v) => `${v.toFixed(1)}%`, xFormat: (v) => `${v.toFixed(1)} cm` },
+    rows: [[`პოტენციალი ${eng(p.r, 'm')} მანძილზე`, eng(u(p.r), 'V')], ['დაძაბულობა იმავე წერტილში', eng(e(p.r), 'V/m')], ['პოტენციალთა სხვაობა r-სა და 2r-ს შორის', eng(u(p.r) - u(2 * p.r), 'V')], ['ელექტრონის მიერ შეძენილი ენერგია', eng(u(p.r) - u(2 * p.r), 'eV')]] };
+};
+const PotentialAnalysis = () => <Analysis title="ანალიზი: რომელი მცირდება უფრო სწრაფად, პოტენციალი თუ დაძაბულობა?" intro="წერტილოვანი მუხტის პოტენციალი მანძილის უკუპროპორციულია, დაძაბულობა კი მანძილის კვადრატის. ამიტომ მუხტისგან დაშორებისას დაძაბულობა უფრო სწრაფად მცირდება." params={[P('q', 'მუხტი', 'C', 1e-9, 1e-12, 1e-3), P('r', 'მანძილი', 'm', 0.1, 1e-3, 10)]} compute={phiCurve} />;
+const twoSources = (p: Params): Result => {
+  const x = steps(0, Math.max(p.e1, p.e2) * 1.6, 60), at = (e: number) => solveLoops(p.e1, e, p.r1, p.r2, p.r3), here = at(p.e2), zero = (p.e1 * p.r3) / (p.r1 + p.r3);
+  return { chart: { series: [{ name: 'I₁', x, y: x.map((e) => mA(at(e).i1)), color: FORMULA }, { name: 'I₂', x, y: x.map((e) => mA(at(e).i2)), color: '#7a3f98' }, { name: 'I₃', x, y: x.map((e) => mA(at(e).i3)), color: SIM }], xLabel: 'მეორე წყაროს ძაბვა, V', yLabel: 'დენი, mA', format: (v) => eng(v / 1e3, 'A'), xFormat: (v) => eng(v, 'V') },
+    rows: [['I₁', eng(here.i1, 'A')], ['I₂', eng(here.i2, 'A')], ['I₃ = I₁ + I₂', eng(here.i3, 'A')], ['კვანძის ძაბვა', eng(here.u, 'V')], ['მეორე წყაროს დენი ნულია, თუ მისი ძაბვაა', eng(zero, 'V')]] };
+};
+const KirchhoffAnalysis = () => <Analysis title="ანალიზი: რომელი წყარო კვებავს დატვირთვას?" intro="გაზარდე მეორე წყაროს ძაბვა. სანამ ის კვანძის ძაბვაზე ნაკლებია, I₂ უარყოფითია და მეორე წყარო ენერგიას იღებს. შემდეგ ის თავად იწყებს დატვირთვის კვებას, პირველი წყაროს დენი კი მცირდება." params={[P('e1', 'პირველი წყარო', 'V', 5, 0, 100), P('e2', 'მეორე წყარო', 'V', 3, 0, 100), P('r1', 'R₁', 'Ω', 1000, 0.01, 1e7), P('r2', 'R₂', 'Ω', 1000, 0.01, 1e7), P('r3', 'R₃', 'Ω', 2000, 0.01, 1e7)]} compute={twoSources} />;
 
 const E = 1.602176634e-19, K = 8.9875517923e9;
 const coulomb = (p: Params): Result => {
@@ -376,13 +403,13 @@ const sweepAc = (p: Params): Result => {
 const SweepAnalysis = () => <Analysis title="ანალიზი: რა უნდა მიიღოთ SPICE-ში" intro="ეს გრაფიკი ფორმულითაა აგებული. ააწყვეთ იგივე SPICE-ში პარამეტრის გადარჩევით (500, 1k, 2k), დახაზეთ გამოსავალი ძაბვა შესავალზე გაყოფილი და შეადარეთ: მრუდები უნდა დაემთხვეს." params={[P('r', 'R1', 'Ω', 1000, 10, 1e6), P('c', 'C1', 'F', 1e-6, 1e-11, 1e-3)]} compute={sweepAc} />;
 
 export const analyses: Record<string, (() => ReactElement) | undefined> = {
-  charge: CoulombAnalysis, voltage: BatteryAnalysis, current: DriftAnalysis, resistance: WireAnalysis, ohm: OhmAnalysis,
+  coulomb: CoulombAnalysis, gauss: GaussAnalysis, work: WorkAnalysis, potential: PotentialAnalysis, kirchhoff: KirchhoffAnalysis, voltage: BatteryAnalysis, current: DriftAnalysis, resistance: WireAnalysis, ohm: OhmAnalysis,
   rheostat: RheostatAnalysis, series: SeriesAnalysis, divider: DividerAnalysis, parallel: ParallelAnalysis, sources: SourcesAnalysis, idealsource: IdealSourceAnalysis, capacitor: PlatesAnalysis, rc: ChargeAnalysis, capjoin: CapjoinAnalysis,
   fieldcurrent: FieldAnalysis, coil: CoilAnalysis, relay: RelayAnalysis, ac: AcAnalysis, filter: FilterAnalysis, photo: PhotoAnalysis, thermistor: ThermistorAnalysis, diode: DiodeAnalysis, rectifier: RectifierAnalysis, led: LedAnalysis, transistor: TransistorAnalysis, delay: DelayAnalysis, night: NightAnalysis, blinker: BlinkAnalysis,
   captypes: CapStepAnalysis, contacts: DebounceAnalysis, mosfet: MosAnalysis, pwm: PwmAnalysis, breadboard: BoardAnalysis, battery: PackAnalysis, liion: ChargeCurveAnalysis, psu: RegulatorAnalysis, siggen: DdsAnalysis, multimeter: LoadingAnalysis, oscilloscope: BandwidthAnalysis, simulator: SteppingAnalysis, spice: SweepAnalysis,
 };
 /** ტესტისთვის: ყველა გამოთვლა საწყისი მნიშვნელობებით. */
-export const computeAll = () => ({ coulomb: coulomb({ q1: 1e-6, q2: 1e-6, r: 0.1 }), battery: battery({ q: 2, i: 0.1, u: 3.7 }), drift: drift({ i: 1, s: 1 }), wire: resistance({ m: 1, l: 10, s: 0.5 }), ohm: ohm({ r: 1000 }), led: led({ u: 5, r: 330, color: 0 }), divider: divider({ u: 5, r1: 1000, r2: 2000 }), charge: delay({ u: 5, r: 47000, c: 1e-4 }), night: night({ r2: 10000 }), blink: blink({ c1: 1e-4, c2: 1e-4, r: 10000 }),
+export const computeAll = () => ({ gauss: fieldShape({ k: 0, q: 1e-8, l: 1, r: 0.05 }), work: workSum({ q1: 1e-6, q2: 1e-6, a: 0.05, b: 0.3, n: 100 }), phi: phiCurve({ q: 1e-9, r: 0.1 }), kirchhoff: twoSources({ e1: 5, e2: 3, r1: 1000, r2: 1000, r3: 2000 }), coulomb: coulomb({ q1: 1e-6, q2: 1e-6, r: 0.1 }), battery: battery({ q: 2, i: 0.1, u: 3.7 }), drift: drift({ i: 1, s: 1 }), wire: resistance({ m: 1, l: 10, s: 0.5 }), ohm: ohm({ r: 1000 }), led: led({ u: 5, r: 330, color: 0 }), divider: divider({ u: 5, r1: 1000, r2: 2000 }), charge: delay({ u: 5, r: 47000, c: 1e-4 }), night: night({ r2: 10000 }), blink: blink({ c1: 1e-4, c2: 1e-4, r: 10000 }),
   rheostat: rheostat({ u: 5, r1: 100, rv: 1000 }), series: series({ u: 6, r1: 1000, r2: 2000, r3: 3000 }), parallel: parallel({ u: 5, r1: 1000, r2: 2000 }), sources: sources({ n: 2, m: 1, e: 1.5, ri: 0.2, load: 10 }), ideal: idealSource({ e: 12, ri: 1e4, load: 500 }), pwm: pwmWave({ u: 5, d: 30, f: 1000, r: 1000, c: 1e-6 }), plates: plates({ k: 0, s: 100, d: 1, u: 10 }), rc: rc({ u: 5, r: 47000, c: 1e-4 }), capjoin: capjoin({ u: 6, c1: 1e-4, c2: 2e-4 }),
   field: wireField({ i: 5, r: 2 }), coil: coil({ mu: 1, n: 500, l: 5, d: 1, u: 5, r: 10 }), relay: relayCurve({ v: 5, r: 167 }), ac: acWave({ shape: 0, f: 50, a: 5 }), low: filter({ type: 0, r: 1000, c: 1e-6 }), high: filter({ type: 1, r: 1000, c: 1e-6 }), thermistor: thermistor({ r: 10000, r25: 10000, b: 3950 }), photo: photo({ r: 10000 }), diode: diodeCurve({ u: 5, r: 330 }), rectifier: rectifier({ f: 50, a: 10, c: 1e-4, r: 1000 }), transistor: gainCurve({ u: 5, b: 200, r1: 100000, r2: 220 }),
   capStep: capStep({ i: 0.5, t: 1e-5, c: 1e-4, r: 0.5 }), debounce: debounce({ r: 10000, c: 1e-6 }), raw: debounce({ r: 100, c: 1e-9 }), mos: mosTransfer({ g: 2.4, u: 5, r: 220, vt: 2.1, k: 0.15 }), board: boardLoss({ i: 0.5, n: 6, rc: 0.02, l: 0.3 }), packs: packLoad({ i: 0.02 }), liion: liCharge({ q: 2.5, i: 1.25, r: 0.1 }), regulator: regulator({ u: 12, o: 5, i: 1 }), dds: ddsWave({ b: 4, n: 16 }), loading: loading({ u: 2.5, r: 5e5, m: 1e7 }), bandwidth: bandwidth({ f: 1e7, bw: 5e7 }), stepping: stepping({ n: 6, u: 5, r: 1000, c: 1e-6 }), sweep: sweepAc({ r: 1000, c: 1e-6 }) });

@@ -5,6 +5,7 @@ import { capacitors } from './Capacitor';
 import { devices } from './Devices';
 import { direct } from './Direct';
 import { magnetism } from './Magnetism';
+import { coulomb, field, gauss, levels, potential, work } from './Fields';
 import { ohmLaw } from './Ohm';
 import { captypes, contacts, mosfet, pwm } from './Parts';
 import { semiconductors } from './Semiconductor';
@@ -21,7 +22,7 @@ const page = (e: Entry): Page => ({ ...e, circuit: circuitIds.has(e.id), view: <
  * ამას ტესტი ამოწმებს (tests/model.test.ts), ამიტომ ახალი სტატია სწორ ადგილას უნდა ჩაჯდეს.
  */
 export const chapters: Chapter[] = [
-  { title: 'მუდმივი დენი', about: 'მუხტიდან და ელექტრული ველიდან წრედამდე: ძირითადი სიდიდეები და შეერთების წესები.', pages: [...basics, ...ohmLaw, ...direct].map(page) },
+  { title: 'ელექტრული მოვლენები: მუხტიდან ელექტრულ წრედამდე', about: 'მუხტი, ელექტრული ველი, პოტენციალი და ატომის აგებულება. შემდეგ დენი, წინაღობა და ელექტრული წრედის კანონები.', pages: [...basics.flatMap((e) => (e.id === 'charge' ? [e, coulomb, field, gauss, work, potential, levels] : [e])), ...ohmLaw, ...direct].map(page) },
   { title: 'კონდენსატორი', about: 'მუხტის შენახვა ელექტრულ ველში და პირველი წრედი, სადაც დროს მნიშვნელობა აქვს.', pages: [...capacitors, captypes, contacts].map(page) },
   { title: 'მაგნიტური მოვლენები', about: 'მაგნიტი, დენის ველი, ძალა და ინდუქცია. შემდეგ კოჭა, რელე, ცვლადი დენი, ხმა და ფილტრები.', pages: magnetism.map(page) },
   { title: 'ნახევარგამტარები', about: 'სინათლე, სითბო და მინარევი კრისტალში, დიოდი, შუქდიოდი, ფოტოდიოდი და ტრანზისტორი. ბოლოს კი წრედები, სადაც ყველაფერი ერთად მუშაობს.', pages: [...semiconductors.flatMap((e) => (e.id === 'transistor' ? [e, mosfet, pwm] : [e])), ...standard].map(page) },

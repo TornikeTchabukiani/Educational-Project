@@ -6,6 +6,7 @@ import { chapters, introduced } from '../src/content/chapters';
 import { devices } from '../src/content/Devices';
 import { guides } from '../src/content/guides';
 import { titles } from '../src/content/titles';
+import { coulomb, field, gauss, levels, potential, work } from '../src/content/Fields';
 import { captypes, contacts, mosfet, pwm } from '../src/content/Parts';
 import { analyses } from '../src/content/Analysis';
 import { direct } from '../src/content/Direct';
@@ -108,9 +109,9 @@ describe('წყაროები, მოღუნული სადენე�
     const order = chapters.flatMap((c) => c.pages.map((q) => q.id)), at = (id: string) => order.indexOf(id);
     expect(new Set(order).size).toBe(order.length);
     for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
-    for (const e of [...basics, ...ohmLaw, ...direct, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
-    for (const [id, p] of Object.entries(circuits)) { expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
-    expect(chapters.map((c) => c.title)).toEqual(['მუდმივი დენი', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები', 'ხელსაწყოები და სიმულაცია']);
+    for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
+    for (const [key, p] of Object.entries(circuits)) { const id = key === 'potseries' ? 'series' : key; expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
+    expect(chapters.map((c) => c.title)).toEqual(['ელექტრული მოვლენები: მუხტიდან ელექტრულ წრედამდე', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები', 'ხელსაწყოები და სიმულაცია']);
   });
   it('ყოველ კომპონენტსა და ხელსაწყოს მუშაობის პრინციპის სტატია აქვს', () => {
     const ids = new Set(chapters.flatMap((c) => c.pages.map((q) => q.id)));

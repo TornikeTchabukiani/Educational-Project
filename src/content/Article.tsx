@@ -41,10 +41,10 @@ export function Article({ entry: e }: { entry: Entry }) {
       <h2>რას ვისწავლით?</h2><ul className="goals">{e.goals.map((g) => <li key={g}>{g}</li>)}</ul>
       {e.think && <div className="think"><p><b>დავფიქრდეთ.</b> {e.think}</p></div>}
       {e.body}
-      {board && <><h2>ვნახოთ მოქმედ წრედში</h2>{e.live}{board}</>}
+      {board && <><h2>შევისწავლოთ მოქმედი წრედი</h2>{e.live}{board}</>}
       {Analyse && <Analyse />}
       {e.after}
-      <h2>სად გამოიყენება?</h2><div className="uses">{e.uses.map(([t, x]) => <div key={t}><h3>{t}</h3><p>{x}</p></div>)}</div>
+      <h2>გამოყენების მაგალითები</h2><div className="uses">{e.uses.map(([t, x]) => <div key={t}><h3>{t}</h3><p>{x}</p></div>)}</div>
       {e.myths && <><h2>ხშირი შეცდომები</h2>{e.myths.map(([w, r]) => <div className="myth" key={w}><p className="no">✗ „{w}“</p><p>✓ {r}</p></div>)}</>}
       {e.change && <><h2>სცადე თავად</h2><p>{e.change}</p></>}
       <p className="remember"><b>დავიმახსოვროთ!</b> {e.remember}</p>
