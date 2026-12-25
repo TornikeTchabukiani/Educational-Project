@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as P from '../src/lab/physics';
 import * as M from '../src/lab/motion';
+import * as G from '../src/lab/magnet';
+import * as D from '../src/lab/devices';
 import type { LabDef, LabItem } from '../src/lab/types';
 import { chapters } from '../src/content/chapters';
 import { experiments, open } from '../src/lab/experiments';
@@ -70,7 +72,7 @@ describe('ლაბორატორიის ფიზიკა', () => {
 describe('ლაბორატორიის ცდები და ფაილი', () => {
   const pages = new Set(chapters.flatMap((c) => c.pages.map((q) => q.id)));
   it('ყველა საგანსა და ცდას არსებული სტატია აქვს', () => { for (const d of Object.values(labItems)) expect(pages.has(d.article), d.id).toBe(true); for (const e of experiments) expect(pages.has(e.article), e.id).toBe(true); });
-  it('ცდის საგნები ერთმანეთს არ ეხება და დასაწყისში ნაბიჯი შესრულებული არ არის', () => { for (const e of experiments) { const p = open(e); p.items.forEach((a, i) => p.items.slice(i + 1).forEach((b) => { expect(P.gap(a, b, false)).toBeGreaterThan(0); expect(P.gap(a, b, true)).toBeGreaterThan(0); })); for (const s of e.steps.slice(0, 1)) expect(s.done({ project: p, solved: P.solve(p.items), motion: M.still(), axis: 'r' })).toBe(false); } });
+  it('ცდის საგნები ერთმანეთს არ ეხება და დასაწყისში ნაბიჯი შესრულებული არ არის', () => { for (const e of experiments) { const p = open(e); p.items.forEach((a, i) => p.items.slice(i + 1).forEach((b) => { expect(P.gap(a, b, false)).toBeGreaterThan(0); expect(P.gap(a, b, true)).toBeGreaterThan(0); })); for (const s of e.steps.slice(0, 1)) expect(s.done({ project: p, solved: P.solve(p.items), motion: M.still(), axis: 'r', grain: 2.4 })).toBe(false); } });
   it('ფაილი უცვლელად იხსნება, უცხო ფაილი კი არა', () => { for (const e of experiments) { const p = open(e); expect(parseLab(JSON.stringify(p))).toEqual(p); } expect(() => parseLab('{"format":"electro-project"}')).toThrow('სახელოსნოში'); expect(() => parseLab('{}')).toThrow(); expect(() => parseLab(JSON.stringify({ ...open(experiments[0]), items: [{ uuid: 'a', def: 'toString', x: 0, z: 0 }] }))).toThrow('უცნობი'); });
   it('გრაფიკის წრფე ნულზე გადის', () => { const f = fit([1, 2, 3].map((x) => ({ x, y: 2 * x, group: 0 })))!; expect(f.slope).toBeCloseTo(2, 9); expect(f.off).toBeCloseTo(0, 9); });
 });
@@ -113,3 +115,33 @@ describe('მოძრავი საგნები', () => {
   });
   it('დამუხტული ჯოხი ქაღალდის ნაგლეჯებს იზიდავს, დაუმუხტავი კი არა', () => { const t = item('bits', 0, 0), rod = (q: number) => item('ebonite', 10, 0, q), up = (q: number) => run([t, rod(q)], 1).m.bits[t.uuid].filter((b) => b.mode === 'stuck').length; expect(up(0)).toBe(0); expect(up(-50)).toBeGreaterThan(6); });
 });
+
+describe('ფარადეის გალია', () => {
+  it('გალიის შიგნით გარე მუხტის ველი თითქმის ქრება', () => { const b = item('ball', -20, 0, 60), c = item('cage', 10, 0), e = (l: LabItem[]) => Math.hypot(...P.fieldAt(P.solve(l).sources, 0.1, 0).slice(0, 2) as [number, number]); expect(e([b, c]) / e([b])).toBeLessThan(0.08); expect(e([b, { ...c, lift: true }])).toBeCloseTo(e([b]), 6); });
+  it('გალიის შიგნით მოთავსებული მუხტი გარეთაც ჩანს, დამიწების შემდეგ კი თითქმის ქრება', () => { const b = item('ball', 10, 0, 40), c = item('cage', 10, 0), at = (l: LabItem[]) => P.fieldAt(P.solve(l).sources, -0.1, 0)[0]; const open = at([b, c]), closed = at(P.relax([b, { ...c, ground: true }])); expect(Math.abs(open)).toBeGreaterThan(5000); expect(Math.abs(closed / open)).toBeLessThan(0.02); });
+  it('დამიწებული გალია შიგნით მოთავსებული მუხტის ტოლ საპირისპირო მუხტს იღებს', () => { const s = P.solve([item('ball', 1, 0, 100), item('cage', 0, 0, 0, { ground: true })]); expect(s.charge.get('cage-1') ?? [...s.charge.values()][1]).toBeCloseTo(-100, 0); });
+  it('გალიის კედელში საგანი არ გადის, შიგნით კი ეტევა', () => { const c = item('cage', 0, 0); expect(P.gap(item('sensor', 0, 0), c, false)).toBeGreaterThan(5); const q = P.place(item('ball', 7.5, 0), [c]); expect(Math.abs(Math.hypot(q.x, q.z) - 8)).toBeGreaterThan(2.3); });
+});
+
+describe('მაგნიტური ველი', () => {
+  it('სადენის ველი 1/r-ის პროპორციულია და წრეზეა მიმართული', () => { const f = G.magnetics([item('wire', 0, 0, 0, { p: { current: 10 } })]), [x, z] = G.bAt(f, 0.05, 0); expect(x).toBeCloseTo(0, 9); expect(z).toBeCloseTo(-4e-5, 8); expect(G.bAt(f, 0, 0.1)[0]).toBeCloseTo(2e-5, 8); });
+  it('ერთი მიმართულების დენები ერთმანეთს იზიდავს', () => { const a = item('wire', 0, 0, 0, { p: { current: 20 } }), b = item('wire', 5, 0, 0, { p: { current: 20 } }), f = G.mForce(G.magnetics([a, b]), a); expect(f.x).toBeCloseTo((2e-7 * 400 * 0.4) / 0.05, 6); expect(G.mForce(G.magnetics([a, { ...b, p: { current: -20 } }]), a).x).toBeLessThan(0); });
+  it('მაგნიტის ველი ჩრდილოეთ პოლუსიდან გამოდის და შორს 1/r³-ის პროპორციულია', () => { const f = G.magnetics([item('magnet', 0, 0)]); expect(G.bAt(f, 0.08, 0)[0]).toBeGreaterThan(1e-3); expect(G.bAt(f, 0.3, 0)[0] / G.bAt(f, 0.6, 0)[0]).toBeCloseTo(8.3, 0); });
+  it('საპირისპირო პოლუსები იზიდავს, ერთნაირი განიზიდავს და მაგნიტები თავად მოძრაობს', () => {
+    const a = item('magnet', -8, 0), b = item('magnet', 4.5, 0), run = (l: LabItem[]) => { for (let i = 0; i < 200; i++) l = G.slide(l, 0.03, l[0].uuid); return l[1]; }; expect(run([a, b]).x).toBeLessThan(3.2); const c = run([a, { ...b, rot: 180 }]); expect(Math.hypot(c.x + 8, c.z)).toBeGreaterThan(12);
+  });
+  it('რკინის ბურთულას ორივე პოლუსი იზიდავს', () => { const i = item('iron', 9, 0); for (const rot of [0, 180]) { const m = item('magnet', 0, 0, 0, { rot }); expect(G.mForce(G.magnetics([m, i]), i).x).toBeLessThan(-0.01); } });
+  it('კოჭაში ძაბვა მხოლოდ ნაკადის ცვლილებისას ჩნდება და სიჩქარესა და ხვიების რიცხვს მიჰყვება', () => {
+    const peak = (speed: number, turns: number) => { let l = [item('coil', 0, 0, 0, { p: { turns } }), item('magnet', -24, 0)]; const m = M.still(); m.coils[l[0].uuid] = { emf: 0, peak: 0, run: { id: l[1].uuid, at: -24, from: -24, speed, done: false } }; for (let t = 0; t < 48 / speed + 1; t += 0.004) l = M.advance(l, m, 0.004, false).items; expect(Math.abs(m.coils[l[0].uuid].emf)).toBeLessThan(1e-3); return Math.abs(m.coils[l[0].uuid].peak); };
+    const a = peak(20, 300); expect(a).toBeGreaterThan(0.02); expect(peak(40, 300) / a).toBeGreaterThan(1.75); expect(peak(20, 600) / a).toBeCloseTo(2, 1);
+  });
+  it('კომპასი დედამიწის ველს უჩვენებს, დენიან სადენთან კი გადაიხრება', () => { const c = item('compass', 5, 0), w = item('wire', 0, 0, 0, { p: { current: 0 } }), run = (l: LabItem[]) => { const m = M.still(); for (let i = 0; i < 600; i++) M.advance(l, m, 0.016, false); return m.needles[c.uuid].angle; }; expect(run([c, w])).toBeCloseTo(-90, 0); const d = item('compass', 0, 5), m = M.still(); for (let i = 0; i < 600; i++) M.advance([d, { ...w, p: { current: 10 } }], m, 0.016, false); expect(m.needles[d.uuid].angle).toBeCloseTo((-Math.atan(25 / 40) * 180) / Math.PI, 0); });
+  it('მაგნიტის ველის წირი ჩაკეტილია: სამხრეთ პოლუსზე ბრუნდება', () => { const q = item('magnet', 0, 0), l = G.bLines(G.magnetics([q]), [q], 14, [60, 35]); expect(l.length).toBeGreaterThan(8); expect(l.filter((x) => { const e = x[x.length - 1]; return Math.hypot(e[0] + 4.6, e[1]) < 2; }).length).toBeGreaterThan(5); });
+});
+
+describe('ხელსაწყოები', () => {
+  it('ელექტრონების კონის რადიუსი mv/eB-ია და e/m სწორად გამოდის', () => { const q = item('beam', 0, 0, 0, { p: { volt: 250, current: 1.5 } }), { r, b } = D.beam(q); expect(r).toBeGreaterThan(3); expect(r).toBeLessThan(6); expect((2 * 250) / (b * r * 0.01) ** 2).toBeCloseTo(1.7588e11, -9); expect(D.beamPath({ ...q, p: { volt: 150, current: 2 } }).closed).toBe(true); });
+  it('მაგნიტი სპილენძის მილში წამობით ვარდება, პლასტმასის მილში კი თავისუფლად', () => { const t = (p: Record<string, number>) => D.fallTime(item('pipe', 0, 0, 0, { p })); expect(t({ stuff: 3 })).toBeCloseTo(Math.sqrt(0.8 / 9.81), 2); expect(t({ stuff: 0, wall: 1.5 })).toBeGreaterThan(4); expect(t({ stuff: 0, wall: 3 }) / t({ stuff: 0, wall: 1.5 })).toBeCloseTo(2, 1); expect(t({ stuff: 0, wall: 1.5, slit: 1 })).toBeLessThan(1.2); });
+  it('წვეთის მუხტი შემაჩერებელი ძაბვითა და ვარდნის სიჩქარით ელემენტარული მუხტის ჯერადი გამოდის', () => { for (let i = 0; i < 40; i++) { const o = D.newDroplet(), v = -D.dropSpeed(o, 0); let a = 0, b = 700; for (let k = 0; k < 60; k++) { const m = (a + b) / 2; if (D.dropSpeed(o, m) < 0) a = m; else b = m; } expect(a).toBeLessThan(500); expect(D.dropCharge(v, a).q / D.E_CHARGE).toBeCloseTo(o.n, 4); } const q = [1, 2, 3, 5].map((n) => n * 1.6); expect(D.misfit(q, 1.6)).toBeLessThan(1e-9); expect(D.misfit(q, 2.2)).toBeGreaterThan(0.15); });
+});
+describe('შეერთებული მაგნიტები', () => { it('ერთმანეთს მიკრული წყვილი თავისით აღარ მოძრაობს', () => { let l = [item('magnet', -6, 0), item('magnet', 6, 3, 0, { rot: 30 })]; for (const dt of [0.016, 0.05]) { l = [item('magnet', -6, 0), item('magnet', 6, 3, 0, { rot: 30 })]; for (let i = 0; i < 200; i++) l = G.slide(l, dt); const a = l; expect(P.gap(l[0], l[1], false)).toBeLessThan(0.3); for (let i = 0; i < 400; i++) l = G.slide(l, dt); expect(Math.hypot(l[0].x - a[0].x, l[0].z - a[0].z)).toBeLessThan(0.05); expect(Math.hypot((l[0].x + l[1].x) / 2, (l[0].z + l[1].z) / 2 - 1.5)).toBeLessThan(4); } }); });

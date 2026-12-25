@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { newId } from '../model/uuid';
 import { labItems } from './items';
+import { isKind } from './records';
 import { TABLE, type LabItem, type LabProject, type Layers } from './types';
 
 const KEY = 'gonieri.lab';
-export const noLayers: Layers = { signs: true, forces: true, lines: false, levels: false, map: false, density: 16, strength: 0.7 };
+export const noLayers: Layers = { signs: true, forces: true, lines: false, levels: false, map: false, blines: false, filings: false, density: 16, strength: 0.7 };
 export const emptyLab = (): LabProject => ({ format: 'gonieri-lab', version: 1, uuid: newId(), title: 'ჩემი ცდა', items: [], marks: [], rows: [], layers: noLayers });
 
 /** ფაილის შემოწმება: უცნობ ან დაზიანებულ მონაცემს არ ვუშვებთ. */
@@ -15,13 +16,13 @@ export function parseLab(text: string): LabProject {
   const num = (v: unknown, a: number, b: number) => { if (typeof v !== 'number' || !Number.isFinite(v)) throw bad('მონაცემები დაზიანებულია.'); return Math.max(a, Math.min(b, v)); }, ids = new Set<string>();
   const items = j.items.map((q: any): LabItem => {
     if (!Object.hasOwn(labItems, String(q?.def))) throw bad(`უცნობი საგანი „${String(q?.def).slice(0, 40)}“.`); const uuid = String(q.uuid).slice(0, 60); if (ids.has(uuid)) throw bad('მონაცემები დაზიანებულია.'); ids.add(uuid);
-    return { uuid, def: q.def, x: num(q.x, -TABLE.w, TABLE.w), z: num(q.z, -TABLE.d, TABLE.d), rot: num(q.rot ?? 0, -360, 360), q: num(q.q ?? 0, -130, 130), ...(q.ground === true ? { ground: true } : {}), ...(q.def === 'particle' ? { speed: num(q.speed ?? 0, 0, 30) } : {}), ...(q.def === 'balance' ? { q2: num(q.q2 ?? 0, -20, 20), head: num(q.head ?? 0, 0, 720) } : {}) };
+    return { uuid, def: q.def, x: num(q.x, -TABLE.w, TABLE.w), z: num(q.z, -TABLE.d, TABLE.d), rot: num(q.rot ?? 0, -360, 360), q: num(q.q ?? 0, -130, 130), ...(q.ground === true ? { ground: true } : {}), ...(q.def === 'cage' && q.lift === true ? { lift: true } : {}), ...(q.p && labItems[q.def as LabItem['def']].params ? { p: Object.fromEntries(labItems[q.def as LabItem['def']].params!.filter((x) => q.p[x.key] !== undefined).map((x) => [x.key, num(q.p[x.key], x.min, x.max)])) } : {}), ...(q.def === 'particle' ? { speed: num(q.speed ?? 0, 0, 30) } : {}), ...(q.def === 'balance' ? { q2: num(q.q2 ?? 0, -20, 20), head: num(q.head ?? 0, 0, 720) } : {}) };
   });
   const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 200) : []), flag = (v: unknown) => v === true, l = j.layers ?? {};
   return { format: 'gonieri-lab', version: 1, uuid: String(j.uuid).slice(0, 60), title: String(j.title ?? 'ცდა').slice(0, 80), ...(typeof j.experiment === 'string' ? { experiment: j.experiment.slice(0, 40) } : {}), items,
     marks: list(j.marks).map((m: any) => ({ x: num(m?.x, -TABLE.w, TABLE.w), z: num(m?.z, -TABLE.d, TABLE.d), v: num(m?.v, -1e4, 1e4) })),
-    rows: list(j.rows).filter((r: any) => (r?.kind === 'balance' || r?.kind === 'sensor') && Array.isArray(r.values) && r.values.length === 3).map((r: any) => ({ kind: r.kind, values: r.values.map((v: unknown) => num(v, -1e6, 1e6)) })),
-    layers: { signs: l.signs !== false, forces: l.forces !== false, lines: flag(l.lines), levels: flag(l.levels), map: flag(l.map), density: num(l.density ?? 16, 6, 32), strength: num(l.strength ?? 0.7, 0.2, 1) } };
+    rows: list(j.rows).filter((r: any) => isKind(r?.kind) && Array.isArray(r.values) && r.values.length === 3).map((r: any) => ({ kind: r.kind, values: r.values.map((v: unknown) => num(v, -1e6, 1e6)) })),
+    layers: { signs: l.signs !== false, forces: l.forces !== false, lines: flag(l.lines), levels: flag(l.levels), map: flag(l.map), blines: flag(l.blines), filings: flag(l.filings), density: num(l.density ?? 16, 6, 32), strength: num(l.strength ?? 0.7, 0.2, 1) } };
 }
 const read = (): LabProject => { try { const s = localStorage.getItem(KEY); return s ? parseLab(s) : emptyLab(); } catch { return emptyLab(); } };
 
