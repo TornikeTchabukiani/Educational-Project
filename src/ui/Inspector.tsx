@@ -30,7 +30,7 @@ export function Control({ part, set }: { part: Part; set: (v: number) => void })
 /** მწარმოებლის მოდელი SPICE-ის გამოთვლისთვის. */
 function ModelField({ value, set }: { value: string; set(v: string): void }) {
   const [text, setText] = useState(value), ok = /^([A-Za-z][\w-]{0,40})?$/.test(text);
-  return <label className="field"><span>SPICE-ის მოდელი</span><input value={text} placeholder="მაგ. BC547" aria-invalid={!ok} onChange={(e) => setText(e.target.value.trim())} onBlur={() => ok && text !== value && set(text)} onKeyDown={(e) => { if (e.key === 'Enter' && ok) set(text); }} /><small className="fine">მხოლოდ SPICE-ის გამოთვლაში მოქმედებს. .model სტრიქონი დირექტივებში ჩასვით.</small></label>;
+  return <label className="field"><span>SPICE-ის მოდელი</span><input value={text} placeholder="მაგ. BC547" aria-invalid={!ok} onChange={(e) => setText(e.target.value.trim())} onBlur={() => ok && text !== value && set(text)} onKeyDown={(e) => { if (e.key === 'Enter' && ok) set(text); }} /><small className="fine">მოდელი მხოლოდ SPICE-ის გამოთვლაში გამოიყენება. .model სტრიქონი დირექტივების ველში ჩასვით.</small></label>;
 }
 
 export function Inspector(p: Props) {
@@ -43,14 +43,14 @@ export function Inspector(p: Props) {
   if (p.extra) return p.extra;
   if (!p.part) return p.sheet ? (
     <section className="panel"><h2>როგორ დავხატოთ</h2>
-      <ol><li>აირჩიეთ კომპონენტი მარცხნივ და დააჭირეთ სქემაზე.</li><li>სადენი ფეხიდან გასწიეთ მეორე ფეხამდე, ან დააჭირეთ „სადენს“.</li><li>დააჭირეთ „ჩართვას“.</li></ol>
-      <p>წითელი კვადრატი მიუერთებელ ფეხს ნიშნავს. R აბრუნებს, M სარკისებურად აბრუნებს, Delete შლის. ცარიელი ადგილის გაწევა ფურცელს ამოძრავებს, ბორბალი კი ადიდებს. Shift-ით გაწევა რამდენიმე ელემენტს მონიშნავს.</p>
+      <ol><li>კომპონენტი მარცხენა პანელში აირჩიეთ და შემდეგ სქემაზე დააჭირეთ.</li><li>სადენი ერთი ფეხიდან მეორემდე გასწიეთ ან ღილაკი „სადენი“ გამოიყენეთ.</li><li>ბოლოს ღილაკს „ჩართვა“ დააჭირეთ.</li></ol>
+      <p>წითელი კვადრატი მიუერთებელ ფეხს აღნიშნავს. R კომპონენტს აბრუნებს, M სარკისებურად აბრუნებს, Delete კი შლის. ცარიელი ადგილის გაწევით ფურცელი გადაადგილდება, მაუსის ბორბლით კი მასშტაბი იცვლება. Shift-ით გაწევისას რამდენიმე ელემენტი ერთდროულად მოინიშნება.</p>
       <p><Learn id={guides.workshop} text="სახელმძღვანელო" /></p>
     </section>
   ) : (
     <section className="panel"><h2>როგორ ავაწყოთ</h2>
-      <ol><li>გახსენით ჯგუფი მარცხნივ და გადმოიტანეთ კომპონენტი დაფაზე.</li><li>დააჭირეთ „სადენს“ და შეაერთეთ ორი ხვრელი.</li><li>დააჭირეთ „ჩართვას“.</li></ol>
-      <p>მიუახლოვეთ კურსორი ხვრელს: მწვანედ მონიშნული ხვრელები დაფის შიგნით ერთმანეთთანაა შეერთებული.</p>
+      <ol><li>მარცხენა პანელში ჯგუფი გახსენით და კომპონენტი დაფაზე გადმოიტანეთ.</li><li>ღილაკს „სადენი“ დააჭირეთ და ორი ხვრელი ერთმანეთთან შეაერთეთ.</li><li>ბოლოს ღილაკს „ჩართვა“ დააჭირეთ.</li></ol>
+      <p>ხვრელს კურსორი მიუახლოვეთ. მწვანედ ის ხვრელები მოინიშნება, რომლებიც დაფის შიგნით ერთმანეთთან არის შეერთებული.</p>
       <p className="row"><Learn id={guides.workshop} text="სახელოსნოს სახელმძღვანელო" /><Learn id={guides.board} text="როგორ მუშაობს დაფა" /></p>
     </section>
   );
@@ -59,7 +59,7 @@ export function Inspector(p: Props) {
   return (
     <section className="panel">
       <h2>{d.name} <small>{part.ref}</small></h2>
-      {p.broken && <p className="warn">კომპონენტი დაზიანებულია. სიმულაციის გაჩერების შემდეგ ახლით შეიცვლება.</p>}
+      {p.broken && <p className="warn">კომპონენტი დაზიანებულია. სიმულაციის გაჩერების შემდეგ ის ახლით შეიცვლება.</p>}
       <p>{d.description[level]}</p>
       <p><Learn id={d.article} /></p>
       <Control part={part} set={p.onControl} />
@@ -68,7 +68,7 @@ export function Inspector(p: Props) {
         {pins.length === 2 && ac(D?.uac, reading.v[pins[0].id] - reading.v[pins[1].id]) && <div><dt>ცვლადი ძაბვა (RMS)</dt><dd>{eng(D!.uac, 'V')}</dd></div>}
         {pins.length === 2 ? <div><dt>დენი</dt><dd>{eng(Math.abs(reading.i[pins[0].id]), 'A')}</dd></div> : pins.map((q) => <div key={q.id}><dt>{q.label}</dt><dd>{eng(reading.v[q.id], 'V')} · {eng(reading.i[q.id], 'A')}</dd></div>)}
         {pins.length === 2 && ac(D?.iac, reading.i[pins[0].id]) && <div><dt>ცვლადი დენი (RMS)</dt><dd>{eng(D!.iac, 'A')}</dd></div>}
-        {part.params.capacity !== undefined && -reading.i['+'] > 1e-6 && <div><dt>ეყოფა დაახლოებით</dt><dd>{lasts(part.params.capacity / -reading.i['+'])}</dd></div>}
+        {part.params.capacity !== undefined && -reading.i['+'] > 1e-6 && <div><dt>მუშაობის დრო დაახლოებით</dt><dd>{lasts(part.params.capacity / -reading.i['+'])}</dd></div>}
         <div><dt>{isSource(part.def) && reading.power < 0 ? 'გასცემს' : 'მოიხმარს'}</dt><dd>{eng(Math.abs(reading.power), 'W')}</dd></div>
         {level !== 'child' && d.limits.map((l) => { const v = l.value(reading, part.params), m = l.max(part.params); return v < m * 0.005 ? null : <div key={l.label} className={v > m * 1.02 ? 'over' : ''}><dt>დატვირთვა ({l.label.toLowerCase()})</dt><dd>{Math.round((v / m) * 100)}%</dd></div>; })}
       </dl>}
@@ -76,7 +76,7 @@ export function Inspector(p: Props) {
       {part.def === 'resistor' && <p className="bands" aria-hidden="true">{colorCode(part.params.resistance).map((c, i) => <i key={i} style={{ background: c }} />)}</p>}
       {level !== 'child' && <p className="fine">{pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id}${part.board[q.id] && !p.sheet ? ` (${part.board[q.id][0]})` : ''}`).join(', ')}.</>}{level === 'pro' && <><br />მოდელი: {trustLabel[d.trust]}. {d.source}.</>}</p>}
       {p.onModel && modelPins[part.def] && <ModelField key={part.uuid} value={part.model ?? ''} set={p.onModel} />}
-      {!p.running && !p.sheet && isSource(part.def) && <p className="fine">მოწყობილობა მაუსით გადააქვთ. სადენს შუაში მოჰკიდეთ და მოიღუნება.</p>}
+      {!p.running && !p.sheet && isSource(part.def) && <p className="fine">მოწყობილობა მაუსით გადაადგილდება. სადენის მოსაღუნად მას შუაში მოჰკიდეთ და გასწიეთ.</p>}
       {!p.running && <div className="row">{part.via && !p.sheet && <button onClick={p.onStraighten}>სადენების გასწორება</button>}{(p.sheet || d.place.kind !== 'leads') && <button onClick={p.onRotate} title="R">შემობრუნება</button>}{p.sheet && <button onClick={p.onMirror} title="M">სარკე</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
     </section>
   );

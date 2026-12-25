@@ -39,8 +39,8 @@ export const metersOf = (p: Project) => p.instruments.filter((q): q is Meter => 
 export function netlist(p: Project, o: NetlistOptions): { text: string; con: Connections } {
   const con = connections(p), node = (n: string) => (n === 'GND' ? '0' : n.replace(/[^A-Za-z0-9_]/g, '_'));
   const lines: string[] = [], models: string[] = [], sense: string[] = [], bad = o.directives.split('\n').find((l) => REFUSED.test(l));
-  if (bad) throw new Error(`დირექტივა „${bad.trim().slice(0, 40)}“ აქ არ მუშაობს. მოდელი პირდაპირ ჩასვით: .model ან .subckt.`);
-  if (!con.nets.some((n) => n.name === 'GND')) throw new Error('SPICE-ს ათვლის წერტილი სჭირდება. დაამატეთ მიწის სიმბოლო.');
+  if (bad) throw new Error(`დირექტივა „${bad.trim().slice(0, 40)}“ აქ არ მუშაობს. მოდელი პირდაპირ, .model ან .subckt სტრიქონის სახით ჩასვით.`);
+  if (!con.nets.some((n) => n.name === 'GND')) throw new Error('SPICE-ის გამოთვლას ათვლის წერტილი სჭირდება. სქემას მიწის სიმბოლო დაუმატეთ.');
   for (const part of p.parts) {
     const { ref } = part, pins = defOf(part.def).pins, net = (pin: string) => node(con.netOfPin(part.uuid, pin));
     const term = (n: string) => { if (n.startsWith('_')) return `${ref}${n}`; const i = pins.findIndex((q) => q.id === n); return o.sense && i < pins.length - 1 ? `${ref}_p${i}` : net(n); };
@@ -48,7 +48,7 @@ export function netlist(p: Project, o: NetlistOptions): { text: string; con: Con
     const own = part.model && modelPins[part.def];
     if (own) {
       const sub = new RegExp(`^\\s*\\.subckt\\s+${part.model!.replace(/[^\w-]/g, '')}\\s`, 'im').test(o.directives), nodes = own.pins.map(term);
-      if (!sub && !new RegExp(`^\\s*\\.model\\s+${part.model!.replace(/[^\w-]/g, '')}[\\s(]`, 'im').test(o.directives)) throw new Error(`${ref}: მოდელი „${part.model}“ დირექტივებში არ წერია. ჩასვით .model ან .subckt სტრიქონი.`);
+      if (!sub && !new RegExp(`^\\s*\\.model\\s+${part.model!.replace(/[^\w-]/g, '')}[\\s(]`, 'im').test(o.directives)) throw new Error(`${ref}: მოდელი „${part.model}“ დირექტივებში არ არის. შესაბამისი .model ან .subckt სტრიქონი ჩასვით.`);
       lines.push(sub ? `X${ref} ${nodes.join(' ')} ${part.model}` : `${named(own.letter, ref, 0)} ${[...nodes, ...(own.letter === 'M' ? [nodes[2]] : [])].join(' ')} ${part.model}${own.letter === 'M' ? ' W=100u L=100u' : ''}`);
       continue;
     }

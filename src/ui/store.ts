@@ -36,7 +36,7 @@ export function parseProject(text: string): Project {
   let j: Partial<Project>;
   try { j = migrate(JSON.parse(text)); } catch { throw bad('ეს პროექტის ფაილი არ არის.'); }
   if (j?.format !== 'electro-project' || !Array.isArray(j.parts) || !Array.isArray(j.jumpers)) throw bad('ეს პროექტის ფაილი არ არის.');
-  if (j.version !== 2) throw bad('ის პროგრამის უფრო ახალ ვერსიაშია შექმნილი.');
+  if (j.version !== 2) throw bad('ფაილი პროგრამის უფრო ახალ ვერსიაშია შექმნილი.');
   if (j.parts.length > 300 || j.jumpers.length > 400) throw bad('ძალიან ბევრი კომპონენტია.');
   const used = new Set<string>(), ids = new Set<string>();
   const id = (v: unknown) => { const s = String(v); if (typeof v !== 'string' || ids.has(s)) throw bad('კომპონენტების ნომრები დაზიანებულია.'); ids.add(s); return s; };

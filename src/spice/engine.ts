@@ -16,8 +16,8 @@ export class SpiceError extends Error { constructor(message: string, readonly lo
 /** ყველაზე ხშირი შეცდომები გასაგებ ენაზე. */
 function explain(errors: string[], info: string): string {
   const all = `${errors.join('\n')}\n${info}`;
-  if (/singular matrix/i.test(all)) return 'წრედს ერთი პასუხი არ აქვს (singular matrix). შეამოწმეთ, წყაროები ერთმანეთს ხომ არ ეწინააღმდეგება და ყველა ნაწილს აქვს თუ არა გზა მიწამდე. თუ კონდენსატორები დაუმუხტავად ითვლება, ეს პარამეტრიც გამორთეთ.';
-  if (/timestep too small/i.test(all)) return 'დროის ბიჯი ძალიან შემცირდა (timestep too small). შეამცირეთ მაქსიმალური ბიჯი ან წრედის მკვეთრ ნაწილებს მცირე ტევადობა დაუმატეთ.';
+  if (/singular matrix/i.test(all)) return 'წრედს ცალსახა ამონახსნი არ აქვს (singular matrix). შეამოწმეთ, წყაროები ერთმანეთს ხომ არ ეწინააღმდეგება და ყველა ნაწილი მიწასთან არის თუ არა დაკავშირებული. თუ გამოთვლა დაუმუხტავი კონდენსატორებით იწყება, ეს პარამეტრიც გამორთეთ.';
+  if (/timestep too small/i.test(all)) return 'დროის ბიჯი ძალიან შემცირდა (timestep too small). მაქსიმალური ბიჯი შეამცირეთ ან წრედის იმ ნაწილებს, სადაც ძაბვა მკვეთრად იცვლება, მცირე ტევადობა დაუმატეთ.';
   const line = errors.find((l) => /unknown|error|can't|undefined|not found/i.test(l) && l.trim())?.trim();
   return line ? `ngspice: ${line}` : 'ngspice-მა წრედი ვერ გამოთვალა. დეტალები ჟურნალშია.';
 }
@@ -39,9 +39,9 @@ function worker(url: string): Promise<Runner> {
   const code = `importScripts(${JSON.stringify(url)});const s=new self[${JSON.stringify(KEY)}].Simulation();const up=s.start();up.then(()=>postMessage('ready'));onmessage=async(e)=>{await up;s.setNetList(e.data);const result=await s.runSim();postMessage({result,info:s.getInfo(),errors:s.getError()})};`;
   const w = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
   return new Promise((done, fail) => {
-    w.onerror = () => { ready = undefined; fail(new Error(`ვერ ჩაიტვირთა ${FILE}. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.`)); };
+    w.onerror = () => { ready = undefined; fail(new Error(`ფაილი ${FILE} ვერ ჩაიტვირთა. ინტერნეტთან კავშირი შეამოწმეთ და თავიდან სცადეთ.`)); };
     w.onmessage = () => done({
-      run: (text) => new Promise((ok, no) => { w.onmessage = (e) => ok(e.data as Reply); w.onerror = () => { ready = undefined; no(new Error('ngspice მოულოდნელად გაჩერდა. სცადეთ თავიდან.')); }; abort = () => { w.terminate(); ready = undefined; no(new Error('გამოთვლა შეწყდა.')); }; w.postMessage(text); }),
+      run: (text) => new Promise((ok, no) => { w.onmessage = (e) => ok(e.data as Reply); w.onerror = () => { ready = undefined; no(new Error('ngspice მოულოდნელად გაჩერდა. თავიდან სცადეთ.')); }; abort = () => { w.terminate(); ready = undefined; no(new Error('გამოთვლა შეწყდა.')); }; w.postMessage(text); }),
       stop: () => abort?.(),
     });
     let abort: (() => void) | undefined;
@@ -50,7 +50,7 @@ function worker(url: string): Promise<Runner> {
 function script(url: string): Promise<Runner> {
   return new Promise((done, fail) => {
     const s = document.createElement('script'); s.src = url;
-    s.onerror = () => { ready = undefined; s.remove(); fail(new Error(`ვერ მოიძებნა ${FILE}. ეს ფაილი simulator.html-ის გვერდით, იმავე საქაღალდეში უნდა იდოს.`)); };
+    s.onerror = () => { ready = undefined; s.remove(); fail(new Error(`ფაილი ${FILE} ვერ მოიძებნა. ის simulator.html-ის გვერდით, იმავე საქაღალდეში უნდა იყოს მოთავსებული.`)); };
     s.onload = async () => { const sim = new (window as unknown as Record<string, { Simulation: new () => NgSimulation }>)[KEY].Simulation(); await sim.start(); done({ run: (text) => runOn(sim, text) }); };
     document.head.append(s);
   });

@@ -49,7 +49,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   };
   return (
     <div className="liveboard">
-      <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკა ვერ ჩაირთო.</p>}<div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>
+      <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა.</p>}<div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>
       {scope && <div className="livescope">{snap && snap.trace.t.length > 1 ? <ScopeScreen scope={scope} trace={snap.trace} hold={false} /> : <div className="screen off">სიგნალს ველოდებით</div>}</div>}
       <div className="under">
         <div className="knobs">{children}{controls.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div>

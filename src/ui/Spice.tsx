@@ -33,7 +33,7 @@ export function Spice({ project, edit, picking, pick, onTags, onClose, save }: P
   const variants = (): { label: string; project: Project }[] => {
     if (!sweep || !sweepPart) return [{ label: '', project: view }];
     const def = defOf(sweepPart.def).params.find((q) => q.key === sweep.key); if (!def) return [{ label: '', project: view }];
-    const list = parseList(sweep.values); if (!list.length) throw new Error('ჩაწერეთ გადასარჩევი მნიშვნელობები, მაგალითად 1k 2.2k 4.7k.'); if (list.length > 12) throw new Error('ერთდროულად 12 მნიშვნელობაზე მეტი არ ითვლება.');
+    const list = parseList(sweep.values); if (!list.length) throw new Error('გადასარჩევი მნიშვნელობები ჩაწერეთ, მაგალითად 1k 2.2k 4.7k.'); if (list.length > 12) throw new Error('ერთდროულად მაქსიმუმ 12 მნიშვნელობის გამოთვლაა შესაძლებელი.');
     return list.map((v) => { if (v < def.min || v > def.max) throw new Error(`${sweepPart.ref}: დასაშვებია ${eng(def.min, def.unit)}-დან ${eng(def.max, def.unit)}-მდე.`); return { label: `${sweepPart.ref} = ${eng(v, def.unit)}`, project: { ...view, parts: view.parts.map((q) => (q.uuid === sweepPart.uuid ? { ...q, params: { ...q.params, [sweep.key]: v } } : q)) } }; });
   };
   const go = async () => {
@@ -41,16 +41,16 @@ export function Spice({ project, edit, picking, pick, onTags, onClose, save }: P
     try {
       if (!view.parts.length) throw new Error('სქემა ცარიელია.');
       if (!ownAnalysis(setup.directives)) {
-        if (a.k === 'tran' && (a.stop - a.start) / a.step > LIMIT) throw new Error('ძალიან ბევრი წერტილია. გაზარდეთ ბიჯი ან შეამცირეთ დრო.');
+        if (a.k === 'tran' && (a.stop - a.start) / a.step > LIMIT) throw new Error('წერტილების რაოდენობა ძალიან დიდია. ბიჯი გაზარდეთ ან დრო შეამცირეთ.');
         if (a.k === 'tran' && a.start >= a.stop) throw new Error('დასაწყისი დასასრულზე ადრე უნდა იყოს.');
         if (a.k === 'ac' && a.from >= a.to) throw new Error('საწყისი სიხშირე საბოლოოზე ნაკლები უნდა იყოს.');
-        if (a.k === 'dc') { if (!sources.some((q) => q.uuid === a.part)) throw new Error('აირჩიეთ წყარო, რომლის ძაბვაც უნდა შეიცვალოს.'); if (a.from >= a.to || (a.to - a.from) / a.step > LIMIT) throw new Error('შეამოწმეთ ძაბვის დიაპაზონი და ბიჯი.'); }
-        if (a.k === 'ac' && !view.parts.some((q) => q.def === 'generator' || q.def === 'microphone')) throw new Error('სიხშირულ ანალიზს სიგნალის გენერატორი სჭირდება.');
+        if (a.k === 'dc') { if (!sources.some((q) => q.uuid === a.part)) throw new Error('ის წყარო აირჩიეთ, რომლის ძაბვაც უნდა შეიცვალოს.'); if (a.from >= a.to || (a.to - a.from) / a.step > LIMIT) throw new Error('ძაბვის დიაპაზონი და ბიჯი შეამოწმეთ.'); }
+        if (a.k === 'ac' && !view.parts.some((q) => q.def === 'generator' || q.def === 'microphone')) throw new Error('სიხშირული ანალიზისთვის წრედში სიგნალის გენერატორია საჭირო.');
       }
       const runs: Result['runs'] = [];
       for (const q of variants()) { const run = await simulate(netlist(q.project, { analysis: a, directives: setup.directives, sense: true }).text); if (!alive.current) return; runs.push({ ...q, run }); }
       setResult({ runs, stale: stamp }); setLog(runs.map((r) => (r.label ? `=== ${r.label} ===\n` : '') + r.run.log).join('\n\n')); setTab('plot');
-      const cut = runs.find((q) => q.run.cut); if (cut) setError(`გამოთვლა ბოლომდე ვერ მივიდა, გრაფიკი არასრულია. ${cut.run.cut}`);
+      const cut = runs.find((q) => q.run.cut); if (cut) setError(`გამოთვლა ბოლომდე ვერ შესრულდა, ამიტომ გრაფიკი არასრულია. ${cut.run.cut}`);
       const r = runs[0].run; if (r.xKind === 'none') { const con = connections(view); onTags(new Map(con.nets.flatMap((n) => { const v = r.re.get(`v(${n.name.toLowerCase()})`)?.[0]; return v === undefined ? [] : [[n.name, eng(Math.abs(v) < 1e-9 ? 0 : v, 'V')] as [string, string]]; }))); } else if (!setup.traces.length) pick(true);
     } catch (e) { if (alive.current) { setError((e as Error).message); if (e instanceof SpiceError) setLog(e.log); } }
     if (alive.current) setBusy(false);
@@ -88,11 +88,11 @@ export function Spice({ project, edit, picking, pick, onTags, onClose, save }: P
         <div className="setup">
           {a.k === 'tran' && <><ParamField def={field('დასასრული', 's', 1e-9, 1e4)} value={a.stop} set={(stop) => analysis({ ...a, stop, step: stop / 1000 })} /><ParamField def={field('მაქსიმალური ბიჯი', 's', 1e-12, 1e3)} value={a.step} set={(step) => analysis({ ...a, step })} /><ParamField def={field('შედეგის დასაწყისი', 's', 0, 1e4)} value={a.start} set={(start) => analysis({ ...a, start })} />
             <label className="check"><input type="checkbox" checked={a.zero} onChange={(e) => analysis({ ...a, zero: e.target.checked })} /> დაუმუხტავი კონდენსატორებით</label></>}
-          {a.k === 'ac' && <><ParamField def={field('საწყისი სიხშირე', 'Hz', 1e-3, 1e9)} value={a.from} set={(from) => analysis({ ...a, from })} /><ParamField def={field('საბოლოო სიხშირე', 'Hz', 1e-2, 1e10)} value={a.to} set={(to) => analysis({ ...a, to })} /><ParamField def={field('წერტილი დეკადაზე', '', 5, 500)} value={a.points} set={(points) => analysis({ ...a, points: Math.round(points) })} /><p className="fine">გენერატორის ამპლიტუდა აქ 1 V-ად ითვლება, ამიტომ V(OUT) პირდაპირ გადაცემის კოეფიციენტია.</p></>}
+          {a.k === 'ac' && <><ParamField def={field('საწყისი სიხშირე', 'Hz', 1e-3, 1e9)} value={a.from} set={(from) => analysis({ ...a, from })} /><ParamField def={field('საბოლოო სიხშირე', 'Hz', 1e-2, 1e10)} value={a.to} set={(to) => analysis({ ...a, to })} /><ParamField def={field('წერტილი დეკადაზე', '', 5, 500)} value={a.points} set={(points) => analysis({ ...a, points: Math.round(points) })} /><p className="fine">გენერატორის ამპლიტუდა აქ 1 V-ად ითვლება, ამიტომ V(OUT) გადაცემის კოეფიციენტის ტოლია.</p></>}
           {a.k === 'dc' && <><label className="field"><span>წყარო</span><select value={a.part} onChange={(e) => analysis({ ...a, part: e.target.value })}><option value="">აირჩიეთ</option>{sources.map((q) => <option key={q.uuid} value={q.uuid}>{q.ref}</option>)}</select></label><ParamField def={field('საწყისი ძაბვა', 'V', -1000, 1000)} value={a.from} set={(from) => analysis({ ...a, from })} /><ParamField def={field('საბოლოო ძაბვა', 'V', -1000, 1000)} value={a.to} set={(to) => analysis({ ...a, to })} /><ParamField def={field('ბიჯი', 'V', 1e-6, 100)} value={a.step} set={(step) => analysis({ ...a, step })} /></>}
           <label className="field"><span>პარამეტრის გადარჩევა</span><select value={sweepPart ? sweep!.part : ''} onChange={(e) => { const q = view.parts.find((x) => x.uuid === e.target.value); set({ sweep: q ? { part: q.uuid, key: swept(q)[0].key, values: [0.5, 1, 2].map((k) => eng(q.params[swept(q)[0].key] * k, '').trim()).join(', ') } : undefined }); }}><option value="">არ არის</option>{view.parts.filter((q) => swept(q).length).map((q) => <option key={q.uuid} value={q.uuid}>{q.ref}</option>)}</select></label>
           {sweepPart && sweep && <>{swept(sweepPart).length > 1 && <select aria-label="პარამეტრი" value={sweep.key} onChange={(e) => set({ sweep: { ...sweep, key: e.target.value } })}>{swept(sweepPart).map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</select>}<label className="field"><span>მნიშვნელობები</span><input value={sweep.values} onChange={(e) => set({ sweep: { ...sweep, values: e.target.value.slice(0, 200) } })} /></label></>}
-          {ownAnalysis(setup.directives) && <p className="fine">ანალიზი დირექტივებში წერია, ამიტომ აქაური პარამეტრები არ გამოიყენება.</p>}
+          {ownAnalysis(setup.directives) && <p className="fine">ანალიზი დირექტივებში არის მითითებული, ამიტომ აქაური პარამეტრები არ გამოიყენება.</p>}
         </div>
         <div className="output">
           {error && <p className="warn" role="alert">{error}</p>}
@@ -104,15 +104,15 @@ export function Spice({ project, edit, picking, pick, onTags, onClose, save }: P
               {!!curves.lines.length && first?.x && <button onClick={csv}>CSV</button>}</div>}
             {wrong && <p className="warn">{wrong}</p>}
             {!!setup.traces.length && (first ? first.xKind !== 'none' : a.k !== 'op') && <div className="tracelist">{setup.traces.map((t) => <span key={t} className={curves.bad.has(t) ? 'bad' : ''} title={curves.bad.get(t)}>{t}<button aria-label={`${t}: მოშორება`} onClick={() => set({ traces: setup.traces.filter((x) => x !== t) })}>×</button></span>)}</div>}
-            {result && result.stale !== stamp && <p className="fine">სქემა ან ანალიზი შეიცვალა. შედეგის გასაახლებლად ხელახლა გამოთვალეთ.</p>}
-            {!result ? <p className="hintbox">დააჭირეთ „გამოთვლას“, შემდეგ სქემაზე სადენს (ძაბვა) ან კომპონენტს (დენი), და მრუდი აქ გამოჩნდება. პირველად ngspice-ის ჩატვირთვას რამდენიმე წამი სჭირდება.</p>
+            {result && result.stale !== stamp && <p className="fine">სქემა ან ანალიზი შეიცვალა. შედეგის განახლებისთვის გამოთვლა თავიდან შეასრულეთ.</p>}
+            {!result ? <p className="hintbox">ჯერ ღილაკს „გამოთვლა“ დააჭირეთ, შემდეგ კი სქემაზე სადენი (ძაბვისთვის) ან კომპონენტი (დენისთვის) აირჩიეთ და შესაბამისი მრუდი აქ გამოჩნდება. პირველად ngspice-ის ჩატვირთვას რამდენიმე წამი სჭირდება.</p>
               : first!.xKind === 'none' ? <OpTable result={result} />
               : curves.lines.length ? <Plot lines={curves.lines} xUnit={{ time: 's', frequency: 'Hz', sweep: 'V', none: '' }[first!.xKind]} xName={{ time: 'დრო', frequency: 'სიხშირე', sweep: 'წყაროს ძაბვა', none: '' }[first!.xKind]} xLog={first!.xKind === 'frequency'} />
-              : <p className="hintbox">გამოთვლა დასრულდა. დააჭირეთ სქემაზე სადენს ან კომპონენტს, რომლის მრუდიც გაინტერესებთ.</p>}</>}
+              : <p className="hintbox">გამოთვლა დასრულდა. სქემაზე ის სადენი ან კომპონენტი აირჩიეთ, რომლის მრუდიც გაინტერესებთ.</p>}</>}
           {tab === 'text' && <><textarea aria-label="SPICE-ის დირექტივები" spellCheck={false} value={setup.directives} placeholder={'.model BC547 NPN(IS=7e-15 BF=375 VAF=69)\n.meas tran umax MAX V(OUT)\n.ic V(OUT)=0'} onChange={(e) => set({ directives: e.target.value.slice(0, 20000) })} />
-            <p className="fine">აქ ჩასვით მწარმოებლის .model ან .subckt, .meas, .ic, .options და სხვა სტრიქონები. მოდელის სახელი შემდეგ კომპონენტის პანელში მიუთითეთ. .meas-ის პასუხი ჟურნალში იწერება. ცოცხალი სიმულაცია ამ სტრიქონებს არ იყენებს.</p></>}
+            <p className="fine">აქ მწარმოებლის .model ან .subckt, ასევე .meas, .ic, .options და სხვა სტრიქონები ჩასვით. მოდელის სახელი შემდეგ კომპონენტის პანელში მიუთითეთ. .meas-ის შედეგი ჟურნალში იწერება. ცოცხალი სიმულაცია ამ სტრიქონებს არ ითვალისწინებს.</p></>}
           {tab === 'net' && <><div className="traces"><button onClick={() => void navigator.clipboard?.writeText(text)}>კოპირება</button><button onClick={() => save('circuit.cir', text)}>.cir ფაილი</button></div><pre>{text}</pre></>}
-          {tab === 'log' && <pre>{log || 'ჟურნალი ცარიელია: ჯერ არაფერი გამოთვლილა.'}</pre>}
+          {tab === 'log' && <pre>{log || 'ჟურნალი ცარიელია, რადგან გამოთვლა ჯერ არ შესრულებულა.'}</pre>}
         </div>
       </div>
     </section>

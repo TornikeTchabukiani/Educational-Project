@@ -129,7 +129,7 @@ export function Workshop() {
     const q = p.parts.find((x) => x.uuid === id); if (!q || !onBoard(q)) return;
     let board: Part['board'] | undefined = q.board;
     for (let i = 0; i < 3; i++) { board = board && rotate(defOf(q.def), board); if (board && fits(p, defOf(q.def), board, id)) return setPart(q.uuid, { board }); }
-    setMessage('აქ არ ტრიალდება: ხვრელები დაკავებულია ან ფეხები ვერ სწვდება.');
+    setMessage('ამ ადგილას კომპონენტის შემობრუნება ვერ ხერხდება, რადგან ხვრელები დაკავებულია ან ფეხები ვერ სწვდება.');
   }, [setPart]);
 
   const spin = useRef(turn); spin.current = turn;
@@ -159,7 +159,7 @@ export function Workshop() {
       const t = live.current.tool; if (t.k !== 'place') return false;
       if (isSource(t.def)) { addSource.current(t.def, t.id); return true; }
       const h = S()?.holeAt(x, y, 4), c = h && candidate(t.def, h, t.rot);
-      if (!c?.ok) { setMessage('აქ არ ეტევა. აირჩიეთ თავისუფალი ხვრელები.'); return false; }
+      if (!c?.ok) { setMessage('კომპონენტი აქ არ ეტევა. თავისუფალი ხვრელები აირჩიეთ.'); return false; }
       const p = store.get().project, d = defOf(t.def), uuid = t.id ?? newId();
       if (t.id) store.edit({ ...p, parts: p.parts.map((q) => (q.uuid === t.id ? { ...q, board: c.board } : q)) });
       else store.edit({ ...p, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), board: c.board }] });
@@ -179,7 +179,7 @@ export function Workshop() {
       if (!q) { setTool({ k: 'select' }); return false; }
       if (a.side === 'clamp') {
         const part = live.current.project.parts.find((x) => x.uuid === item);
-        if (!part || q.kind !== 'scope') { setMessage('დააჭირეთ კომპონენტს, რომლის დენიც გაინტერესებთ.'); return false; }
+        if (!part || q.kind !== 'scope') { setMessage('ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.'); return false; }
         setInstruments(list.map((x) => (x === q ? { ...q, channels: q.channels.map((c) => (c.id === a.channel ? { ...c, part: part.uuid } : c)) } : x)));
         setTool({ k: 'select' }); return true;
       }
@@ -213,7 +213,7 @@ export function Workshop() {
       if (t.k === 'wire') {
         if (!hole) return;
         own();
-        if (!t.from) { if (free(hole.id)) setTool({ k: 'wire', from: hole.id, via: [] }); else setMessage(`ხვრელი ${hole.id} დაკავებულია. აირჩიეთ სხვა იმავე ზოლში.`); }
+        if (!t.from) { if (free(hole.id)) setTool({ k: 'wire', from: hole.id, via: [] }); else setMessage(`ხვრელი ${hole.id} დაკავებულია. იმავე ზოლში სხვა ხვრელი აირჩიეთ.`); }
         return;
       }
       const close = s.holeAt(e.clientX, e.clientY, 1)?.id;
@@ -328,7 +328,7 @@ export function Workshop() {
       if (d) {
         s.ghost();
         if (d.next) { const p = store.get().project; if ('color' in d.next) { const n = d.next as Jumper; store.edit({ ...p, jumpers: p.jumpers.map((j) => (j.uuid === n.uuid ? n : j)) }); } else setPart(d.id, { board: d.next as Part['board'] }); }
-        else if (d.k === 'leg' || d.moved) setMessage('იქ არ ეტევა: ხვრელი დაკავებულია ან ფეხები ვერ სწვდება.');
+        else if (d.k === 'leg' || d.moved) setMessage('კომპონენტი იქ არ ეტევა, რადგან ხვრელი დაკავებულია ან ფეხები ვერ სწვდება.');
         return;
       }
       if (e.target !== s.canvas || e.button !== 0) return;
@@ -341,7 +341,7 @@ export function Workshop() {
           setTool({ ...t, via: [...t.via, alignBend(at, [t.via.at(-1) ?? flat(t.from)])] }); return;
         }
         if (hole.id === t.from) return;
-        if (!free(hole.id)) return setMessage(`ხვრელი ${hole.id} დაკავებულია. აირჩიეთ სხვა იმავე ზოლში.`);
+        if (!free(hole.id)) return setMessage(`ხვრელი ${hole.id} დაკავებულია. იმავე ზოლში სხვა ხვრელი აირჩიეთ.`);
         const p = store.get().project; store.edit({ ...p, jumpers: [...p.jumpers, newJumper(t.from, hole.id, wireColor(t.from, hole.id), t.via)] });
         setTool({ k: 'wire', via: [] }); s.ghost(); setMessage('');
       }
@@ -371,39 +371,39 @@ export function Workshop() {
   const kicad = () => {
     const files = toKicad(project, 'circuit');
     save('circuit-kicad.zip', zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [`circuit/${k}`, strToU8(v)]))) as BlobPart, 'application/zip');
-    setMessage('KiCad-ის პროექტი ჩამოიტვირთა. ამოიღეთ საქაღალდე ZIP-იდან და გახსენით circuit.kicad_pro.');
+    setMessage('KiCad-ის პროექტი ჩამოიტვირთა. საქაღალდე ZIP არქივიდან ამოიღეთ და ფაილი circuit.kicad_pro გახსენით.');
   };
   /** შუპის ან მომჭერის დადება სქემაზე. */
   const aimSheet = (at?: string, item?: string) => {
     const t = live.current.tool; if (t.k !== 'probe') return; const a = t.aim, list = store.get().project.instruments, q = list.find((x) => x.uuid === a.id); if (q?.kind !== 'scope') return setTool({ k: 'select' });
-    if (a.side === 'clamp' ? !item : !at) return setMessage(a.side === 'clamp' ? 'დააჭირეთ კომპონენტს.' : 'დააჭირეთ სადენს ან ფეხს.');
+    if (a.side === 'clamp' ? !item : !at) return setMessage(a.side === 'clamp' ? 'კომპონენტს დააჭირეთ.' : 'სადენს ან ფეხს დააჭირეთ.');
     setInstruments(list.map((x) => (x === q ? { ...q, channels: q.channels.map((c) => (c.id !== a.channel ? c : a.side === 'clamp' ? { ...c, part: item } : { ...c, [a.side === 'red' ? 'sred' : 'sblack']: at })) } : x))); setMessage('');
     setTool(a.side === 'red' && !q.channels.find((c) => c.id === a.channel)?.sblack ? { k: 'probe', aim: { ...a, side: 'black' } } : { k: 'select' });
   };
   const missing = project.parts.filter((q) => (drawing ? !q.sch : !onBoard(q)));
   const meterSel = project.instruments.find((q): q is Meter => q.kind === 'meter' && q.uuid === selected && !!q.sch), labelSel = drawn.labels.find((l) => l.uuid === selected);
   const placing = !running && (tool.k === 'place' || tool.k === 'meter' || tool.k === 'ground') ? <PlacingPanel tool={tool} sheet={drawing} part={tool.k === 'place' ? project.parts.find((q) => q.uuid === tool.id) : undefined} onRotate={turn} onMirror={mirror} onCancel={() => setTool({ k: 'select' })} /> : undefined;
-  const extra = placing ?? (!drawing || part || jumper || running ? undefined : chosen.length > 1 ? <SheetPanel title={`მონიშნულია: ${chosen.length}`} text="მონიშნული ელემენტები ერთად გადააქვთ." onRemove={() => remove()} />
-    : meterSel ? <SheetPanel learn={guides.meter} title="მულტიმეტრი" text="ვოლტმეტრი პარალელურად ერთვება, ამპერმეტრი მიმდევრობით. რეჟიმს ქვემოთ ცვლით." onRotate={turn} onRemove={() => remove()} />
+  const extra = placing ?? (!drawing || part || jumper || running ? undefined : chosen.length > 1 ? <SheetPanel title={`მონიშნულია: ${chosen.length}`} text="მონიშნული ელემენტები ერთად გადაადგილდება." onRemove={() => remove()} />
+    : meterSel ? <SheetPanel learn={guides.meter} title="მულტიმეტრი" text="ვოლტმეტრი პარალელურად ირთვება, ამპერმეტრი კი მიმდევრობით. რეჟიმის შეცვლა ქვემოთ შეგიძლიათ." onRotate={turn} onRemove={() => remove()} />
     : labelSel ? <LabelPanel key={labelSel.uuid} text={labelSel.text} set={(text) => store.edit({ ...project, schematic: { ...drawn, labels: drawn.labels.map((l) => (l === labelSel ? { ...l, text } : l)) } })} onRemove={() => remove()} />
     : drawn.wires.some((w) => w.uuid === selected) ? <SheetPanel title="სადენი" text={`კვანძი: ${spotName(project, `@${drawn.wires.find((w) => w.uuid === selected)!.from.join()}`)}. სადენის გაწევა მას პარალელურად გადაიტანს.`} onRemove={() => remove()} />
-    : drawn.grounds.some((g) => g.uuid === selected) ? <SheetPanel learn={guides.ground} title="მიწა" onRotate={turn} text="ამ წერტილის ძაბვა 0 V-ია და სხვა ძაბვები მისგან ითვლება. ყველა მიწის ნიშანი ერთმანეთთან შეერთებულია." onRemove={() => remove()} /> : undefined);
+    : drawn.grounds.some((g) => g.uuid === selected) ? <SheetPanel learn={guides.ground} title="მიწა" onRotate={turn} text="ამ წერტილის პოტენციალი 0 V-ია და სხვა ძაბვები მის მიმართ აითვლება. მიწის ყველა ნიშანი ერთმანეთთან შეერთებულია." onRemove={() => remove()} /> : undefined);
   const failure = snap?.failures.at(-1), supply = view3d.parts.find((q) => snap?.limiting.has(q.uuid)), out = supply && snap?.readings.get(supply.uuid);
   const shorted = !!supply && !!out && out.v['+'] - out.v['-'] < Math.min(0.3, supply.params.voltage * 0.1);
-  const status = snap?.stuck ? 'ამ წრედის გამოთვლა ვერ მოხერხდა. გააჩერეთ, შეამოწმეთ მნიშვნელობები და სცადეთ თავიდან.'
-    : shorted ? `მოკლე ჩართვა! კვების ბლოკი დენს ${eng(supply!.params.current, 'A')}-ზე ზღუდავს და ძაბვა თითქმის ნულამდე დაეცა. შეამოწმეთ, პლიუსი და მინუსი პირდაპირ ხომ არ არის შეერთებული.`
+  const status = snap?.stuck ? 'ამ წრედის გამოთვლა ვერ მოხერხდა. სიმულაცია გააჩერეთ, მნიშვნელობები შეამოწმეთ და თავიდან სცადეთ.'
+    : shorted ? `მოკლე ჩართვა! კვების ბლოკი დენს ${eng(supply!.params.current, 'A')}-ზე ზღუდავს, ამიტომ ძაბვა თითქმის ნულამდე დაეცა. შეამოწმეთ, პლიუსი და მინუსი ერთმანეთთან პირდაპირ ხომ არ არის შეერთებული.`
     : failure ? `${failure.ref} დაზიანდა. ${failure.label}: ${eng(failure.value, failure.unit)}, დასაშვებია ${eng(failure.max, failure.unit)}. ${failure.fix}`
     : snap?.warnings[0] ? `${snap.warnings[0].ref} გადატვირთულია. ${snap.warnings[0].label}: ${eng(snap.warnings[0].value, snap.warnings[0].unit)}, დასაშვებია ${eng(snap.warnings[0].max, snap.warnings[0].unit)}.` : supply ? `კვების ბლოკი დენს ${eng(supply!.params.current, 'A')}-ზე ზღუდავს (CC), ამიტომ ძაბვა დაყენებულზე დაბალია.`
-    : snap && snap.pace < 0.8 ? `ეს სიხშირე რეალურ დროში ვერ ითვლება: სიმულაცია დაახლოებით ${Math.max(2, Math.round(1 / Math.max(snap.pace, 0.001)))}-ჯერ უფრო ნელა მიდის. აირჩიეთ შენელებული სიჩქარე.` : '';
-  const guide = tool.k === 'trace' ? '' : tool.k === 'ground' ? 'დააჭირეთ წერტილს, რომელიც 0 V უნდა იყოს.' : tool.k === 'label' ? 'დააჭირეთ სადენს ან ფეხს, რომელსაც სახელს არქმევთ. ერთნაირი სახელები ერთმანეთთან შეერთებულია.' : tool.k === 'meter' ? 'დააჭირეთ სქემაზე, სადაც მულტიმეტრი უნდა დადგეს. R აბრუნებს.'
-    : drawing && tool.k === 'place' ? 'დააჭირეთ სქემაზე, სადაც კომპონენტი უნდა დადგეს. R აბრუნებს, M სარკისებურად აბრუნებს, Esc აუქმებს.' : drawing && tool.k === 'wire' ? 'დააჭირეთ დასაწყისს, შემდეგ მოღუნვის ადგილებს და ბოლოს ფეხს ან სადენს. Enter ამთავრებს.' : drawing && tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'დააჭირეთ კომპონენტს, რომლის დენიც გაინტერესებთ.' : `დააჭირეთ სადენს, რომელსაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`)
-    : tool.k === 'place' ? 'დააჭირეთ ხვრელს, სადაც პირველი ფეხი უნდა ჩაჯდეს. R აბრუნებს, Esc აუქმებს.' : tool.k === 'wire' ? (tool.from ? `სადენი იწყება ხვრელიდან ${tool.from}. დააჭირეთ მეორე ხვრელს. დაფის გარეთ ან Shift-ით დაჭერა სადენს იმ ადგილას მოღუნავს.` : 'დააჭირეთ ხვრელს, საიდანაც სადენი იწყება.')
-    : tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'დააჭირეთ კომპონენტს, რომლის დენიც გაინტერესებთ.' : `დააჭირეთ ხვრელს, სადაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`) : '';
+    : snap && snap.pace < 0.8 ? `ეს სიხშირე რეალურ დროში ვერ ითვლება. სიმულაცია დაახლოებით ${Math.max(2, Math.round(1 / Math.max(snap.pace, 0.001)))}-ჯერ უფრო ნელა მიმდინარეობს. შენელებული სიჩქარე აირჩიეთ.` : '';
+  const guide = tool.k === 'trace' ? '' : tool.k === 'ground' ? 'იმ წერტილს დააჭირეთ, რომლის პოტენციალიც 0 V უნდა იყოს.' : tool.k === 'label' ? 'იმ სადენს ან ფეხს დააჭირეთ, რომელსაც სახელს არქმევთ. ერთნაირი სახელის მქონე წერტილები ერთმანეთთან შეერთებულია.' : tool.k === 'meter' ? 'სქემაზე მულტიმეტრის ადგილი მიუთითეთ. შემობრუნებისთვის R გამოიყენეთ.'
+    : drawing && tool.k === 'place' ? 'სქემაზე კომპონენტის ადგილი მიუთითეთ. R კომპონენტს აბრუნებს, M სარკისებურად აბრუნებს, Esc კი მოქმედებას აუქმებს.' : drawing && tool.k === 'wire' ? 'ჯერ სადენის დასაწყისი მიუთითეთ, შემდეგ მოღუნვის ადგილები, ბოლოს კი ფეხი ან სადენი. Enter სადენს ასრულებს.' : drawing && tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.' : `დააჭირეთ სადენს, რომელსაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`)
+    : tool.k === 'place' ? 'ის ხვრელი აირჩიეთ, სადაც პირველი ფეხი უნდა ჩაჯდეს. R კომპონენტს აბრუნებს, Esc კი მოქმედებას აუქმებს.' : tool.k === 'wire' ? (tool.from ? `სადენი ${tool.from} ხვრელიდან იწყება. მეორე ხვრელი აირჩიეთ. თუ დაფის გარეთ ან Shift-ით დააჭერთ, სადენი იმ ადგილას მოიღუნება.` : 'ის ხვრელი აირჩიეთ, საიდანაც სადენი უნდა დაიწყოს.')
+    : tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.' : `დააჭირეთ ხვრელს, სადაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`) : '';
 
   return (
     <div className={`workshop pane-${pane}${running ? ' running' : ''}${left ? '' : ' noleft'}${right ? '' : ' noright'}`}>
       <div className="toolbar">
-        <button className="primary run" onClick={() => { if (!running && !powered) return setMessage('ჯერ დაამატეთ წყარო, მაგალითად კვების ბლოკი: მის გარეშე წრედში დენი არ გაივლის.'); setRunning(!running); }} aria-pressed={running}>{running ? '■ გაჩერება' : pane === 'both' ? (drawing ? '▶ სქემის ჩართვა' : '▶ დაფის ჩართვა') : '▶ ჩართვა'}</button>
+        <button className="primary run" onClick={() => { if (!running && !powered) return setMessage('ჯერ წყარო დაამატეთ, მაგალითად კვების ბლოკი. მის გარეშე წრედში დენი არ გაივლის.'); setRunning(!running); }} aria-pressed={running}>{running ? '■ გაჩერება' : pane === 'both' ? (drawing ? '▶ სქემის ჩართვა' : '▶ დაფის ჩართვა') : '▶ ჩართვა'}</button>
         <span className="segmented three" role="group" aria-label="რა ჩანს">{([['sheet', 'სქემა'], ['board', 'დაფა'], ['both', 'ორივე']] as const).map(([k, n]) => <button key={k} aria-pressed={pane === k} onClick={() => showPane(k)}>{n}</button>)}</span>
         <span className="edit">
           <button disabled={running || !past.length} onClick={store.undo} title="Ctrl+Z">უკან</button><button disabled={running || !future.length} onClick={store.redo} title="Ctrl+Y">წინ</button>
@@ -435,15 +435,15 @@ export function Workshop() {
       <div className={`sheetpane${drawing ? ' active' : ''}`}>
         {pane !== 'board' && <Sheet project={project} tool={tool} setTool={setTool} chosen={chosen} choose={choose} running={running} active={drawing} snap={snap} sim={sim} level={level} onActivate={() => activate('schematic')} onTurn={turn} say={setMessage} setControl={(id, control) => setPart(id, { control }, false)} aimAt={aimSheet} tags={tags} showNets={spice} handle={sheetPane}
           onTrace={(t) => { const p = store.get().project, q = p.spice ?? newSetup(); if (!q.traces.includes(t)) store.edit({ ...p, spice: { ...q, traces: [...q.traces, t].slice(-12) } }, false); }} />}
-        {pane !== 'board' && !project.parts.some((q) => q.sch) && !bounds(project) && tool.k === 'select' && <p className="notice empty">სქემა ცარიელია. აირჩიეთ კომპონენტი მარცხნივ და დააჭირეთ ფურცელზე.</p>}
+        {pane !== 'board' && !project.parts.some((q) => q.sch) && !bounds(project) && tool.k === 'select' && <p className="notice empty">სქემა ცარიელია. კომპონენტი მარცხენა პანელში აირჩიეთ და შემდეგ ფურცელზე დააჭირეთ.</p>}
         {pane === 'both' && <span className="paneno">სქემა{drawing ? ', აქტიური' : ''}</span>}
         {drawing && (status || guide || message) && <p className={`notice ${status || (message && !guide) ? (failure || shorted || snap?.stuck ? 'bad' : 'warnish') : ''}`} role="status">{status || message || guide}</p>}
       </div>
       <div className={`stage${drawing ? '' : ' active'}`} ref={host}>
         <div className="tip" ref={tip} hidden />
         {pane === 'both' && <span className="paneno">დაფა{drawing ? '' : ', აქტიური'}</span>}
-        {broken3d && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკა ვერ ჩაირთო. სცადეთ სხვა ბრაუზერი.</p>}
-        {!broken3d && !project.parts.some(onBoard) && !project.jumpers.length && tool.k === 'select' && <p className="notice empty">{project.parts.some((q) => q.sch) ? 'დაფა ცარიელია. ააწყვეთ მასზე სქემა: აიღეთ კომპონენტები მარცხნივ, სიიდან „სქემიდან დაფაზე“.' : 'დაფა ცარიელია. დაიწყეთ კვების ბლოკით: დააჭირეთ მას მარცხენა პანელში.'}</p>}
+        {broken3d && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა. სხვა ბრაუზერი სცადეთ.</p>}
+        {!broken3d && !project.parts.some(onBoard) && !project.jumpers.length && tool.k === 'select' && <p className="notice empty">{project.parts.some((q) => q.sch) ? 'დაფა ცარიელია. სქემის ასაწყობად კომპონენტები მარცხენა პანელში, სიიდან „სქემიდან დაფაზე“, აიღეთ.' : 'დაფა ცარიელია. ჯერ კვების ბლოკი დაამატეთ: მარცხენა პანელში მას დააჭირეთ.'}</p>}
         {!drawing && (status || guide || message) && <p className={`notice ${status || (message && !guide) ? (failure || shorted || snap?.stuck ? 'bad' : 'warnish') : ''}`} role="status">{status || message || guide}</p>}
       </div>
         <button className="edge l" aria-label={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} title={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} onClick={() => { setLeft(!left); remember('wredebi.left', left ? '0' : '1'); }}>{left ? '‹' : '›'}</button>
@@ -462,7 +462,7 @@ export function Workshop() {
           onColor={(c) => store.edit({ ...project, jumpers: project.jumpers.map((j) => (j.uuid === selected ? { ...j, color: c } : j)) })} />
         <Instruments project={project} view={view3d} sheet={drawing} name={(at) => spotName(project, at)} draw={(id) => { setMessage(''); setTool({ k: 'meter', rot: 0, ...(id ? { id } : {}) }); }} snap={snap} speed={speed} scopeAllowed={level !== 'child'} aim={tool.k === 'probe' ? tool.aim : undefined} setAim={(aim) => setTool(aim ? { k: 'probe', aim } : { k: 'select' })} edit={(list) => { const was = project.instruments, turned = list.find((q) => q.kind === 'meter' && q.mode[0] !== 'V' && was.some((x) => x.uuid === q.uuid && x.kind === 'meter' && x.mode[0] === 'V')); setInstruments(list); if (drawing && turned) store.edit(insertInline(store.get().project, turned.uuid), false); }} />
       </aside>
-      <p className="phone-note">ტელეფონზე წრედის ნახვა და ჩართვა შეგიძლიათ. ასაწყობად გახსენით პლანშეტზე ან კომპიუტერზე.</p>
+      <p className="phone-note">ტელეფონზე წრედის ნახვა და ჩართვა შეგიძლიათ. აწყობისთვის საიტი პლანშეტზე ან კომპიუტერზე გახსენით.</p>
     </div>
   );
 }
@@ -474,14 +474,14 @@ function SheetPanel({ title, text, learn, onRotate, onRemove }: { title: string;
 function LabelPanel({ text: value, set, onRemove }: { text: string; set(v: string): void; onRemove(): void }) {
   const [text, setText] = useState(value), ok = /^\w{1,20}$/.test(text), done = () => { if (ok && text !== value) set(text); };
   return <section className="panel"><h2>კვანძის სახელი</h2><label className="field"><span>სახელი</span><input autoFocus value={text} aria-invalid={!ok} maxLength={20} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); }} /></label>
-    {!ok && <p className="warn">გამოიყენეთ ლათინური ასოები, ციფრები და ქვედა ტირე: SPICE და KiCad სხვას ვერ კითხულობს.</p>}<p>ერთი და იმავე სახელის კვანძები სადენის გარეშეც შეერთებულია. GND მიწას ნიშნავს.</p><div className="row"><button onClick={onRemove}>წაშლა</button></div></section>;
+    {!ok && <p className="warn">სახელში მხოლოდ ლათინური ასოები, ციფრები და ქვედა ტირე გამოიყენეთ, რადგან SPICE და KiCad სხვა სიმბოლოებს ვერ კითხულობს.</p>}<p>ერთნაირი სახელის კვანძები სადენის გარეშეც შეერთებულია. GND მიწას აღნიშნავს.</p><div className="row"><button onClick={onRemove}>წაშლა</button></div></section>;
 }
 /** კომპონენტი არჩეულია, მაგრამ ჯერ არ დევს: აქედანაც ტრიალდება, ტაბლეტზე კლავიატურის გარეშე. */
 function PlacingPanel({ tool, sheet, part, onRotate, onMirror, onCancel }: { tool: Extract<Tool, { rot: number }>; sheet: boolean; part?: Part; onRotate(): void; onMirror(): void; onCancel(): void }) {
   const d = tool.k === 'place' ? defOf(tool.def) : undefined, sch = { x: 0, y: 0, rot: tool.rot, ...(tool.k === 'place' && tool.mirror ? { mirror: true } : {}) };
   return <section className="panel"><h2>{d?.name ?? (tool.k === 'ground' ? 'მიწა' : 'მულტიმეტრი')}</h2>
-    {sheet ? <div className="sheet preview"><svg viewBox="-170 -90 340 180" aria-hidden="true">{d ? <PartArt part={part ?? { uuid: '', ref: d.refPrefix, def: d.id, params: defaults(d), board: {} }} sch={sch} /> : tool.k === 'ground' ? <GroundArt {...sch} /> : <MeterArt mode="V" sch={sch} />}</svg></div> : <p>{d && isSource(d.id) ? 'წყარო დაფის გვერდით დგება.' : `შემობრუნება: ${tool.rot}°`}</p>}
-    <p>{sheet ? 'მოაბრუნეთ და შემდეგ დააჭირეთ სქემაზე, სადაც უნდა დადგეს.' : 'მოაბრუნეთ და შემდეგ დააჭირეთ დაფას.'} კლავიატურაზე R, მაუსზე მარჯვენა ღილაკი.</p>
+    {sheet ? <div className="sheet preview"><svg viewBox="-170 -90 340 180" aria-hidden="true">{d ? <PartArt part={part ?? { uuid: '', ref: d.refPrefix, def: d.id, params: defaults(d), board: {} }} sch={sch} /> : tool.k === 'ground' ? <GroundArt {...sch} /> : <MeterArt mode="V" sch={sch} />}</svg></div> : <p>{d && isSource(d.id) ? 'წყარო დაფის გვერდით განთავსდება.' : `შემობრუნება: ${tool.rot}°`}</p>}
+    <p>{sheet ? 'კომპონენტი საჭიროებისამებრ შემოაბრუნეთ და შემდეგ სქემაზე მისი ადგილი მიუთითეთ.' : 'კომპონენტი საჭიროებისამებრ შემოაბრუნეთ და შემდეგ დაფაზე მისი ადგილი მიუთითეთ.'} კლავიატურაზე R, მაუსზე მარჯვენა ღილაკი.</p>
     <p><Learn id={d?.article ?? (tool.k === 'ground' ? guides.ground : guides.meter)} /></p>
     <div className="row"><button className="primary" onClick={onRotate} title="R">შემობრუნება</button>{sheet && d && <button onClick={onMirror} title="M">სარკე</button>}<button onClick={onCancel} title="Esc">გაუქმება</button></div></section>;
 }

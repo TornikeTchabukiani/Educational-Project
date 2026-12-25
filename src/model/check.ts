@@ -51,7 +51,7 @@ export function compare(p: Project): Issue[] {
   for (const q of both) {
     if (SYMMETRIC.has(q.def) || defOf(q.def).pins.length !== 2) continue;
     const t = settle(swap(pins, q.uuid)); if (score(t) <= score(pins) + 1 || excess(t) >= excess(pins)) continue;
-    pins = t; out.push({ k: 'reversed', ids: [q.uuid], text: isSource(q.def) ? `${q.ref}: პლიუსისა და მინუსის სადენებს ადგილები გაუცვალეთ.` : `${q.ref} უკუღმა დევს. მოაბრუნეთ 180°-ით: პლიუსი და მინუსი ერთმანეთშია არეული.` });
+    pins = t; out.push({ k: 'reversed', ids: [q.uuid], text: isSource(q.def) ? `${q.ref}: პლიუსისა და მინუსის სადენებს ადგილები გაუცვალეთ.` : `${q.ref} უკუღმა დევს: პლიუსი და მინუსი ერთმანეთშია არეული. კომპონენტი 180°-ით შემოაბრუნეთ.` });
   }
 
   // ზედმეტი შეერთება: ჯერ სადენს ვეძებთ, რომლის მოხსნაც მას აცილებს, შემდეგ არასწორ ზოლში ჩასმულ ფეხს
@@ -61,14 +61,14 @@ export function compare(p: Project): Issue[] {
     for (const j of view.jumpers) { const v = { ...view, jumpers: view.jumpers.filter((x) => x !== j) }, t = settle(read(v)), gain = (now - excess(t)) * 100 + score(t) - score(pins); if (excess(t) < now && (!pick || gain > pick.gain)) pick = { id: j.uuid, pins: t, gain, view: v }; }
     if (pick) {
       const j = view.jumpers.find((x) => x.uuid === pick.id)!, meter = j.uuid[0] === '~';
-      out.push({ k: 'short', ids: meter ? [] : [j.uuid], text: meter ? `ამპერმეტრი (${j.from} და ${j.to}) ისეთ ადგილებს აერთებს, რომლებიც სქემაზე ცალკეა. ამპერმეტრი სადენივით ატარებს.` : `სადენი ${j.from}–${j.to} ზედმეტია: ის აერთებს იმას, რაც სქემაზე ცალკეა.` });
+      out.push({ k: 'short', ids: meter ? [] : [j.uuid], text: meter ? `ამპერმეტრი (${j.from} და ${j.to}) ისეთ ადგილებს აერთებს, რომლებიც სქემაზე ცალკეა. ამპერმეტრი სადენივით ატარებს.` : `სადენი ${j.from}–${j.to} ზედმეტია, რადგან სქემაზე ცალ-ცალკე მდებარე წერტილებს აერთებს.` });
       pins = pick.pins; view = pick.view; continue;
     }
     // ყველაზე „მარტოხელა“ ფეხი ზოლში
     const groups = new Map<string, Pin[]>(); for (const q of pins) groups.set(q.b, [...(groups.get(q.b) ?? []), q]);
     const mixed = [...groups.values()].find((g) => new Set(g.map((q) => q.s)).size > 1)!, size = (s: string) => mixed.filter((q) => q.s === s).length;
     const own = both.find((q) => mixed.filter((x) => x.part === q).length > 1 && new Set(mixed.filter((x) => x.part === q).map((x) => x.s)).size > 1);
-    if (own) { out.push({ k: 'short', ids: [own.uuid], text: `${own.ref}: ფეხები ერთ ზოლშია და ერთმანეთთან პირდაპირ არის შეერთებული. გადაიტანეთ სხვადასხვა ზოლში.` }); pins = pins.filter((q) => q.part !== own); continue; }
+    if (own) { out.push({ k: 'short', ids: [own.uuid], text: `${own.ref}: ფეხები ერთ ზოლშია, ამიტომ ერთმანეთთან პირდაპირ არის შეერთებული. ისინი სხვადასხვა ზოლში გადაიტანეთ.` }); pins = pins.filter((q) => q.part !== own); continue; }
     const odd = [...mixed].sort((a, b) => size(a.s) - size(b.s) || +isSource(a.part.def) - +isSource(b.part.def))[0], rest = mixed.find((q) => q.s !== odd.s)!;
     out.push({ k: 'short', ids: [odd.part.uuid], net: odd.s, text: `${pinName(odd.part, odd.pin)} სხვის ზოლშია ჩასმული: იქ უკვე არის ${pinName(rest.part, rest.pin)}, სქემაზე კი ისინი შეერთებული არ არის.` });
     pins = pins.filter((q) => q !== odd);
@@ -108,7 +108,7 @@ export function inspect(p: Project, ground = true): Finding[] {
   const sources = v.parts.filter((q) => isSource(q.def));
   if (v.parts.length && !sources.length && !meters.some((m) => m.mode === 'R')) add('warn', 'სქემაზე წყარო არ არის, ამიტომ დენი ვერ გაივლის.');
   for (const s of sources) if (net(s, '+') === net(s, '-')) add('bad', `${s.ref}: პლიუსი და მინუსი პირდაპირ არის შეერთებული. ეს მოკლე ჩართვაა.`, [s]);
-  for (let i = 0; i < sources.length; i++) for (const b of sources.slice(i + 1)) { const a = sources[i]; if (net(a, '+') === net(a, '-') || net(b, '+') === net(b, '-')) continue; if (net(a, '+') === net(b, '-') && net(a, '-') === net(b, '+')) add('bad', `${a.ref} და ${b.ref} ერთმანეთის პირისპირ არის ჩართული: დიდი დენი გაივლის.`, [a, b]); else if (net(a, '+') === net(b, '+') && net(a, '-') === net(b, '-') && a.params.voltage !== b.params.voltage) add('warn', `${a.ref} და ${b.ref} პარალელურადაა, ძაბვა კი სხვადასხვა აქვს. ერთი წყარო მეორეს მოუწევს.`, [a, b]); }
+  for (let i = 0; i < sources.length; i++) for (const b of sources.slice(i + 1)) { const a = sources[i]; if (net(a, '+') === net(a, '-') || net(b, '+') === net(b, '-')) continue; if (net(a, '+') === net(b, '-') && net(a, '-') === net(b, '+')) add('bad', `${a.ref} და ${b.ref} ერთმანეთის პირისპირ არის ჩართული: დიდი დენი გაივლის.`, [a, b]); else if (net(a, '+') === net(b, '+') && net(a, '-') === net(b, '-') && a.params.voltage !== b.params.voltage) add('warn', `${a.ref} და ${b.ref} პარალელურად არის ჩართული, მათი ძაბვები კი განსხვავებულია. ამის გამო ერთი წყარო მეორეზე განიმუხტება.`, [a, b]); }
 
   const across = (a: string, b: string) => sources.find((s) => (net(s, '+') === a && net(s, '-') === b) || (net(s, '+') === b && net(s, '-') === a));
   for (const q of v.parts) {
@@ -118,7 +118,7 @@ export function inspect(p: Project, ground = true): Finding[] {
     else if (q.def === 'relay') { const coil = open.filter((x) => x.id[0] === 'A'); if (coil.length) add('warn', `${q.ref}: კოჭის ფეხი მიუერთებელია, რელე ვერ ჩაირთვება.`, [q]); }
     else if (q.def === 'potentiometer') { if (open.length > 1 || open.some((x) => x.id === 'W')) add('warn', `${q.ref}: ${open.some((x) => x.id === 'W') ? 'მცოცი კონტაქტი მიუერთებელია, სახელურის ტრიალი არაფერს შეცვლის' : 'მხოლოდ ერთი ფეხია მიერთებული'}.`, [q]); }
     else for (const x of open) add('warn', SYMMETRIC.has(q.def) ? `${q.ref}: ერთი ფეხი მიუერთებელია.` : `${pinName(q, x.id)}: ფეხი მიუერთებელია.`, [q]);
-    if (two && !isSource(q.def) && net(q, d.pins[0].id) === net(q, d.pins[1].id)) add('warn', `${q.ref}: ორივე ფეხი ერთ კვანძზეა, ამიტომ დენი მას გვერდს აუვლის.`, [q]);
+    if (two && !isSource(q.def) && net(q, d.pins[0].id) === net(q, d.pins[1].id)) add('warn', `${q.ref}: ორივე ფეხი ერთ კვანძთან არის შეერთებული, ამიტომ კომპონენტში დენი არ გაივლის.`, [q]);
     if (q.def === 'led') { const a = net(q, 'A'), k = net(q, 'K'), s = a === k ? undefined : across(a, k); if (s) add('bad', net(s, '+') === a ? `${q.ref} წყაროზე პირდაპირ არის ჩართული და გადაიწვება. მიმდევრობით რეზისტორი დაამატეთ, მაგალითად 330 Ω.` : `${q.ref} უკუღმაა და წყაროზე პირდაპირ არის ჩართული. მოაბრუნეთ და მიმდევრობით რეზისტორი დაამატეთ.`, [q]); }
     if (q.def === 'capacitor-pol') { const s = across(net(q, '+'), net(q, '-')); if (s && s.def !== 'generator' && net(s, '-') === net(q, '+') && net(q, '+') !== net(q, '-')) add('bad', `${q.ref} უკუღმაა: მისი პლიუსი წყაროს მინუსს უერთდება. ასეთი კონდენსატორი ფუჭდება.`, [q]); }
   }

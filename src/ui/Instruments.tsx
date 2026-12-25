@@ -15,8 +15,8 @@ import type { Snapshot } from './useSimulation';
 export interface Aim { id: string; channel?: string; side: 'red' | 'black' | 'clamp' }
 
 const modes: [MeterMode, string, string][] = [
-  ['V', 'ძაბვა', 'შუპები იმ ორ წერტილს შეახეთ, რომელთა შორისაც ძაბვა გაინტერესებთ.'],
-  ['A', 'დენი', 'ამპერმეტრი წრედში მიმდევრობით ჩართეთ: გაწყვიტეთ წრედი და შუპებით შეკარით.'],
+  ['V', 'ძაბვა', 'შუპები იმ ორ წერტილს შეახეთ, რომელთა შორისაც ძაბვის გაზომვა გსურთ.'],
+  ['A', 'დენი', 'ამპერმეტრი წრედში მიმდევრობით ჩართეთ: წრედი ერთ ადგილას გაწყვიტეთ და შუპებით შეკარით.'],
   ['R', 'წინაღობა', 'წინაღობა მხოლოდ გამორთულ წრედში იზომება.'],
 ];
 /** რეჟიმი მუდმივ/ცვლად გადამრთველამდე. */
@@ -42,7 +42,7 @@ function MeterBody({ m, view, sheet, draw, snap, aim, setAim, change }: Common &
     <div className="segmented" role="group" aria-label="რეჟიმი">{modes.map(([k, name]) => <button key={k} aria-pressed={kind(m.mode) === k} onClick={() => change({ ...m, mode: k })}>{name}</button>)}</div>
     {m.mode !== 'R' && <div className="segmented two wave" role="group" aria-label="დენის სახე">{([['', 'მუდმივი ⎓'], ['~', 'ცვლადი ∼']] as const).map(([k, name]) => <button key={k} aria-pressed={(m.mode[1] ?? '') === k} onClick={() => change({ ...m, mode: (kind(m.mode) + k) as MeterMode })}>{name}</button>)}</div>}
     {sheet ? !m.sch && <button className="wide" onClick={() => draw(m.uuid)}>სქემაზე დადება</button> : <Probes on="" red={m.red} black={m.black} active={aim?.id === m.uuid ? aim.side : undefined} aim={(side) => setAim({ id: m.uuid, side })} />}
-    {(sheet ? m.mode[0] === 'A' && m.sch : !m.red || !m.black) && <p className="fine">{sheet ? 'ამპერმეტრი წრედში მიმდევრობით ერთვება. პირდაპირ სადენზე დადეთ და სადენი თავად გაიჭრება.' : modes.find(([k]) => k === kind(m.mode))![2]}</p>}
+    {(sheet ? m.mode[0] === 'A' && m.sch : !m.red || !m.black) && <p className="fine">{sheet ? 'ამპერმეტრი წრედში მიმდევრობით ირთვება. ის პირდაპირ სადენზე დადეთ და სადენი ავტომატურად გაიჭრება.' : modes.find(([k]) => k === kind(m.mode))![2]}</p>}
   </>;
 }
 function ScopeBody({ s, project, sheet, name, snap, speed, aim, setAim, change }: Common & { s: Scope }) {
@@ -56,10 +56,10 @@ function ScopeBody({ s, project, sheet, name, snap, speed, aim, setAim, change }
     <div className="scopebar">
       <div className="segmented two" role="group" aria-label="ეკრანის რეჟიმი">{([['yt', 'დრო'], ['xy', 'XY']] as const).map(([k, n]) => <button key={k} aria-pressed={s.view === k} onClick={() => change({ ...s, view: k })}>{n}</button>)}</div>
       <label>ეკრანი <select value={s.span} onChange={(e) => change({ ...s, span: +e.target.value })}>{spans.map((v) => <option key={v} value={v}>{eng(v, 's')}</option>)}</select></label>
-      <button disabled={!ready} title="ეკრანის სიგრძე პირველი არხის სიხშირეს მოერგება" onClick={() => { const q = trace && cut(trace, trace.t[trace.t.length - 1], s.channels), f = q && stats(q.t, q.y[0])?.freq, want = f ? 3 / f : 2 * speed; change({ ...s, span: spans.find((v) => v >= want * 0.99) ?? 10 }); }}>ავტო</button>
+      <button disabled={!ready} title="ეკრანის დროის მასშტაბი პირველი არხის სიხშირის მიხედვით შეირჩევა" onClick={() => { const q = trace && cut(trace, trace.t[trace.t.length - 1], s.channels), f = q && stats(q.t, q.y[0])?.freq, want = f ? 3 / f : 2 * speed; change({ ...s, span: spans.find((v) => v >= want * 0.99) ?? 10 }); }}>ავტო</button>
       <button aria-pressed={!!frozen} disabled={!snap} onClick={freeze}>{frozen ? 'გაგრძელება' : 'გაყინვა'}</button>
     </div>
-    {s.view === 'xy' && <p className="fine">X ღერძი პირველი არხია, Y ღერძი მეორე.</p>}
+    {s.view === 'xy' && <p className="fine">X ღერძს პირველი არხი შეესაბამება, Y ღერძს კი მეორე.</p>}
     {s.channels.map((c, k) => {
       const u = c.source, part = project.parts.find((p) => p.uuid === c.part), q = piece && stats(piece.t, piece.y[k]), here = aim?.id === s.uuid && aim.channel === c.id ? aim.side : undefined;
       return (

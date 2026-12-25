@@ -22,7 +22,7 @@ export function ParamField({ def, value, set, presets, slider }: { def: ParamDef
   if (def.options) return <label className="field"><span>{def.label}</span><select value={value} onChange={(e) => set(+e.target.value)}>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
   const commit = () => {
     const v = parseValue(text, def.unit);
-    if (v === undefined) return setError('ჩაწერეთ რიცხვი, მაგალითად 4.7k ან 100µ.');
+    if (v === undefined) return setError('რიცხვი ჩაწერეთ, მაგალითად 4.7k ან 100µ.');
     if (v < def.min || v > def.max) return setError(`დასაშვებია ${show(def.min)}-დან ${show(def.max)}-მდე.`);
     setError(''); setText(show(v)); if (v !== value) set(v);
   };
