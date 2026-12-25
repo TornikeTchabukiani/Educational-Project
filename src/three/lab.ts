@@ -111,8 +111,8 @@ function makeMore(g: THREE.Group, def: LabDef): void {
     }
     case 'coil': {
       const copper = std('#c77b43', 0.3, 0.75), turns = 18; for (let i = 0; i < turns; i++) g.add(mesh(new THREE.TorusGeometry(MAG.coilR + 0.35, 0.2, 10, 48).rotateY(Math.PI / 2), copper, -MAG.coilL + ((i + 0.5) / turns) * 2 * MAG.coilL, Y)); for (const k of [-1, 1]) { const ring = mesh(new THREE.TorusGeometry(MAG.coilR + 0.4, 0.42, 12, 48).rotateY(Math.PI / 2), std('#2b3236', 0.5), k * (MAG.coilL + 0.2), Y); g.add(ring); }
-      const face = mesh(new THREE.CircleGeometry(3, 48, 0, Math.PI), new THREE.MeshStandardMaterial({ map: picture(512, 512, (c) => { c.fillStyle = '#fbfaf4'; c.fillRect(0, 0, 512, 512); c.translate(256, 256); c.strokeStyle = '#2b3236'; for (let d = -60; d <= 60; d += 10) { const a = ((d - 90) * Math.PI) / 180, l = d % 30 ? 18 : 34; c.lineWidth = 5; c.beginPath(); c.moveTo(232 * Math.cos(a), 232 * Math.sin(a)); c.lineTo((232 - l) * Math.cos(a), (232 - l) * Math.sin(a)); c.stroke(); } text(c, '0', 0, -172, 44, '#2b3236'); text(c, '−', -150, -88, 60, '#2b3236'); text(c, '+', 150, -88, 60, '#2b3236'); }), roughness: 0.8 }), 0, 1.6, 1.02), hand = new THREE.Group(), meter = new THREE.Group(); hand.add(mesh(box(0.13, 2.5, 0.06), std('#b3231f'), 0, 1.25)); hand.position.set(0, 1.7, 1.12); g.userData.hand = hand; meter.add(mesh(box(7, 5.6, 2), std('#1f6f56', 0.5), 0, 2.8), face, hand); meter.position.set(0, 0, -9.5); g.add(meter);
-      for (const [k, color] of [[-1, '#1a1c1f'], [1, '#d8261c']] as const) g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(k * 3.6, 1.2, -3), new THREE.Vector3(k * 3.9, 0.5, -5.5), new THREE.Vector3(k * 2.5, 1.2, -8.6)]), 24, 0.2, 8), std(color))); break;
+      const face = mesh(new THREE.CircleGeometry(3, 48, 0, Math.PI), new THREE.MeshStandardMaterial({ map: picture(512, 512, (c) => { c.fillStyle = '#fbfaf4'; c.fillRect(0, 0, 512, 512); c.translate(256, 256); c.strokeStyle = '#2b3236'; for (let d = -60; d <= 60; d += 10) { const a = ((d - 90) * Math.PI) / 180, l = d % 30 ? 18 : 34; c.lineWidth = 5; c.beginPath(); c.moveTo(232 * Math.cos(a), 232 * Math.sin(a)); c.lineTo((232 - l) * Math.cos(a), (232 - l) * Math.sin(a)); c.stroke(); } text(c, '0', 0, -172, 44, '#2b3236'); text(c, '−', -150, -88, 60, '#2b3236'); text(c, '+', 150, -88, 60, '#2b3236'); }), roughness: 0.8 }), 0, 1.6, 1.02), hand = new THREE.Group(), meter = new THREE.Group(); hand.add(mesh(box(0.13, 2.5, 0.06), std('#b3231f'), 0, 1.25)); hand.position.set(0, 1.7, 1.12); g.userData.hand = hand; meter.add(mesh(box(7, 5.6, 2), std('#1f6f56', 0.5), 0, 2.8), face, hand); meter.scale.setScalar(2); meter.rotation.x = -0.45; meter.position.set(0, 0.6, -13.5); g.add(meter, mesh(box(15, 1.2, 7), std('#17513f', 0.5), 0, 0.6, -14.5));
+      for (const [k, color] of [[-1, '#1a1c1f'], [1, '#d8261c']] as const) g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(k * 3.6, 1.2, -3), new THREE.Vector3(k * 4.4, 0.4, -6), new THREE.Vector3(k * 4.6, 1.6, -11.4)]), 24, 0.2, 8), std(color))); break;
     }
     case 'beam': {
       const cy = 13, glass = new THREE.MeshStandardMaterial({ color: '#dcebf2', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false }), bulb = new THREE.Mesh(ball(BULB), glass); bulb.position.y = cy; bulb.userData.mark = true; bulb.renderOrder = 3; const back = new THREE.Mesh(new THREE.CircleGeometry(BULB - 0.4, 64), new THREE.MeshBasicMaterial({ color: '#0d1822', transparent: true, opacity: 0.82, side: THREE.DoubleSide })); back.position.set(0, cy, -0.9); back.userData.mark = true;
@@ -170,8 +170,9 @@ export class LabScene {
     this.scene.add(floor, slab, top, this.items, this.signBox, this.arrowBox, this.field, this.marks, this.ghostBox);
     this.controls = new OrbitControls(this.camera, this.canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.05, minDistance: 30, maxDistance: 700 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('angle');
-    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); });
+    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); });
   }
+  /** სტატიაში ცდა ეკრანს მიღმა არ იხატება. */ paused = false;
   private framed = 1; private side = 0;
   /** მარჯვნივ დაკავებული ზოლის სიგანე პიქსელებში: მაგიდა დარჩენილ ადგილას თავსდება. */
   inset(px: number) { if (px === this.side) return; this.side = px; this.shift(); this.view(this.mode); }
@@ -185,7 +186,7 @@ export class LabScene {
     else if (top) { this.controls.target.set(0, Y0, 0); this.camera.position.set(0, Y0 + 440 * k, 0.1); }
     else {
       // საგნები თუ მაგიდის ნაწილს იკავებს, კამერა უფრო ახლოს დგება
-      const list = this.project?.items ?? [], xs = list.map((q) => q.x), zs = list.map((q) => q.z), x0 = Math.min(...xs, 60) - 14, x1 = Math.max(...xs, -60) + 14, z0 = Math.min(...zs, 35) - 14, z1 = Math.max(...zs, -35) + 14, n = list.length ? Math.min(1, Math.max(0.58, (x1 - x0) / 118, (z1 - z0) / 66)) : 1, free = 1 - n, cx = free ? Math.max(-60 * free, Math.min(60 * free, (x0 + x1) / 2)) : 0, cz = free ? Math.max(-35 * free, Math.min(35 * free, (z0 + z1) / 2)) : 0;
+      const list = this.project?.items ?? [], xs = list.map((q) => q.x), zs = list.flatMap((q) => (q.def === 'coil' ? [q.z, q.z - 19] : q.def === 'cage' && q.lift ? [q.z, q.z - 40] : [q.z])), x0 = Math.min(...xs, 60) - 14, x1 = Math.max(...xs, -60) + 14, z0 = Math.min(...zs, 35) - 14, z1 = Math.max(...zs, -35) + 14, n = list.length ? Math.min(1, Math.max(list.some((q) => q.def === 'wire' || q.def === 'cage') ? 0.62 : 0.46, (x1 - x0) / 118, (z1 - z0) / 66)) : 1, free = 1 - n, cx = free ? Math.max(-60 * free, Math.min(60 * free, (x0 + x1) / 2)) : 0, cz = free ? Math.max(-35 * free, Math.min(35 * free, (z0 + z1) / 2)) : 0;
       this.controls.target.set(cx, 4, cz + 2); this.camera.position.set(cx, 4 + 105 * k * n, cz + 2 + 112 * k * n);
     }
     this.controls.enableRotate = !top;
@@ -305,7 +306,7 @@ export class LabScene {
 }
 /** ქაღალდის ნაგლეჯები ერთი თეფშისთვის. */
 function paperMesh(n: number) { const o = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.35, 0.95).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: THREE.DoubleSide }), n); o.castShadow = true; o.frustumCulled = false; const c = ['#ffffff', '#fbe3a4', '#bfe0f7', '#f7c6c0']; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(c[i % 4])); return o; }
-export const labelHeight: Record<LabDef, number> = { cage: S.cageH + 6, magnet: MAG.y + 2, iron: MAG.y + 2, compass: MAG.y + 1.5, hall: MAG.y + 1.5, wire: 24, coil: MAG.y + 5, beam: 25, millikan: 17, pipe: 47, metal: Y0 + 7, pendulum: Y0 + 2.2, bits: TRAY + 2, particle: Y0 + 2, ball: Y0 + 3, plate: Y0 + 7, ebonite: Y0 + 2, glass: Y0 + 2, wool: Y0 + 2.5, silk: Y0 + 2.5, electroscope: Y0 + 2.8, balance: 32.5, sensor: Y0 + 2 };
+export const labelHeight: Record<LabDef, number> = { cage: S.cageH + 6, magnet: MAG.y + 2, iron: MAG.y + 2, compass: MAG.y + 1.5, hall: MAG.y + 1.5, wire: 24, coil: 27, beam: 25, millikan: 17, pipe: 47, metal: Y0 + 7, pendulum: Y0 + 2.2, bits: TRAY + 2, particle: Y0 + 2, ball: Y0 + 3, plate: Y0 + 7, ebonite: Y0 + 2, glass: Y0 + 2, wool: Y0 + 2.5, silk: Y0 + 2.5, electroscope: Y0 + 2.8, balance: 32.5, sensor: Y0 + 2 };
 
 let cache: Record<string, string> | undefined;
 /** პანელის სურათები იმავე 3D მოდელებიდან მზადდება. */

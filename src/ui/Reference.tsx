@@ -17,7 +17,7 @@ export function Reference({ id }: { id?: string }) {
   if (division) {
     const { chapters } = division, all = chapters.flatMap((c) => c.pages), n = all.findIndex((e) => e.id === id), page = all[n], k = chapters.findIndex((c) => c.pages.includes(page)), link = (q: Page | undefined, text: string) => q && <a href={`#reference/${q.id}`}><small>{text}</small>{titles[q.id] ?? q.title}</a>;
     return <>
-      {visit.back && <p className="return"><a className="button" href="#workshop">← სახელოსნოში დაბრუნება</a></p>}
+      {(visit.back || visit.from === 'lab') && <p className="return"><a className="button" href={visit.from === 'lab' ? '#lab' : '#workshop'}>← {visit.from === 'lab' ? 'ლაბორატორიაში' : 'სახელოსნოში'} დაბრუნება</a></p>}
       <p className="back"><a href={division.href}>← ცნობარი: {division.name}</a><span>თავი {k + 1}: {chapters[k].title}</span>{page.needs && <span>ეყრდნობა: {page.needs.map((x, i) => <span key={x}>{i > 0 && ', '}<a href={`#reference/${x}`}>{every.find((q) => q.id === x)!.title}</a></span>)}</span>}</p>
       <div key={page.id}>{page.view}</div>
       <nav className="pager" aria-label="სტატიები">{link(all[n - 1], '← წინა')}<span />{link(all[n + 1], 'შემდეგი →')}</nav>

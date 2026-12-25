@@ -1,3 +1,4 @@
+import { LiveLab } from '../ui/LiveLab';
 import type { Entry } from './Article';
 import { Dipoles, EddyCore, EnergyArea, Helix, Hysteresis, PowerLine, Selector, TransformerLoad, Circulation } from './FigEm';
 import { F } from './Formula';
@@ -177,6 +178,7 @@ export const lorentz: Entry = {
     <h2>რატომ მოძრაობს მუხტი ხვეულზე?</h2>
     <p>თუ მუხტი ველში კუთხით შედის, მისი სიჩქარე ორ მდგენელად დავშალოთ. ველის გასწვრივ მიმართულ მდგენელზე, <F>{'v\\cos\\alpha'}</F>-ზე, ძალა არ მოქმედებს და მუხტი ამ მიმართულებით თანაბრად მოძრაობს. ველის მართობული მდგენელი, <F>{'v\\sin\\alpha'}</F>, კი მუხტს წრეწირზე აბრუნებს. ორივე მოძრაობა ერთად <b>ხვეულს</b> ქმნის, რომელიც ძალწირს ზამბარასავით ეხვევა.</p>
     <Helix />
+    <LiveLab id="beam" />
     <h2>რისი ტოლია ბრუნვის პერიოდი?</h2>
     <p>წრეწირის რადიუსი უკვე ვიცით: <F>{'r = mv/(qB)'}</F>. ერთი ბრუნის დრო წრეწირის სიგრძის სიჩქარეზე გაყოფით გამოითვლება:</p>
     <F block>{'T = \\frac{2\\pi r}{v} = \\frac{2\\pi m}{qB}'}</F>

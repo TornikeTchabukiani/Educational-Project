@@ -26,14 +26,17 @@ export function parseLab(text: string): LabProject {
 }
 const read = (): LabProject => { try { const s = localStorage.getItem(KEY); return s ? parseLab(s) : emptyLab(); } catch { return emptyLab(); } };
 
-interface State { project: LabProject; past: LabProject[]; future: LabProject[] }
-let state: State | undefined; const listeners = new Set<() => void>(), get = () => (state ??= { project: read(), past: [], future: [] });
+interface State { /** სტატია, საიდანაც ცდა გაიხსნა. */ origin?: string; project: LabProject; past: LabProject[]; future: LabProject[] }
+let state: State | undefined; const listeners = new Set<() => void>(), ORIGIN = 'gonieri.lab.origin', from = () => { try { return localStorage.getItem(ORIGIN) || undefined; } catch { return undefined; } }, get = () => (state ??= { origin: from(), project: read(), past: [], future: [] });
 const set = (s: State) => { state = s; try { localStorage.setItem(KEY, JSON.stringify(s.project)); } catch { /* შენახვა მიუწვდომელია; მუშაობა გრძელდება */ } listeners.forEach((f) => f()); };
 export const lab = {
   get,
   /** from: მდგომარეობა, რომელსაც „უკან“ ღილაკი დააბრუნებს. მის გარეშე ცვლილება ისტორიაში არ ხვდება. */
-  edit(project: LabProject, from?: LabProject) { const s = get(); if (project === s.project && !from) return; set(from && from !== project ? { project, past: [...s.past.slice(-99), from], future: [] } : { ...s, project }); },
-  undo() { const s = get(), p = s.past.at(-1); if (p) set({ project: p, past: s.past.slice(0, -1), future: [s.project, ...s.future] }); },
-  redo() { const s = get(), p = s.future[0]; if (p) set({ project: p, future: s.future.slice(1), past: [...s.past, s.project] }); },
+  edit(project: LabProject, from?: LabProject) { const s = get(); if (project === s.project && !from) return; set(from && from !== project ? { ...s, project, past: [...s.past.slice(-99), from], future: [] } : { ...s, project }); },
+  origin(id?: string) { try { localStorage.setItem(ORIGIN, id ?? ''); } catch { /* არ არის აუცილებელი */ } set({ ...get(), origin: id }); },
+  /** მზა ცდა სტატიიდან იხსნება; წინა მაგიდას „უკან“ ღილაკი აბრუნებს. */
+  open(project: LabProject, article: string) { lab.origin(article); lab.edit({ ...project, uuid: newId() }, get().project); },
+  undo() { const s = get(), p = s.past.at(-1); if (p) set({ ...s, project: p, past: s.past.slice(0, -1), future: [s.project, ...s.future] }); },
+  redo() { const s = get(), p = s.future[0]; if (p) set({ ...s, project: p, future: s.future.slice(1), past: [...s.past, s.project] }); },
 };
 export const useLab = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, get);

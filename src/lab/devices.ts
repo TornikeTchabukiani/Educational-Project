@@ -20,7 +20,7 @@ export function beamPath(q: LabItem): { points: [number, number][]; closed: bool
 export const materials = [{ name: 'სპილენძი', sigma: 5.96e7, color: '#c77b43' }, { name: 'ალუმინი', sigma: 3.6e7, color: '#c5ccd1' }, { name: 'თითბერი', sigma: 1.6e7, color: '#d1b04a' }, { name: 'პლასტმასა', sigma: 0, color: '#dfe7ee' }];
 export const PIPE_H = 0.4, DROP = { m: 0.0085, p: 1.02, a: 0.0085 };
 /** გრიგალური დენის წინააღმდეგობის კოეფიციენტი, N·s/m. თხელკედლიანი მილის ფორმულა; ჭრილი წრიულ დენს წყვეტს. */
-export const drag = (q: LabItem) => ((45 * (MU0 * DROP.p) ** 2 * materials[par(q, 'stuff', 0)].sigma * par(q, 'wall', 1.5) * 1e-3) / (1024 * DROP.a ** 4)) * (par(q, 'slit', 0) ? 0.12 : 1);
+export const drag = (q: LabItem) => ((45 * (MU0 * DROP.p) ** 2 * materials[par(q, 'stuff', 3)].sigma * par(q, 'wall', 1.5) * 1e-3) / (1024 * DROP.a ** 4)) * (par(q, 'slit', 0) ? 0.12 : 1);
 /** რა მანძილი გაიარა მაგნიტმა t წამში, მ. */
 export function fallen(q: LabItem, t: number): number { const c = drag(q) / DROP.m; if (c * t < 1e-3) return (GRAVITY * t * t) / 2; const v = GRAVITY / c; return v * t - (v / c) * (1 - Math.exp(-c * t)); }
 export function fallTime(q: LabItem): number { let a = 0, b = 60; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (fallen(q, m) < PIPE_H) a = m; else b = m; } return (a + b) / 2; }

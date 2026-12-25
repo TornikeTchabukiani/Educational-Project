@@ -62,7 +62,7 @@ export function Workshop() {
   const [pane, renderPane] = useState<Pane>(() => (level === 'child' || innerWidth <= 720 ? 'board' : ((['sheet', 'board', 'both'] as const).find((k) => k === remember('wredebi.pane')) ?? 'both'))), [spice, setSpice] = useState(() => !!visit.back?.spice), [checking, setChecking] = useState(() => !!visit.back?.checking), [asked, setAsked] = useState<Issue>(), [tags, setTags] = useState<Map<string, string>>();
   // მოვლენები რენდერს არ ელოდება: სწრაფი დაჭერისას ხელსაწყო და მონიშვნა მაშინვე უნდა განახლდეს
   const live = useRef({ tool, selected, chosen, running, color, get project() { return store.get().project; }, });
-  visit.now = { chosen, spice, checking }; useEffect(() => { visit.back = undefined; }, []);
+  visit.now = { chosen, spice, checking }; useEffect(() => { visit.back = undefined; visit.from = undefined; }, []);
   live.current.running = running; live.current.color = color;
   const setTool = useCallback((t: Tool) => { live.current.tool = t; renderTool(t); }, []), choose = useCallback((ids: string[]) => { live.current.chosen = ids; live.current.selected = ids.length === 1 ? ids[0] : undefined; renderChosen(ids); }, []), setSelected = useCallback((id?: string) => choose(id ? [id] : []), [choose]);
   const activate = useCallback((source: Project['source']) => { const p = store.get().project; if (p.source !== source) store.edit({ ...p, source }, false); }, []);

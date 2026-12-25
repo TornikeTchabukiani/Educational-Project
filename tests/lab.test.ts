@@ -1,3 +1,6 @@
+import { labs } from '../src/content/labs';
+import { experiments as allExperiments } from '../src/lab/experiments';
+import { labItems as info } from '../src/lab/items';
 import { describe, expect, it } from 'vitest';
 import * as P from '../src/lab/physics';
 import * as M from '../src/lab/motion';
@@ -145,3 +148,10 @@ describe('ხელსაწყოები', () => {
   it('წვეთის მუხტი შემაჩერებელი ძაბვითა და ვარდნის სიჩქარით ელემენტარული მუხტის ჯერადი გამოდის', () => { for (let i = 0; i < 40; i++) { const o = D.newDroplet(), v = -D.dropSpeed(o, 0); let a = 0, b = 700; for (let k = 0; k < 60; k++) { const m = (a + b) / 2; if (D.dropSpeed(o, m) < 0) a = m; else b = m; } expect(a).toBeLessThan(500); expect(D.dropCharge(v, a).q / D.E_CHARGE).toBeCloseTo(o.n, 4); } const q = [1, 2, 3, 5].map((n) => n * 1.6); expect(D.misfit(q, 1.6)).toBeLessThan(1e-9); expect(D.misfit(q, 2.2)).toBeGreaterThan(0.15); });
 });
 describe('შეერთებული მაგნიტები', () => { it('ერთმანეთს მიკრული წყვილი თავისით აღარ მოძრაობს', () => { let l = [item('magnet', -6, 0), item('magnet', 6, 3, 0, { rot: 30 })]; for (const dt of [0.016, 0.05]) { l = [item('magnet', -6, 0), item('magnet', 6, 3, 0, { rot: 30 })]; for (let i = 0; i < 200; i++) l = G.slide(l, dt); const a = l; expect(P.gap(l[0], l[1], false)).toBeLessThan(0.3); for (let i = 0; i < 400; i++) l = G.slide(l, dt); expect(Math.hypot(l[0].x - a[0].x, l[0].z - a[0].z)).toBeLessThan(0.05); expect(Math.hypot((l[0].x + l[1].x) / 2, (l[0].z + l[1].z) / 2 - 1.5)).toBeLessThan(4); } }); });
+
+describe('სტატიებში ჩასმული ცდები', () => {
+  it('ყოველი მზა ცდა ერთ სტატიაშია და ბმულებიც ერთმანეთს ემთხვევა', () => {
+    expect(Object.values(labs).map((l) => l.experiment).sort()).toEqual(allExperiments.map((e) => e.id).sort()); const pages = chapters.flatMap((c) => c.pages.map((p) => p.id));
+    for (const l of Object.values(labs)) { expect(l.article).toBe(allExperiments.find((e) => e.id === l.experiment)!.article); expect(pages).toContain(l.article); for (const c of l.controls) { expect(l.items[c.i], l.experiment).toBeTruthy(); if (c.k === 'param') expect(info[l.items[c.i].def].params!.some((p) => p.key === c.key)).toBe(true); } }
+  });
+});
