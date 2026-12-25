@@ -136,15 +136,41 @@ export const StandingWave = fig({
   },
   note: 'ელექტრონს ატომში ტალღის თვისებებიც აქვს. თუ ორბიტის სიგრძეზე ტალღების მთელი რაოდენობა ეტევა, ყოველი ახალი გარბენი წინას ემთხვევა და ტალღა მდგრადია. სხვა შემთხვევაში გარბენები ერთმანეთს აბათილებს. ეს სურათი გამარტივებულია: სინამდვილეში ელექტრონი ბირთვის გარშემო სივრცეშია განაწილებული და ზუსტი ორბიტა არ აქვს.',
 });
+/** გამოსხივებისას საბოლოო დონე ყოველთვის საწყისზე დაბალია, შთანთქმისას კი მაღალი. */
+export const linkLevels = (v: Record<string, number>, key: string) => {
+  const up = v.m === 1; let { a, b } = v; if (key === 'm') [a, b] = [b, a];
+  if (key === 'b') { b = up ? Math.max(2, b) : Math.min(5, b); a = up ? Math.min(a, b - 1) : Math.max(a, b + 1); } else { a = up ? Math.min(5, a) : Math.max(2, a); b = up ? Math.max(b, a + 1) : Math.min(b, a - 1); }
+  return { ...v, a, b };
+};
+const EH = (n: number) => -13.6 / (n * n), levelY = (n: number) => 40 + Math.pow(1 / (n * n), 0.55) * 260;
+const ladder = (p: Pen, bold: number[]) => { for (let n = 1; n <= 6; n++) { const on = bold.includes(n); p.line(165, levelY(n), 340, levelY(n), { color: on ? ink.text : ink.grey, w: on ? 3.4 : 2 }); if (n < 5) { p.text(`n = ${n}`, 36, levelY(n), { size: 15 }); p.text(`${EH(n).toFixed(1)} eV`, 112, levelY(n), { size: 14 }); } } p.text('n = 5, 6', 112, levelY(6) - 6, { size: 13 }); };
+const packet = (p: Pen, x: number, y: number, nm: number, color: string) => { const d = Math.max(6, Math.min(20, nm / 45)), w: P2[] = []; for (let i = 0; i <= 60; i++) w.push([x + i, y + Math.sin((i / d) * 6.2832) * 9 * Math.sin((i / 60) * Math.PI)]); p.curve(w.filter(([q]) => q > 236 && q < 632), { color, w: 3.4 }); };
 export const Levels = fig({
-  h: 350, label: 'წყალბადის ატომის ენერგეტიკული დონეები და გამოსხივებული სინათლე', knobs: [{ key: 'a', label: 'საწყისი დონე', min: 2, max: 6, step: 1, def: 3 }, { key: 'b', label: 'საბოლოო დონე', min: 1, max: 5, step: 1, def: 2 }],
+  h: 350, label: 'წყალბადის ატომის ენერგეტიკული დონეები, სინათლის გამოსხივება და შთანთქმა', link: linkLevels,
+  knobs: [{ key: 'm', label: 'მოვლენა', min: 0, max: 1, def: 0, options: ['გამოსხივება', 'შთანთქმა'] }, { key: 'a', label: 'საწყისი დონე', min: 1, max: 6, step: 1, def: 3 }, { key: 'b', label: 'საბოლოო დონე', min: 1, max: 6, step: 1, def: 2 }],
   draw(p, _t, v) {
-    const E = (n: number) => -13.6 / (n * n), Y = (n: number) => 40 + (Math.pow(-E(n) / 13.6, 0.55)) * 260, up = v.a, dn = Math.min(v.b, v.a - 1), dE = E(up) - E(dn), nm = 1240 / dE, col = lightColor(nm), s = p.acc('s', 0.42) % 1;
-    for (let n = 1; n <= 6; n++) { p.line(165, Y(n), 340, Y(n), { color: n === up || n === dn ? ink.text : ink.grey, w: n === up || n === dn ? 3.4 : 2 }); if (n < 5) { p.text(`n = ${n}`, 36, Y(n), { size: 15 }); p.text(`${E(n).toFixed(1)} eV`, 112, Y(n), { size: 14 }); } } p.text('n = 5, 6', 112, Y(6) - 6, { size: 13 });
-    const k = s < 0.3 ? 0 : s < 0.45 ? (s - 0.3) / 0.15 : 1, y = Y(up) + (Y(dn) - Y(up)) * k; p.electron(225, y, 10); if (s > 0.42) { const x = 250 + (s - 0.42) * 560, w: P2[] = [], my = (Y(up) + Y(dn)) / 2, d = Math.max(6, Math.min(20, nm / 45)); for (let i = 0; i <= 60; i++) w.push([x + i, my + Math.sin((i / d) * 6.2832) * 9 * Math.sin((i / 60) * Math.PI)]); p.curve(w.filter(([q]) => q < 632), { color: col, w: 3.4 }); }
-    p.rect(440, 236, 176, 98, '#fff', ink.line, 8); p.text(`ΔE = ${dE.toFixed(2)} eV`, 528, 260, { bold: true, color: ink.text, size: 17 }); p.text(`λ = ${Math.round(nm)} nm`, 528, 286, { bold: true, color: col, size: 17 }); p.text(nm < 380 ? 'ულტრაიისფერი' : nm > 750 ? 'ინფრაწითელი' : 'ხილული სინათლე', 528, 312, { size: 14.5 });
+    const from = levelY(v.a), to = levelY(v.b), dE = Math.abs(EH(v.a) - EH(v.b)), nm = 1240 / dE, col = lightColor(nm), s = p.acc('s', 0.42) % 1, my = (from + to) / 2; ladder(p, [v.a, v.b]);
+    const at = v.m ? 0.5 : 0.3, k = s < at ? 0 : s < at + 0.15 ? (s - at) / 0.15 : 1;
+    if (v.m) { if (s < 0.5) packet(p, 580 - s * 690, from, nm, col); p.arrow(300, from - 5, 300, to + 5, { color: ink.grey, w: 2 }); } else { if (s > 0.42) packet(p, 250 + (s - 0.42) * 560, my, nm, col); p.arrow(300, from + 5, 300, to - 5, { color: ink.grey, w: 2 }); }
+    p.electron(225, from + (to - from) * k, 10);
+    p.rect(440, 200, 176, 98, '#fff', ink.line, 8); p.text(`ΔE = ${dE.toFixed(2)} eV`, 528, 224, { bold: true, color: ink.text, size: 17 }); p.text(`λ = ${Math.round(nm)} nm`, 528, 250, { bold: true, color: col, size: 17 }); p.text(nm < 380 ? 'ულტრაიისფერი' : nm > 750 ? 'ინფრაწითელი' : 'ხილული სინათლე', 528, 276, { size: 14.5 });
   },
-  note: 'ელექტრონი მხოლოდ დონეებზე შეიძლება იმყოფებოდეს, დონეებს შორის კი ვერ გაჩერდება. ქვედა დონეზე გადასვლისას ენერგიათა სხვაობას ის სინათლის ერთი ულუფის, ფოტონის სახით გამოასხივებს. აირჩიე გადასვლა 3 → 2: სწორედ ის იძლევა წყალბადის წითელ სინათლეს.',
+  note: (v) => v.m ? 'შთანთქმისას ატომზე დაცემული ფოტონი ქრება, მისი ენერგია კი ელექტრონს გადაეცემა და ის უფრო მაღალ დონეზე გადადის. ამიტომ საბოლოო დონე საწყისზე ყოველთვის მაღალია. აირჩიე გადასვლა 2 → 3 და შეადარე გამოსხივებას 3 → 2: ფოტონის ენერგია ორივე შემთხვევაში ერთნაირია.' : 'გამოსხივებისას ელექტრონი უფრო დაბალ დონეზე გადადის, ენერგიათა სხვაობას კი ერთი ფოტონის სახით გასცემს. ამიტომ საბოლოო დონე საწყისზე ყოველთვის დაბალია. აირჩიე გადასვლა 3 → 2: სწორედ ის იძლევა წყალბადის წითელ სინათლეს.',
+});
+const shots = [9, 10.2, 11.5, 12.09, 15];
+/** რა ემართება ფოტონს: დონის ნომერი, 0 თუ გაივლის, Infinity თუ ელექტრონს მოწყვეტს. */
+export const absorbs = (e: number) => (e >= 13.6 ? Infinity : [2, 3, 4, 5, 6].find((n) => Math.abs(EH(n) - EH(1) - e) < 0.02) ?? 0);
+export const PhotonHit = fig({
+  h: 350, label: 'რომელ ფოტონს შთანთქავს წყალბადის ატომი', knobs: [{ key: 'k', label: 'ფოტონის ენერგია', min: 0, max: 4, def: 1, options: shots.map((e) => `${e} eV`) }],
+  draw(p, _t, v) {
+    const e = shots[v.k], n = absorbs(e), s = p.acc('s', 0.36) % 1, y1 = levelY(1), top = n === Infinity ? -20 : n ? levelY(n) : y1, hit = 0.42, k = s < hit || !n ? 0 : Math.min(1, (s - hit) / 0.16), x = 580 - s * 770; ladder(p, n && n !== Infinity ? [1, n] : [1]);
+    p.line(165, 24, 340, 24, { color: ink.orange, w: 1.6, dash: [6, 5] }); p.text('0 eV', 112, 20, { size: 13, color: '#a35f17' });
+    const want = levelY(1 / Math.sqrt(Math.max(1e-4, 1 - e / 13.6))); if (!n) { p.line(300, y1 - 4, 300, want, { color: ink.plus, w: 2, dash: [5, 5] }); p.line(285, want, 315, want, { color: ink.plus, w: 3 }); } else p.arrow(300, y1 - 5, 300, Math.max(16, top + 5), { color: ink.green, w: 2.4 });
+    if (n ? s < hit : true) { const w: P2[] = []; for (let i = 0; i <= 60; i++) w.push([x + i, y1 + Math.sin((i / 8) * 6.2832) * 9 * Math.sin((i / 60) * Math.PI)]); p.curve(w.filter(([q]) => q < 632 && q > 20), { color: ink.purple, w: 3.4 }); } p.electron(225, y1 + (top - y1) * k, 10);
+    const [a, b] = n === Infinity ? ['ელექტრონი ატომს', 'ტოვებს'] : n ? ['ფოტონი', 'შთაინთქა'] : ['ფოტონმა ატომი', 'გაიარა']; p.text(a, 500, 110, { bold: true, color: n ? ink.green : ink.plus, size: 18 }); p.text(b, 500, 134, { bold: true, color: n ? ink.green : ink.plus, size: 18 });
+    p.text(n === Infinity ? `კინეტიკური ენერგია ${(e - 13.6).toFixed(1)} eV` : n ? `გადასვლა 1 → ${n}` : 'ასეთი დონე არ არსებობს', 500, 172, { size: 15.5 });
+  },
+  note: (v) => { const n = absorbs(shots[v.k]); return n === Infinity ? 'თუ ფოტონის ენერგია 13.6 eV-ს აღემატება, ელექტრონი ატომს სრულად წყდება. ამ მოვლენას იონიზაცია ეწოდება. ზედმეტი ენერგია ელექტრონს კინეტიკური ენერგიის სახით რჩება.' : n ? `ფოტონის ენერგია პირველ და მე-${n} დონეებს შორის სხვაობას ზუსტად ემთხვევა, ამიტომ ატომი მას შთანთქავს.` : 'წითელი ხაზი გვიჩვენებს, რა სიმაღლეზე ავიდოდა ელექტრონი ამ ენერგიით. იქ დონე არ არის, ამიტომ ატომი ფოტონს ვერ შთანთქავს და სინათლე გაივლის.'; },
 });
 const atoms: [string, number[]][] = [['წყალბადი', [1]], ['ნახშირბადი', [2, 4]], ['ნეონი', [2, 8]], ['ალუმინი', [2, 8, 3]], ['სილიციუმი', [2, 8, 4]], ['სპილენძი', [2, 8, 18, 1]]];
 export const Shells = fig({

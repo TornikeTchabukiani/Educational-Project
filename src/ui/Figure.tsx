@@ -48,11 +48,13 @@ export interface Scene {
   draw(p: Pen, t: number, v: Values): void;
   /** განმარტება, რომელიც სახელურის მდგომარეობას მიჰყვება. */
   note?: ReactNode | ((v: Values) => ReactNode);
+  /** ურთიერთდამოკიდებული სახელურები: key სახელურის შეცვლის შემდეგ დანარჩენებს აზუსტებს. */
+  link?: (next: Values, key: string) => Values;
   /** უძრავი ნახაზი: გაჩერების ღილაკი არ სჭირდება. */
   still?: boolean;
 }
 
-export function Figure({ h, label, knobs = [], draw, note, still }: Scene) {
+export function Figure({ h, label, knobs = [], draw, note, link, still }: Scene) {
   const canvas = useRef<HTMLCanvasElement>(null), [v, set] = useState<Values>(() => Object.fromEntries(knobs.map((k) => [k.key, k.def]))), [run, setRun] = useState(() => !still && !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const live = useRef({ v, run, draw }), pen = useRef<{ pen: Pen; t: number }>(undefined), paint = useRef<(dt: number) => void>(undefined); live.current = { v, run, draw };
   useEffect(() => {
@@ -69,13 +71,14 @@ export function Figure({ h, label, knobs = [], draw, note, still }: Scene) {
     return () => { cancelAnimationFrame(id); io.disconnect(); ro.disconnect(); paint.current = undefined; };
   }, [h, still]);
   useEffect(() => { if (!run) paint.current?.(0.35); }, [v, run]);
+  const put = (key: string, x: number) => set((q) => { const n = { ...q, [key]: x }; return link ? link(n, key) : n; });
   const text = typeof note === 'function' ? note(v) : note;
   return (
     <figure className="figure">
       <canvas ref={canvas} style={{ aspectRatio: `640 / ${h}` }} role="img" aria-label={label} />
       {(!still || knobs.length > 0) && <div className="knobrow">
-        {knobs.map((k) => k.options ? <div key={k.key} className="field"><span>{k.label}</span><div className="chips" role="group" aria-label={k.label}>{k.options.map((o, i) => <button key={o} aria-pressed={v[k.key] === i} onClick={() => set((q) => ({ ...q, [k.key]: i }))}>{o}</button>)}</div></div>
-          : <label key={k.key} className="field range"><span>{k.label} <b>{k.show ? k.show(v[k.key]) : v[k.key]}</b></span><input type="range" min={k.min} max={k.max} step={k.step ?? (k.max - k.min) / 100} value={v[k.key]} onChange={(e) => set((q) => ({ ...q, [k.key]: +e.target.value }))} /></label>)}
+        {knobs.map((k) => k.options ? <div key={k.key} className="field"><span>{k.label}</span><div className="chips" role="group" aria-label={k.label}>{k.options.map((o, i) => <button key={o} aria-pressed={v[k.key] === i} onClick={() => put(k.key, i)}>{o}</button>)}</div></div>
+          : <label key={k.key} className="field range"><span>{k.label} <b>{k.show ? k.show(v[k.key]) : v[k.key]}</b></span><input type="range" min={k.min} max={k.max} step={k.step ?? (k.max - k.min) / 100} value={v[k.key]} onChange={(e) => put(k.key, +e.target.value)} /></label>)}
         {!still && <button className="play" onClick={() => setRun(!run)}>{run ? '❚❚ გაჩერება' : '▶ გაშვება'}</button>}
       </div>}
       {text && <figcaption>{text}</figcaption>}

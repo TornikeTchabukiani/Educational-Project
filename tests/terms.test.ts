@@ -5,7 +5,7 @@ import { chapters } from '../src/content/chapters';
 import { missing, terms } from '../src/content/terms';
 
 /** თავები, სადაც ლოგიკური ჯაჭვი უკვე დაცულია. ახალი თავის გადაწერის შემდეგ ეს რიცხვი იზრდება. */
-const CHECKED = 2;
+const CHECKED = 3;
 type Node = { text: string; links: string[] };
 function read(n: ReactNode): Node {
   if (n == null || typeof n === 'boolean') return { text: '', links: [] };

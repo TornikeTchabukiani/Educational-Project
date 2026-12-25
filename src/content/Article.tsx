@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { LiveBoard } from '../ui/LiveBoard';
 import { analyses } from './Analysis';
 import { circuits, type CircuitId } from './circuits';
+import { MathBox } from './maths';
 import { titles } from './titles';
 
 /** კითხვა: პირობა, მინიშნება (შეიძლება ცარიელი იყოს) და ამოხსნა ნაბიჯებად. */
@@ -39,6 +40,7 @@ export function Article({ entry: e }: { entry: Entry }) {
       <h1>{titles[e.id] ?? e.title}</h1>
       <div className="brief"><h2>მოკლედ</h2><p>{e.brief}</p></div>
       <h2>რას ვისწავლით?</h2><ul className="goals">{e.goals.map((g) => <li key={g}>{g}</li>)}</ul>
+      <MathBox entry={e} />
       {e.think && <div className="think"><p><b>დავფიქრდეთ.</b> {e.think}</p></div>}
       {e.body}
       {board && <><h2>შევისწავლოთ მოქმედი წრედი</h2>{e.live}{board}</>}
