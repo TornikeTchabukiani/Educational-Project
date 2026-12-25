@@ -145,3 +145,31 @@ export const BlinkTimeline = fig({
   },
   note: 'ჩაკეტვის მომენტში ბაზის ძაბვა ნულს ქვემოთ ეცემა, შემდეგ კი კონდენსატორის დამუხტვასთან ერთად თანდათან იზრდება. 0.7 V-ის მიღწევისას ტრანზისტორი იხსნება და მეორეს კეტავს. C1 კონდენსატორი Q2-ის ჩაკეტილ მდგომარეობაში ყოფნის დროს განსაზღვრავს: მისი გაზრდისას D2 უფრო დიდხანს ანათებს.',
 });
+
+/** ხვრელის მოძრაობა: ყოველ ბიჯზე მეზობელი ბმის ელექტრონი ცარიელ ადგილს იკავებს. */
+export const HoleWalk = fig({
+  h: 270, label: 'ხვრელი მარჯვნივ მოძრაობს, რადგან ელექტრონები რიგრიგობით მარცხნივ გადადის', knobs: [{ key: 'E', label: 'ელექტრული ველი', min: 0, max: 1, def: 1, options: ['არ არის', 'მარცხნიდან მარჯვნივ'] }],
+  draw(p, t, v) {
+    const n = 8, x0 = 78, d = 60, y = 135, at = (k: number) => x0 + (k + 0.5) * d, s = v.E ? p.acc('s', 0.75) % n : 3, k = Math.floor(s), f = Math.max(0, Math.min(1, ((s - k) - 0.35) / 0.65)), last = k === n - 1;
+    for (let i = 0; i <= n; i++) { const sh = Math.sin(t * 5 + i * 1.9) * 1.5; if (i < n) p.line(x0 + i * d + 16, y, x0 + (i + 1) * d - 16, y, { color: ink.line, w: 3 }); p.ball(x0 + i * d + sh, y + sh, 15, '#d6e2dd'); p.text('Si', x0 + i * d + sh, y + sh, { size: 14, color: ink.text }); }
+    for (let i = 0; i < n; i++) { p.electron(at(i), y + 11, 5.5); if (i !== k && !(i === k + 1)) p.electron(at(i), y - 11, 5.5); }
+    if (!last) { const x = at(k + 1) - d * f, up = Math.sin(f * Math.PI) * 26; p.electron(x, y - 11 - up, 5.5); p.hole(f < 0.5 ? at(k) : at(k + 1), y - 11, 7); } else p.hole(at(k), y - 11, 7);
+    if (v.E) { p.rect(18, 70, 14, 130, ink.plus); p.rect(608, 70, 14, 130, ink.minus); p.text('+', 25, 52, { bold: true, color: ink.plus, size: 22 }); p.text('−', 615, 52, { bold: true, color: ink.minus, size: 22 }); p.arrow(250, 48, 390, 48, { color: ink.plus, w: 3 }); p.text('ხვრელი', 200, 48, { color: ink.plus, bold: true, size: 16 }); p.arrow(390, 222, 250, 222, { color: ink.minus, w: 3 }); p.text('ელექტრონები', 460, 222, { color: ink.minus, bold: true, size: 16 }); }
+  },
+  note: (v) => v.E ? 'წითელი რგოლი ბმაში არსებულ ცარიელ ადგილს, ანუ ხვრელს აღნიშნავს. პლიუსისკენ მოძრავი ელექტრონი მეზობელ ცარიელ ადგილს იკავებს, მის ძველ ადგილას კი ახალი ხვრელი ჩნდება. ელექტრონები მარცხნივ, ხვრელი კი მარჯვნივ მოძრაობს. ბოლოს ხვრელი მინუსთან მიდის, სადაც მას წყაროდან მოსული ელექტრონი ავსებს.' : 'ველის გარეშე ხვრელს განსაზღვრული მიმართულება არ აქვს. სიმარტივისთვის ის უძრავად არის ნაჩვენები, სინამდვილეში კი მეზობელი ელექტრონები მას შემთხვევით ხან ერთ, ხან მეორე მხარეს გადაანაცვლებს.',
+});
+/** თავისუფალი ელექტრონების კონცენტრაცია სუფთა სილიციუმში (1/m³). */
+export const intrinsic = (c: number) => { const T = c + 273; return 5.2e21 * T ** 1.5 * Math.exp(-1.12 / (2 * 8.617e-5 * T)); };
+const up = (n: number) => String(n).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]);
+export const PureCarriers = fig({
+  h: 300, label: 'სუფთა სილიციუმში თავისუფალი ელექტრონების რაოდენობა ტემპერატურასთან ერთად სწრაფად იზრდება', knobs: [{ key: 'T', label: 'ტემპერატურა', min: -50, max: 150, step: 5, def: 25, show: (v) => `${v} °C` }],
+  draw(p, t, v) {
+    const n = intrinsic(v.T), pairs = Math.round(Math.max(0, Math.log10(n) - 12.5) * 2.2), amp = 1.2 + (v.T + 50) / 45, c = 6, r = 4;
+    for (let i = 0; i < c; i++) for (let j = 0; j < r; j++) { const x = 46 + i * 50, y = 52 + j * 58; if (i < c - 1) p.line(x, y, x + 50, y, { color: ink.line, w: 2.5 }); if (j < r - 1) p.line(x, y, x, y + 58, { color: ink.line, w: 2.5 }); }
+    for (let i = 0; i < c; i++) for (let j = 0; j < r; j++) p.ball(46 + i * 50 + Math.sin(t * 9 + i * 2.1 + j) * amp, 52 + j * 58 + Math.cos(t * 8 + j * 1.7 + i) * amp, 10, '#cfdcd6');
+    for (let k = 0; k < pairs; k++) { const i = Math.floor(rnd(k + 3) * 5), j = Math.floor(rnd(k + 41) * r); p.hole(46 + i * 50 + 25, 52 + j * 58, 5.5); const a = t * (0.5 + rnd(k) * 0.5) + k * 2.4; p.electron(171 + Math.sin(a * 1.3 + k) * 125, 139 + Math.cos(a + k * 1.7) * 92, 5); }
+    const x0 = 420, top = 40, bot = 248, Y = (e: number) => bot - ((e - 12) / 18) * (bot - top); p.line(x0, bot, 620, bot, { color: ink.soft }); [15, 20, 25, 30].forEach((e) => { p.line(x0, Y(e), 620, Y(e), { color: ink.line, w: 1 }); p.text(`10${up(e)}`, x0 - 22, Y(e), { size: 13 }); });
+    const e = Math.log10(n); p.rect(446, Y(e), 60, bot - Y(e), ink.green, undefined, 3); p.rect(540, Y(28.93), 60, bot - Y(28.93), ink.copper, undefined, 3); p.text('სილიციუმი', 474, 268, { size: 13.5 }); p.text('სპილენძი', 572, 268, { size: 13.5 }); p.text('ელექტრონი 1 m³-ში', 520, 18, { size: 14 }); const m = Math.floor(e); p.text(`${(n / 10 ** m).toFixed(1)}·10${up(m)}`, 476, Y(e) - 13, { size: 14, bold: true, color: ink.green });
+  },
+  note: 'მარცხნივ სილიციუმის კრისტალია: გათბობისას რხევა ძლიერდება, მეტი ბმა წყდება და ელექტრონისა და ხვრელის ახალი წყვილები ჩნდება. მარჯვნივ თავისუფალი ელექტრონების რაოდენობაა ნაჩვენები. სკალის ყოველი დანაყოფი წინაზე ასი ათასჯერ მეტს ნიშნავს. სილიციუმში ელექტრონების რაოდენობა იზრდება, სპილენძში კი უცვლელი რჩება.',
+});
