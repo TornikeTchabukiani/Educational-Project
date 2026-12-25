@@ -13,17 +13,17 @@ function Text({ x, y, a, b, anchor = 'start' }: { x: number; y: number; a: strin
 }
 /** კომპონენტის სიმბოლო წარწერით. on: ჩამრთველი ჩართულია. */
 export function PartArt({ part, sch: p, on }: { part: Part; sch: Placed; on?: boolean }) {
-  const d = defOf(part.def), T = (v: XY) => at(p, v[0], v[1]), flat = d.id === 'switch' || d.id === 'button', where = labelSide(part.def, p), box = artBox(part.def, p), under = d.id === 'relay' && !p.rot && !p.mirror;
+  const d = defOf(part.def), T = (v: XY) => at(p, v[0], v[1]), flat = d.id === 'switch' || d.id === 'button', where = labelSide(part.def, p), box = artBox(part.def, p), under = d.id === 'relay' && !p.rot && !p.mirror, chip = d.place.kind === 'rigid' && d.place.chip;
   const value = d.id === 'led' || d.id === 'switch' || d.id === 'button' || d.id === 'photodiode' || d.id === 'microphone' ? undefined : d.id === 'photoresistor' ? 'LDR' : d.id === 'thermistor' ? 'NTC' : part.model ?? d.valueText(part.params);
   const up = d.id === 'button' || d.group === 'წყაროები' ? 1.6 : d.id.startsWith('capacitor') ? 1.55 : 0.95;
   const gap = d.id === 'button' ? 2.1 : d.id === 'potentiometer' ? 0.8 : d.pins.length === 3 ? (where === 'left' ? 1.7 : 1.9) : d.id === 'photodiode' ? 2.1 : d.id === 'led' || d.id === 'generator' ? 1.6 : d.id === 'speaker' ? 1.45 : 1.15;
   // წარწერა სიმბოლოს გრაფიკას (მაგალითად, შუქდიოდის ისრებს) ყოველთვის სცილდება
-  const spot = under ? { x: p.x - 3.5, y: p.y + 3.2 } : where === 'right' ? { x: Math.max(p.x + gap, box[2] + 0.2), y: p.y } : where === 'left' ? { x: Math.min(p.x - gap, box[0] - 0.2), y: p.y } : where === 'top' ? { x: p.x, y: Math.min(p.y - up, box[1] - 0.35) } : { x: p.x, y: Math.max(p.y + up + 0.6, box[3] + 1) };
+  const spot = chip ? { x: p.rot % 180 ? box[2] + 0.3 : p.x + (p.rot === 180 !== !!p.mirror ? -1.9 : 0.45), y: box[1] - (p.rot % 180 ? 0 : 0.05) } : under ? { x: p.x - 3.5, y: p.y + 3.2 } : where === 'right' ? { x: Math.max(p.x + gap, box[2] + 0.2), y: p.y } : where === 'left' ? { x: Math.min(p.x - gap, box[0] - 0.2), y: p.y } : where === 'top' ? { x: p.x, y: Math.min(p.y - up, box[1] - 0.35) } : { x: p.x, y: Math.max(p.y + up + 0.6, box[3] + 1) };
   const graphics = on && d.id === 'relay' ? d.graphics.map((g) => (g.t === 'poly' && g.pts.length === 3 ? { ...g, pts: [g.pts[0], g.pts[1], [g.pts[2][0] + 4.4, g.pts[2][1]]] as XY[] } : g)) : on && flat ? d.graphics.map((g) => (g.t !== 'poly' ? g : d.id === 'switch' ? { ...g, pts: [[-1.524, 0], [1.524, 0]] as XY[] } : { ...g, pts: g.pts.map(([x, y]): XY => [x, y - 0.76]) })) : d.graphics;
   return <g>
     {d.pins.map((pin) => { const rad = (pin.dir * Math.PI) / 180; return <path key={pin.id} d={path([T([pin.x, pin.y]), T([pin.x + Math.cos(rad) * pin.length, pin.y + Math.sin(rad) * pin.length])])} />; })}
     {graphics.map((g, i) => (g.t === 'poly' ? <path key={i} d={path(g.pts.map(T))} className={g.fill ? 'fill' : undefined} /> : g.t === 'rect' ? <path key={i} d={`${path([T(g.a), T([g.b[0], g.a[1]]), T(g.b), T([g.a[0], g.b[1]])])}Z`} className="box" /> : <circle key={i} cx={T(g.c)[0] * U} cy={T(g.c)[1] * U} r={(g.r / 2.54) * U} />))}
-    {(where === 'top' || where === 'bottom') && !under ? <Text x={spot.x} y={spot.y} a={part.ref} b={value} anchor="middle" /> : <Text x={spot.x} y={spot.y - (value ? 0.25 : -0.25)} a={part.ref} b={value} anchor={where === 'left' && !under ? 'end' : 'start'} />}
+    {(where === 'top' || where === 'bottom') && !under && !chip ? <Text x={spot.x} y={spot.y} a={part.ref} b={value} anchor="middle" /> : <Text x={spot.x} y={spot.y - (value ? 0.25 : -0.25)} a={part.ref} b={value} anchor={where === 'left' && !under ? 'end' : 'start'} />}
   </g>;
 }
 /** ხელსაწყოს სიმბოლო; no: ნომერი, თუ რამდენიმეა. */

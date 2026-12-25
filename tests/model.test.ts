@@ -84,6 +84,7 @@ describe('ძველი ფაილი და ანალიზი', () => {
 });
 
 describe('KiCad', () => {
+  it('ამპერმეტრის ადგილას წრედი გაწყვეტილი არ რჩება', () => { for (const id of ['jfet', 'zener', 'regulator'] as const) expect((toKicad(circuits[id], 'x')['x.kicad_sch'].match(/\(no_connect/g) ?? []).length).toBe(0); });
   it('UUID-ები უნიკალურია და ფაილი განმეორებადი', () => {
     for (const p of Object.values(circuits)) {
       const a = toKicad(p, 'x'); expect(a).toEqual(toKicad(p, 'x'));

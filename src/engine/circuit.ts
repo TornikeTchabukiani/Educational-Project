@@ -48,7 +48,7 @@ export class Circuit {
     this.A = this.names.map(() => new Float64Array(this.names.length));
     this.rhs = new Float64Array(this.names.length);
     const next = new Map<string, State>();
-    for (const e of els) next.set(e.key, this.state.get(e.key) ?? { x1: 0, x2: 0, i: 0, vj: [0, 0] });
+    for (const e of els) next.set(e.key, this.state.get(e.key) ?? { x1: 0, x2: 0, i: 0, vj: e.k === 'U' ? [1, 0] : [0, 0] });
     this.state = next;
     this.lastH = 0;
   }
@@ -196,6 +196,20 @@ export class Circuit {
             this.vccs(m.d, m.s, N.g, m.s, m.gm); this.g(m.d, m.s, m.gds);
             this.src(m.d, m.s, m.id - m.gm * m.vgs - m.gds * m.vds); break;
           }
+          case 'U': {
+            // გაჯერებულ მდგომარეობებს შორის პირდაპირ გადახტომა უკუკავშირიან წრედში უსასრულოდ მეორდება: ჯერ წრფივ უბანს ვცდით, მეორედ კი გადართვას ვუშვებთ
+            if (it === 0) s.vj[1] = 0;
+            const raw = this.v(N.p) - this.v(N.n), far = (3 * Math.max(1, Math.abs(this.v(N.vp) - this.v(N.vn)))) / e.gain; let vd = raw;
+            if (Math.abs(raw) > far && Math.abs(s.vj[0]) > far && raw > 0 !== s.vj[0] > 0 && s.vj[1]++ % 2 === 0) { vd = 0; limited = true; }
+            s.vj[0] = vd;
+            const a = amplify(vd, this.v(N.vp), this.v(N.vn), this.v(N.o), e), at = [N.p, N.n, N.vp, N.vn, N.o], x = [vd, 0, this.v(N.vp), this.v(N.vn), this.v(N.o)];
+            for (const [node, j, d] of [[N.vp, a.up, a.dup], [N.vn, -a.down, a.ddown.map((q) => -q)], [N.o, a.down - a.up, a.ddown.map((q, k) => q - a.dup[k])]] as [string, number, number[]][]) {
+              const row = this.index.get(node); if (row === undefined) continue;
+              this.rhs[row] -= j - d.reduce((q, g, k) => q + g * x[k], 0);
+              d.forEach((g, k) => { const col = this.index.get(at[k]); if (col !== undefined) this.A[row][col] += g; });
+            }
+            break;
+          }
         }
       }
       if (!solve(this.A, this.rhs)) return false;
@@ -232,6 +246,7 @@ export class Circuit {
           c = [p * ic, p * ib, -p * (ic + ib)]; break;
         }
         case 'M': { const m = mos(this.v(N.d), this.v(N.g), this.v(N.s), e), i = m.d === N.d ? m.id : -m.id; c = [i, 0, -i]; break; }
+        case 'U': { const a = amplify(this.v(N.p) - this.v(N.n), this.v(N.vp), this.v(N.vn), this.v(N.o), e); c = [0, 0, a.up, -a.down, a.down - a.up]; break; }
       }
       this.currents.set(e.key, c);
     }
@@ -279,6 +294,15 @@ function mos(vd: number, vg: number, vs: number, e: Extract<Placed, { k: 'M' }>)
   if (on > 0 && vds >= on) { id = (e.kp / 2) * on * on * k; gm = e.kp * on * k; gds = (e.kp / 2) * on * on * e.lambda + GMIN; }
   else if (on > 0) { const q = on * vds - (vds * vds) / 2; id = e.kp * q * k; gm = e.kp * vds * k; gds = e.kp * ((on - vds) * k + q * e.lambda) + GMIN; }
   return { d, s, vds, vgs, id, gm, gds };
+}
+/** გამოსავალი საფეხურის საკუთარი დენი: მის გარეშე ნულოვანი დატვირთვისას წარმოებული გაურკვეველია. */
+export const IDLE = 1e-4;
+/** up: დენი, რომელიც V+-დან გამოსავალზე გადის, down: გამოსავლიდან V−-ში. წარმოებულები [p, n, vp, vn, o] რიგითაა. */
+export function amplify(vd: number, vp: number, vn: number, vo: number, e: { gain: number; hi: number; lo: number; r: number }) {
+  const w = (vp - e.hi - vn - e.lo) / 2, root = Math.sqrt(w * w + 1e-4), h = (w + root) / 2, dh = (1 + w / root) / 2, u = (e.gain * vd) / h, t = Math.tanh(u), g = 1 - t * t;
+  const out = vn + e.lo + h + h * t, dOdh = 1 + t - g * (Math.abs(u) > 30 ? 0 : u), i = (out - vo) / e.r, q = Math.sqrt(i * i + IDLE * IDLE);
+  const di = [e.gain * g, -e.gain * g, (dOdh * dh) / 2, 1 - (dOdh * dh) / 2, -1].map((x) => x / e.r), ku = (1 + i / q) / 2, kd = (i / q - 1) / 2;
+  return { out, up: (i + q) / 2, down: (q - i) / 2, dup: di.map((x) => x * ku), ddown: di.map((x) => x * kd) };
 }
 /** გაუსის მეთოდი მთავარი ელემენტის არჩევით; პასუხი b-ში რჩება. */
 function solve(A: Float64Array[], b: Float64Array): boolean {

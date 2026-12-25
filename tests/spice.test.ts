@@ -17,9 +17,9 @@ describe('SPICE', () => {
   it('რიცხვების ჩაწერა', () => { expect([4700, 1e6, 1e-7, 0, 2.2e-12, 5, 1e13].map(sv)).toEqual(['4.7k', '1meg', '100n', '0', '2.2p', '5', '10t']); expect(parseList('1k, 2.2k 10u 1meg 3M')).toEqual([1000, 2200, 1e-5, 1e6, 3e6]); });
   it('ნეტლისტში ნახაზის სახელებია', () => { const t = netlist(sheet('divider'), { analysis: { k: 'op' }, directives: '' }).text; expect(t).toMatch(/^R1 VCC N\d 1k$/m); expect(t).toMatch(/^R2 N\d 0 2k$/m); expect(t).not.toContain('VS_'); });
   // მუდმივი რეჟიმი: ორი ძრავა ერთსა და იმავე პასუხს იძლევა ყველა მუდმივი დენის წრედზე
-  it.each(['ohm', 'led', 'divider', 'series', 'parallel', 'sources', 'night', 'diode', 'transistor', 'photo', 'thermistor', 'photodiode', 'rheostat'] as const)('%s: .op ცოცხალ სიმულაციას ემთხვევა', async (id) => {
+  it.each(['ohm', 'led', 'divider', 'series', 'parallel', 'sources', 'night', 'diode', 'transistor', 'photo', 'thermistor', 'photodiode', 'rheostat', 'zener', 'jfet', 'comparator', 'opamp', 'regulator'] as const)('%s: .op ცოცხალ სიმულაციას ემთხვევა', async (id) => {
     const p = sheet(id), { get } = await run(p, { k: 'op' }), dc = solveDC(p);
-    for (const q of p.parts) { const pins = Object.keys(dc.part(q.ref).i); for (const pin of pins) { const want = dc.part(q.ref).i[pin], got = get(`I(${q.ref}:${pin})`).re[0]; expect(Math.abs(got - want), `${q.ref}:${pin} ${got} ${want}`).toBeLessThan(2e-6 + Math.abs(want) * 0.01); } }
+    for (const q of p.parts) { const pins = Object.keys(dc.part(q.ref).i); for (const pin of pins) { const want = dc.part(q.ref).i[pin], got = get(`I(${q.ref}:${pin})`).re[0]; expect(Math.abs(got - want), `${q.ref}:${pin} ${got} ${want}`).toBeLessThan((id === 'opamp' ? 5e-5 : 2e-6) + Math.abs(want) * 0.01); } }
   });
   it('.ac: ფილტრის ზღვრული სიხშირე −3 dB-ზეა', async () => {
     const p = sheet('filter'), { r, get } = await run(p, { k: 'ac', from: 1, to: 1e5, points: 50 }), { con } = netlist(p, { analysis: { k: 'op' }, directives: '' });

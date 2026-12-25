@@ -44,7 +44,7 @@ describe('მუდმივი რეჟიმი ngspice-თან, ზღვ�
     for (const n of new Set(els.flatMap((e) => Object.values(e.node)))) expect(Math.abs(c.voltage(n) - ref.v(n)[0]), n).toBeLessThan(0.01 * Math.max(0.05, Math.abs(ref.v(n)[0])));
   });
   // ყოველი ნახევარგამტარი სამუშაო წერტილების ბადეზე
-  it.each(['led', 'diode', 'npn', 'pnp', 'nmos'])('%s: მახასიათებელი', async (id) => {
+  it.each(['led', 'diode', 'npn', 'pnp', 'nmos', 'zener', 'njfet'])('%s: მახასიათებელი', async (id) => {
     const d = library.get(id)!;
     for (const [u1, u2] of [[5, 0], [5, 1], [5, 3], [5, 5], [0.2, 5], [12, 4], [-5, -3], [-5, -1], [-3, 2]]) {
       const pin = d.pins.map((q) => q.id), rail: Record<string, string> = d.pins.length === 2 ? { [pin[0]]: 'hi', [pin[1]]: '0' } : { [pin[0]]: '0', [pin[1]]: 'mid', [pin[2]]: 'hi' };

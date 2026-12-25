@@ -94,9 +94,9 @@ function inductor(a: V3, b: V3) {
   ['#6b3a1c', '#1a1a1a', '#c4281f', SILVER].forEach((c, i) => body.add(band(i % 3 === 0 ? 1.65 : 1.39, [-2.5, -1, 0.1, 2.5][i], c)));
   return axial(a, b, body, 2.1);
 }
-function diode(a: V3, k: V3) {
+function diode(a: V3, k: V3, color = '#d9824a') {
   const body = new THREE.Group();
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#d9824a', roughness: 0.12, transparent: true, opacity: 0.88 });
+  const glass = new THREE.MeshPhysicalMaterial({ color, roughness: 0.12, transparent: true, opacity: 0.88 });
   body.add(mesh(lathe([[0, -1.9], [0.8, -1.8], [0.95, -1.4], [0.95, 1.4], [0.8, 1.8], [0, 1.9]]), glass), band(0.97, 1.1, '#17181a', 0.6));
   return axial(a, k, body, 1.4);
 }
@@ -344,9 +344,21 @@ function relay(p: Part) {
   return g;
 }
 
+/** DIP-8 კორპუსი: ღარი და წერტილი პირველი ფეხის მხარესაა. */
+function chip(p: Part, name: string) {
+  const g = new THREE.Group(), body = new THREE.Group(), h = (k: string) => at(p.board[k][0]), o = h('OUT'), along = h('V-').sub(o).normalize(), across = h('V+').sub(o), mid = h('V-').lerp(h('V+'), 0.5);
+  const t = texture(360, 240, (c) => { c.fillStyle = '#1d1e20'; c.fillRect(0, 0, 360, 240); c.fillStyle = '#d9dcdf'; c.font = '600 74px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, 196, 120); c.beginPath(); c.arc(40, 196, 15, 0, 7); c.fill(); c.fillStyle = '#4a4d51'; c.beginPath(); c.arc(0, 120, 30, 0, 7); c.fill(); });
+  const shell = mesh(box(9.6, 3.4, 6.35), mat('#1d1e20', 0.45)); shell.position.y = 2.6; body.add(shell);
+  const lid = mesh(new THREE.PlaneGeometry(9.5, 6.25).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); lid.position.y = 4.32; body.add(lid);
+  body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, Y.clone(), across.clone().normalize().negate())); body.position.copy(up(mid, 0)); g.add(body);
+  for (const q of ['OUT', 'IN-', 'IN+', 'V-'].map(h)) for (const [a, k] of [[q, 1], [q.clone().add(across), -1]] as const) g.add(wire([under(a), up(a, 2.4), up(a, 2.6).addScaledVector(across.clone().normalize(), 0.9 * k)], 0.34, lead()));
+  return g;
+}
+
 /** ნიშანი ხვრელზე: რომელი ფეხი სად ზის. */
 const marks: Record<string, Record<string, [string, string]>> = {
-  supply: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, led: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, diode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, photodiode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, microphone: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, 'capacitor-pol': { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] },
+  supply: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, led: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, zener: { A: ['A', '#22262b'], K: ['K', '#c62f2f'] }, njfet: { D: ['D', '#2b4c7e'], S: ['S', '#2b4c7e'], G: ['G', '#7a4a12'] },
+  ...Object.fromEntries(['opamp', 'comparator'].map((k) => [k, { OUT: ['O', '#2f8f45'], 'IN-': ['−', '#2b4c7e'], 'IN+': ['+', '#7a4a12'], 'V-': ['V−', '#22262b'], 'V+': ['V+', '#c62f2f'] }])), diode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, photodiode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, microphone: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, 'capacitor-pol': { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] },
   npn: { E: ['E', '#2b4c7e'], B: ['B', '#7a4a12'], C: ['C', '#2b4c7e'] }, pnp: { E: ['E', '#2b4c7e'], B: ['B', '#7a4a12'], C: ['C', '#2b4c7e'] }, nmos: { S: ['S', '#2b4c7e'], G: ['G', '#7a4a12'], D: ['D', '#2b4c7e'] },
   relay: { A1: ['', '#7a4a12'], A2: ['', '#7a4a12'], C1: ['C', '#2b4c7e'], C2: ['C', '#2b4c7e'], NO1: ['NO', '#2f8f45'], NO2: ['NO', '#2f8f45'], NC1: ['NC', '#7a3f98'], NC2: ['NC', '#7a3f98'] },
   potentiometer: { 1: ['1', '#2b4c7e'], W: ['W', '#7a4a12'], 2: ['2', '#2b4c7e'] },
@@ -387,6 +399,10 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true): THREE.Gr
       case 'inductor': return inductor(h('1'), h('2'));
       case 'led': return led(p, h('A'), h('K'), pose);
       case 'diode': return diode(h('A'), h('K'));
+      case 'zener': return diode(h('A'), h('K'), '#c9b9a0');
+      case 'njfet': return to92(h('D'), h('S'), h('G'), '2N5457', pose);
+      case 'opamp': return chip(p, 'LM358');
+      case 'comparator': return chip(p, 'LM393');
       case 'npn': return to92(h('E'), h('B'), h('C'), '2N3904', pose);
       case 'pnp': return to92(h('E'), h('B'), h('C'), '2N3906', pose);
       case 'nmos': return to92(h('S'), h('G'), h('D'), '2N7000', pose);

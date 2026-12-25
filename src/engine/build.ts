@@ -1,9 +1,9 @@
 import type { Instrument, Meter, Part, Project, Reading, Wave } from '../model/types';
 import { connections, type Connections } from '../model/connect';
 import { defOf, elementsOf, isSource } from '../model/library';
-import type { Circuit, Placed } from './circuit';
+import { IDLE, type Circuit, type Placed } from './circuit';
 
-const NODES = { R: ['a', 'b'], C: ['a', 'b'], L: ['a', 'b'], V: ['a', 'b'], D: ['a', 'b'], Q: ['c', 'b', 'e'], M: ['d', 'g', 's'] } as const;
+const NODES = { R: ['a', 'b'], C: ['a', 'b'], L: ['a', 'b'], V: ['a', 'b'], D: ['a', 'b'], Q: ['c', 'b', 'e'], M: ['d', 'g', 's'], U: ['p', 'n', 'vp', 'vn', 'o'] } as const;
 export const nodeName = (net: string) => (net === 'GND' ? '0' : net);
 
 export interface BuildOptions { broken?: ReadonlySet<string>; instruments?: Instrument[]; withoutSupply?: boolean; /** რელეს ღუზის მდგომარეობა. */ relays?: ReadonlyMap<string, number> }
@@ -58,6 +58,11 @@ export const spiceWave = (v: number, w: Wave) => {
   const T = 1 / w.f, lo = v - w.amp, hi = v + w.amp;
   return w.shape === 1 ? `PULSE(${hi} ${lo} ${T * w.duty} ${T / 1e5} ${T / 1e5} ${T * (1 - w.duty) - T / 5e4} ${T})` : `PULSE(${lo} ${hi} 0 ${T * w.duty} ${T * (1 - w.duty) * 0.9999} ${T / 1e5} ${T})`;
 };
+/** U ელემენტი SPICE-ის ენაზე: b შიდა კვანძია. */
+export const spiceAmp = (id: string, b: string, [p, n, vp, vn, o]: string[], e: { gain: number; hi: number; lo: number; r: number }) => {
+  const w = `(V(${vp})-V(${vn})-${e.hi + e.lo})/2`, h = `((${w}+sqrt((${w})*(${w})+1e-4))/2)`, i = `(V(${b})-V(${o}))/${e.r}`, q = `sqrt((${i})*(${i})+${IDLE * IDLE})`;
+  return [`B${id}_e ${b} 0 V = V(${vn})+${e.lo}+${h}*(1+tanh(${e.gain}*(V(${p})-V(${n}))/${h}))`, `B${id}_u ${vp} ${o} I = (${i}+${q})/2`, `B${id}_d ${o} ${vn} I = (${q}-(${i}))/2`];
+};
 /** იგივე წრედი SPICE-ის ენაზე; ტესტებში ორ ძრავას ერთმანეთს ვადარებთ. */
 export function toSpice(els: Placed[], analysis: string[]): string {
   const ids = new Map<string, string>([['0', '0']]);
@@ -72,7 +77,9 @@ export function toSpice(els: Placed[], analysis: string[]): string {
     if (e.k === 'L') lines.push(`L${i} ${n(N.a)} x${i} ${e.l} IC=0`, `Rs${i} x${i} ${n(N.b)} ${e.dcr}`);
     if (e.k === 'D') lines.push(`D${i} ${n(N.a)} ${n(N.b)} MD${i}`, `.model MD${i} D(IS=${e.is} N=${e.n})`);
     if (e.k === 'Q') lines.push(`Q${i} ${n(N.c)} ${n(N.b)} ${n(N.e)} MQ${i}`, `.model MQ${i} ${e.pnp ? 'PNP' : 'NPN'}(IS=${e.is} BF=${e.bf} BR=${e.br} VAF=${e.vaf})`);
-    if (e.k === 'M') lines.push(`M${i} ${n(N.d)} ${n(N.g)} ${n(N.s)} ${n(N.s)} MM${i} W=100u L=100u`, `.model MM${i} NMOS(LEVEL=1 VTO=${e.vto} KP=${e.kp} LAMBDA=${e.lambda} IS=1e-20)`);
+    if (e.k === 'M' && e.vto < 0) lines.push(`J${i} ${n(N.d)} ${n(N.g)} ${n(N.s)} MJ${i}`, `.model MJ${i} NJF(VTO=${e.vto} BETA=${e.kp / 2} LAMBDA=${e.lambda} IS=1e-30)`);
+    else if (e.k === 'M') lines.push(`M${i} ${n(N.d)} ${n(N.g)} ${n(N.s)} ${n(N.s)} MM${i} W=100u L=100u`, `.model MM${i} NMOS(LEVEL=1 VTO=${e.vto} KP=${e.kp} LAMBDA=${e.lambda} IS=1e-20)`);
+    if (e.k === 'U') lines.push(...spiceAmp(String(i), `x${i}`, [N.p, N.n, N.vp, N.vn, N.o].map(n), e));
   });
   return [...lines, ...analysis, '.end', `* ${JSON.stringify([...ids])}`].join('\n');
 }

@@ -40,7 +40,9 @@ type Placed = Part & { sch: Pose };
 /** დაფიდან აწყობილ წრედს სქემა ჯერ არ აქვს: კომპონენტებს ბადეზე ვალაგებთ, კონტაქტებს კი კვანძის სახელს ვაწერთ. */
 function autoLayout(p: Project): { parts: Placed[]; nets: Net[] } {
   const COLUMNS = 6, GAP = 15;
-  return { parts: p.parts.map((q, i) => ({ ...q, sch: { x: GAP + (i % COLUMNS) * GAP, y: 12 + Math.floor(i / COLUMNS) * GAP, rot: 0 } })), nets: connections(p).nets };
+  // ამპერმეტრი აქაც სადენით იცვლება, თორემ მისი მოხსნის შემდეგ წრედი გაწყვეტილი დარჩებოდა
+  const bridges = p.instruments.flatMap((q) => (q.kind === 'meter' && q.mode[0] === 'A' && q.red && q.black && !q.red.startsWith('@') && !q.black.startsWith('@') ? [{ ...p.jumpers[0], uuid: q.uuid, from: q.red, to: q.black }] : []));
+  return { parts: p.parts.map((q, i) => ({ ...q, sch: { x: GAP + (i % COLUMNS) * GAP, y: 12 + Math.floor(i / COLUMNS) * GAP, rot: 0 } })), nets: connections({ ...p, jumpers: [...p.jumpers, ...bridges] }).nets };
 }
 /** დახატული სქემა: ფურცელზე ვწევთ, რომ მარცხენა ზედა კუთხიდან დაიწყოს. ამპერმეტრი სადენით იცვლება, რადგან ნამდვილ წრედში ის არ რჩება. */
 function drawnLayout(all: Project): { parts: Placed[]; view: SchematicView; meters: Meter[] } {
@@ -73,7 +75,8 @@ export function toKicad(p: Project, name: string): Record<string, string> {
   const symbols = parts.map((part) => {
     const d = defOf(part.def), { sch } = part, x = mm(sch.x), y = mm(sch.y);
     const side = labelSide(d.id, sch), horizontal = side === 'top' || side === 'bottom', left = side === 'left';
-    const text = (dy: number) => (horizontal ? `${x} ${round(y + (side === 'top' ? -6.35 : 5.08) + dy)}` : `${round(x + (left ? -5.08 : d.id === 'relay' ? 16.51 : 5.08))} ${round(y - 1.27 + dy)}`);
+    const chip = d.place.kind === 'rigid' && d.place.chip;
+    const text = (dy: number) => (chip ? `${round(x + 1.27)} ${round(y - 6.35 + dy)}` : horizontal ? `${x} ${round(y + (side === 'top' ? -6.35 : 5.08) + dy)}` : `${round(x + (left ? -5.08 : d.id === 'relay' ? 16.51 : 5.08))} ${round(y - 1.27 + dy)}`);
     // KiCad წარწერას სიმბოლოსთან ერთად აბრუნებს, ამიტომ კუთხე და გასწორება უკუმიმართულებით იწერება
     const turn = sch.rot % 180 === 90 ? 90 : 0, back = (sch.rot === 180 || sch.rot === 90) !== !!sch.mirror, j = horizontal ? '' : ` (justify ${left !== back ? 'right' : 'left'})`;
     const prop = (k: string, v: string, at: string, hide = false) => `(property ${q(k)} ${q(v)} (at ${at}) ${font(hide ? ' (hide yes)' : j)})`;

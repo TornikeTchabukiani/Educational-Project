@@ -1,4 +1,4 @@
-import { spiceWave } from '../engine/build';
+import { spiceAmp, spiceWave } from '../engine/build';
 import { connections, type Connections } from '../model/connect';
 import { defOf, elementsOf } from '../model/library';
 import type { Analysis, Meter, Part, Project } from '../model/types';
@@ -14,11 +14,12 @@ export function sv(x: number): string {
 export const modelPins: Record<string, { letter: string; pins: string[]; kind: string }> = {
   diode: { letter: 'D', pins: ['A', 'K'], kind: 'D' }, led: { letter: 'D', pins: ['A', 'K'], kind: 'D' },
   npn: { letter: 'Q', pins: ['C', 'B', 'E'], kind: 'NPN' }, pnp: { letter: 'Q', pins: ['C', 'B', 'E'], kind: 'PNP' }, nmos: { letter: 'M', pins: ['D', 'G', 'S'], kind: 'NMOS' },
+  zener: { letter: 'D', pins: ['A', 'K'], kind: 'D' }, njfet: { letter: 'J', pins: ['D', 'G', 'S'], kind: 'NJF' },
 };
 /** გადასასვლელების ტევადობა მხოლოდ SPICE-შია: მის გარეშე სწრაფი გადართვა უსასრულოდ მოკლე იქნებოდა და ngspice ჩერდება. ტიპური მნიშვნელობები. */
-const CAPS: Record<string, string> = { npn: ' CJE=8p CJC=4p TF=0.3n', pnp: ' CJE=8p CJC=6p TF=0.4n', diode: ' CJO=4p TT=5n', led: ' CJO=30p TT=10n', photodiode: ' CJO=70p', nmos: ' CGSO=3e-7 CGDO=5e-8' };
+const CAPS: Record<string, string> = { npn: ' CJE=8p CJC=4p TF=0.3n', pnp: ' CJE=8p CJC=6p TF=0.4n', diode: ' CJO=4p TT=5n', led: ' CJO=30p TT=10n', photodiode: ' CJO=70p', zener: ' CJO=80p', njfet: ' CGS=3p CGD=3p', nmos: ' CGSO=3e-7 CGDO=5e-8' };
 const named = (letter: string, ref: string, j: number) => (j === 0 && ref[0].toUpperCase() === letter ? ref : `${letter}${ref}${j ? `_${j}` : ''}`);
-const TERMS = { R: ['a', 'b'], C: ['a', 'b'], L: ['a', 'b'], V: ['a', 'b'], D: ['a', 'b'], Q: ['c', 'b', 'e'], M: ['d', 'g', 's'] } as const;
+const TERMS = { R: ['a', 'b'], C: ['a', 'b'], L: ['a', 'b'], V: ['a', 'b'], D: ['a', 'b'], Q: ['c', 'b', 'e'], M: ['d', 'g', 's'], U: ['p', 'n', 'vp', 'vn', 'o'] } as const;
 /** წყაროს ელემენტის სახელი .dc ანალიზისთვის. */
 export function sourceName(part: Part): string | undefined { const i = elementsOf(part.def, part.params, part.control).findIndex((e) => e.k === 'V'); return i < 0 ? undefined : named('V', part.ref, i); }
 
@@ -58,9 +59,12 @@ export function netlist(p: Project, o: NetlistOptions): { text: string; con: Con
       if (e.k === 'V') lines.push(`${name} ${tail} ${n[1]} DC ${sv(e.v)}${e.wave ? ` AC 1 ${spiceWave(e.v, e.wave)}` : ''}`, `${rs} ${n[0]} ${tail} ${sv(e.r)}`);
       if (e.k === 'C') lines.push(`${name} ${n[0]} ${tail} ${sv(e.c)}`, `${rs} ${tail} ${n[1]} ${sv(e.esr)}`);
       if (e.k === 'L') lines.push(`${name} ${n[0]} ${tail} ${sv(e.l)}`, `${rs} ${tail} ${n[1]} ${sv(e.dcr)}`);
-      if (e.k === 'D') { lines.push(`${name} ${n.join(' ')} ${md}`); models.push(`.model ${md} D(IS=${e.is.toPrecision(5)} N=${Number(e.n.toPrecision(5))}${CAPS[part.def] ?? ''})`); }
+      if (e.k === 'D') { lines.push(`${name} ${n.join(' ')} ${md}`); models.push(`.model ${md} D(IS=${e.is.toPrecision(5)} N=${Number(e.n.toPrecision(5))}${part.def === 'njfet' ? '' : CAPS[part.def] ?? ''})`); }
       if (e.k === 'Q') { lines.push(`${name} ${n.join(' ')} ${md}`); models.push(`.model ${md} ${e.pnp ? 'PNP' : 'NPN'}(IS=${e.is} BF=${e.bf} BR=${e.br} VAF=${e.vaf}${CAPS[part.def] ?? ''})`); }
-      if (e.k === 'M') { lines.push(`${name} ${n.join(' ')} ${n[2]} ${md} W=100u L=100u`); models.push(`.model ${md} NMOS(LEVEL=1 VTO=${e.vto} KP=${e.kp} LAMBDA=${e.lambda} IS=1e-20${CAPS[part.def] ?? ''})`); }
+      if (e.k === 'M' && e.vto < 0) { lines.push(`${named('J', ref, j)} ${n.join(' ')} ${md}`); models.push(`.model ${md} NJF(VTO=${e.vto} BETA=${e.kp / 2} LAMBDA=${e.lambda} IS=1e-30${CAPS[part.def] ?? ''})`); }
+      else if (e.k === 'M') { lines.push(`${name} ${n.join(' ')} ${n[2]} ${md} W=100u L=100u`); models.push(`.model ${md} NMOS(LEVEL=1 VTO=${e.vto} KP=${e.kp} LAMBDA=${e.lambda} IS=1e-20${CAPS[part.def] ?? ''})`); }
+      // მცირე ტევადობის გარეშე დადებითი უკუკავშირის მყისიერ გადართვას ngspice ვერ ითვლის
+      if (e.k === 'U') lines.push(...spiceAmp(`${ref}_${j}`, tail, n, e), `C${ref}_${j}_o ${n[4]} ${n[3]} 20p`);
     });
   }
   metersOf(p).forEach((m, i) => { if (m.mode[0] === 'A') lines.push(`VA${i + 1} ${node(con.netOfHole(m.red!))} ${node(con.netOfHole(m.black!))} 0`); });

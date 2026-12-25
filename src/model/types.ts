@@ -45,7 +45,9 @@ export type El =
   | { k: 'V'; a: string; b: string; v: number; r: number; lim?: number; wave?: Wave }
   | { k: 'D'; a: string; b: string; is: number; n: number }
   | { k: 'Q'; c: string; b: string; e: string; is: number; bf: number; br: number; vaf: number; pnp: boolean }
-  | { k: 'M'; d: string; g: string; s: string; vto: number; kp: number; lambda: number };
+  | { k: 'M'; d: string; g: string; s: string; vto: number; kp: number; lambda: number }
+  /** დიფერენციალური გამაძლიერებელი: გამოსავალი კვების ძაბვებს შორისაა, მათ hi და lo ვოლტით ვერ უახლოვდება. p, n: შესავლები, vp, vn: კვება, o: გამოსავალი. */
+  | { k: 'U'; p: string; n: string; vp: string; vn: string; o: string; gain: number; hi: number; lo: number; r: number };
 
 /** ცვლადი ძაბვა მუდმივ დონეზე დადებული. shape: 0 სინუსი, 1 მართკუთხა, 2 სამკუთხა; amp: ამპლიტუდა, duty: მაღალი ნაწილის წილი. */
 export interface Wave { shape: number; f: number; amp: number; duty: number }
@@ -67,7 +69,8 @@ export interface Control { kind: 'toggle' | 'hold' | 'slider'; label: string; mi
 /** [სვეტი, მწკრივი] მილიმეტრებში პირველი კონტაქტიდან. */
 export type Offset = [number, number];
 export type Placement =
-  | { kind: 'rigid'; pins: Record<string, Offset[]> }
+  /** chip: DIP კორპუსი, რომლის ქვეშაც გამოუყენებელი ფეხებიც დგას. */
+  | { kind: 'rigid'; pins: Record<string, Offset[]>; chip?: boolean }
   | { kind: 'flex'; pins: [string, string]; span: number; min: number; max: number }
   /** მოწყობილობა დაფის გარეთ დგას და სადენებით უერთდება. */
   | { kind: 'leads' };

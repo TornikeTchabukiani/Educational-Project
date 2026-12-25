@@ -1,6 +1,6 @@
 import { newId } from './uuid';
 import type { ComponentDef, Jumper, Part, Point, Project } from './types';
-import { isSource } from './library';
+import { isSource, library } from './library';
 
 /**
  * 400-ხვრელიანი სამაკეტო დაფა, ზომები მილიმეტრებში.
@@ -94,9 +94,16 @@ export function rotate(def: ComponentDef, board: Part['board']): Part['board'] |
   return out;
 }
 
+/** DIP კორპუსის გამოუყენებელი ფეხები: ისინიც ხვრელებში დგას, თუმცა წრედში არ მონაწილეობს. */
+export function idlePins(def: ComponentDef, board: Part['board']): string[] {
+  if (def.place.kind !== 'rigid' || !def.place.chip || !board.OUT) return [];
+  const a = holeOf(board.OUT[0]), b = holeOf(board['V+'][0]);
+  return ['IN-', 'IN+', 'V-'].flatMap((pin) => { const h = holeOf(board[pin][0]), q = nearestHole(h.x + b.x - a.x, h.z + b.z - a.z, 0.3); return q ? [q.id] : []; });
+}
+
 export function occupied(p: Project, except?: string): Map<string, string> {
   const m = new Map<string, string>();
-  for (const q of p.parts) if (q.uuid !== except) for (const h of Object.values(q.board).flat()) m.set(h, q.ref);
+  for (const q of p.parts) if (q.uuid !== except) for (const h of [...Object.values(q.board).flat(), ...idlePins(library.get(q.def)!, q.board)]) m.set(h, q.ref);
   for (const j of p.jumpers) if (j.uuid !== except) { m.set(j.from, 'სადენი'); m.set(j.to, 'სადენი'); }
   return m;
 }
@@ -136,7 +143,7 @@ export function alignBend(q: Point, near: Point[]): Point {
 
 /** ჯდება თუ არა კომპონენტი: ხვრელები თავისუფალია და ფეხები საკმარისად სწვდება. */
 export function fits(p: Project, def: ComponentDef, board: Part['board'], except?: string): boolean {
-  const ids = Object.values(board).flat(), used = occupied(p, except);
+  const ids = [...Object.values(board).flat(), ...idlePins(def, board)], used = occupied(p, except);
   if (new Set(ids).size !== ids.length || ids.some((h) => used.has(h))) return false;
   if (def.place.kind !== 'flex') return true;
   const [a, b] = def.place.pins.map((q) => holeOf(board[q][0]));

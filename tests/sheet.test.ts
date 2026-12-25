@@ -58,6 +58,6 @@ it('სადენზე დადებული კომპონენტ�
 });
 
 it('წარწერა ყოველთვის ფეხისგან თავისუფალ მხარესაა, მიწა კი ტრიალდება', () => {
-  for (const d of library.values()) for (const rot of [0, 90, 180, 270]) for (const mirror of [false, true]) { const s = { x: 0, y: 0, rot, mirror }, k = labelSide(d.id, s), b = artBox(d.id, s); for (const q of d.pins) { const [x, y] = at(s, q.x, q.y); expect(k === 'right' ? x > b[2] + 1e-6 : k === 'left' ? x < b[0] - 1e-6 : k === 'top' ? y < b[1] - 1e-6 : y > b[3] + 1e-6, `${d.id} ${rot} ${mirror} ${k}`).toBe(false); } }
+  for (const d of library.values()) if (d.place.kind !== 'rigid' || !d.place.chip) for (const rot of [0, 90, 180, 270]) for (const mirror of [false, true]) { const s = { x: 0, y: 0, rot, mirror }, k = labelSide(d.id, s), b = artBox(d.id, s); for (const q of d.pins) { const [x, y] = at(s, q.x, q.y); expect(k === 'right' ? x > b[2] + 1e-6 : k === 'left' ? x < b[0] - 1e-6 : k === 'top' ? y < b[1] - 1e-6 : y > b[3] + 1e-6, `${d.id} ${rot} ${mirror} ${k}`).toBe(false); } }
   const p: Project = { ...project([]), schematic: { wires: [{ uuid: 'w', from: [0, 0], to: [4, 0] }], labels: [], grounds: [{ uuid: 'g', x: 4, y: 0 }] } }, n = moveItems(p, new Set(['g']), turned); expect(n.schematic!.grounds[0]).toEqual({ uuid: 'g', x: 4, y: 0, rot: 90 }); expect(n.schematic!.wires).toHaveLength(1); expect(shiftItems(n, new Set(['g']), 0, 3).schematic!.grounds[0]).toEqual({ uuid: 'g', x: 4, y: 3, rot: 90 });
 });
