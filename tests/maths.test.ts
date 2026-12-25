@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Entry } from '../src/content/Article';
 import { chapters } from '../src/content/chapters';
 import { absorbs, linkLevels } from '../src/content/FigPhysics';
-import { mathOf } from '../src/content/maths';
+import { mathOf, topics } from '../src/content/maths';
+import { mathChapters, usedIn } from '../src/content/mathematics';
+import { drills } from '../src/content/drills';
 
 const ids = chapters.flatMap((c) => c.pages.map((q) => q.id)), entry = (id: string) => chapters.flatMap((c) => c.pages).find((q) => q.id === id) as unknown as Entry;
+const mathIds = mathChapters.flatMap((c) => c.pages.map((q) => q.id));
 const has = (id: string) => mathOf(entry(id)).map((t) => t.id);
 
 describe('სტატიის მათემატიკა', () => {
@@ -13,7 +16,18 @@ describe('სტატიის მათემატიკა', () => {
     expect(has('rc')).toEqual(expect.arrayContaining(['exp', 'ln']));
     expect(has('breadboard')).not.toContain('cos');
   });
-  it('მათემატიკური სტატიის ბმული არსებულ სტატიაზე მიუთითებს', () => { for (const id of ids) for (const t of mathOf(entry(id))) if (t.home) expect(ids).toContain(t.home); });
+  it('ყოველ მათემატიკურ ცნებას თავისი სტატია აქვს', () => { for (const t of topics) expect(mathIds, t.id).toContain(t.home); });
+});
+describe('მათემატიკის განყოფილება', () => {
+  const pages = mathChapters.flatMap((c) => c.pages) as unknown as Entry[];
+  it('სტატია მხოლოდ უკვე ახსნილს ეყრდნობა', () => { pages.forEach((q, i) => { for (const n of q.needs) { const k = mathIds.indexOf(n); expect(k, `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(k, `${q.id} → ${n}`).toBeLessThan(i); } }); });
+  it('ფიზიკისა და მათემატიკის სტატიებს სხვადასხვა id აქვს', () => { expect(new Set([...ids, ...mathIds, 'maths']).size).toBe(ids.length + mathIds.length + 1); });
+  it('ყოველ სტატიას ხუთი კითხვა, თამაში და გამოყენების მაგალითები აქვს', () => { for (const q of pages) { expect(q.quiz.length, q.id).toBeGreaterThanOrEqual(5); expect(q.uses.length, q.id).toBeGreaterThanOrEqual(3); expect(drills[q.id], q.id).toBeTypeOf('function'); } });
+  it('ტექსტში მითითებული ყოველი სტატია არსებობს და ყოველი მათემატიკური სტატია ფიზიკას უკავშირდება', () => {
+    const links = (n: unknown): string[] => (Array.isArray(n) ? n.flatMap(links) : n && typeof n === 'object' && 'props' in n ? [...(typeof (n.props as { id?: string }).id === 'string' ? [(n.props as { id: string }).id] : []), ...links((n.props as { children?: unknown }).children)] : []);
+    for (const q of pages) { const l = links([q.body, q.uses, q.quiz]); for (const x of l) expect([...ids, ...mathIds], `${q.id} → ${x}`).toContain(x); expect(l.some((x) => ids.includes(x)), q.id).toBe(true); }
+  });
+  it('ფიზიკის სტატიების სია თავად დგება', () => { expect(usedIn('trig').flatMap((c) => c.pages.map((q) => q.id))).toEqual(expect.arrayContaining(['gauss', 'force'])); expect(usedIn('exponent').flatMap((c) => c.pages.map((q) => q.id))).toContain('rc'); });
 });
 describe('ენერგეტიკული დონეების ანიმაცია', () => {
   it('გამოსხივებისას საბოლოო დონე ყოველთვის დაბალია, შთანთქმისას კი მაღალი', () => {

@@ -1,32 +1,40 @@
-import { chapters, type Page } from '../content/chapters';
+import { chapters, type Chapter, type Page } from '../content/chapters';
 import { guides } from '../content/guides';
+import { mathChapters } from '../content/mathematics';
 import { titles } from '../content/titles';
 import { library } from '../model/library';
 import { visit } from './Learn';
 
-const all: Page[] = chapters.flatMap((c) => c.pages);
+/** ცნობარის ორი განყოფილება: ნუმერაცია და „წინა/შემდეგი“ თითოეულში ცალკეა. */
+const divisions: { href: string; name: string; lead: string; chapters: Chapter[] }[] = [
+  { href: '#reference', name: 'ფიზიკა და ელექტრონიკა', lead: 'სტატიები თანმიმდევრობით წაიკითხე, რადგან ყოველი მათგანი მხოლოდ უკვე ახსნილ ცნებებს ეყრდნობა. სტატიაში მოცემული წრედი ერთი ღილაკით სახელოსნოში გადადის, სადაც მის შეცვლას შეძლებ.', chapters },
+  { href: '#reference/maths', name: 'მათემატიკა', lead: 'აქ სკოლის ის მათემატიკაა აღწერილი, რომელიც ფიზიკის სტატიებში გვხვდება. შეგიძლია თავიდან თანმიმდევრობით წაიკითხო, ან მხოლოდ ის სტატია გახსნა, რომელიც ახლა გჭირდება. ყოველ სტატიაში თამაშია, რომელიც ახალ ამოცანებს უსასრულოდ გთავაზობს.', chapters: mathChapters },
+];
+const every: Page[] = divisions.flatMap((d) => d.chapters.flatMap((c) => c.pages));
 
 export function Reference({ id }: { id?: string }) {
-  const n = all.findIndex((e) => e.id === id);
-  if (n >= 0) {
-    const page = all[n], k = chapters.findIndex((c) => c.pages.includes(page)), link = (q: Page | undefined, text: string) => q && <a href={`#reference/${q.id}`}><small>{text}</small>{titles[q.id] ?? q.title}</a>;
+  const division = divisions.find((d) => d.chapters.some((c) => c.pages.some((q) => q.id === id)));
+  if (division) {
+    const { chapters } = division, all = chapters.flatMap((c) => c.pages), n = all.findIndex((e) => e.id === id), page = all[n], k = chapters.findIndex((c) => c.pages.includes(page)), link = (q: Page | undefined, text: string) => q && <a href={`#reference/${q.id}`}><small>{text}</small>{titles[q.id] ?? q.title}</a>;
     return <>
       {visit.back && <p className="return"><a className="button" href="#workshop">← სახელოსნოში დაბრუნება</a></p>}
-      <p className="back"><a href="#reference">← ცნობარი</a><span>თავი {k + 1}: {chapters[k].title}</span>{page.needs && <span>ეყრდნობა: {page.needs.map((x, i) => <span key={x}>{i > 0 && ', '}<a href={`#reference/${x}`}>{all.find((q) => q.id === x)!.title}</a></span>)}</span>}</p>
+      <p className="back"><a href={division.href}>← ცნობარი: {division.name}</a><span>თავი {k + 1}: {chapters[k].title}</span>{page.needs && <span>ეყრდნობა: {page.needs.map((x, i) => <span key={x}>{i > 0 && ', '}<a href={`#reference/${x}`}>{every.find((q) => q.id === x)!.title}</a></span>)}</span>}</p>
       <div key={page.id}>{page.view}</div>
       <nav className="pager" aria-label="სტატიები">{link(all[n - 1], '← წინა')}<span />{link(all[n + 1], 'შემდეგი →')}</nav>
     </>;
   }
+  const shown = divisions[id === 'maths' ? 1 : 0];
   return (
     <div className="catalog">
       <h1>ცნობარი</h1>
-      <p className="lead">სტატიები თანმიმდევრობით წაიკითხე, რადგან ყოველი მათგანი მხოლოდ უკვე ახსნილ ცნებებს ეყრდნობა. სტატიაში მოცემული წრედი ერთი ღილაკით სახელოსნოში გადადის, სადაც მის შეცვლას შეძლებ.</p>
-      {chapters.map((c, k) => { const start = chapters.slice(0, k).reduce((s, x) => s + x.pages.length, 0); return (
+      <nav className="divisions" aria-label="განყოფილება">{divisions.map((d) => <a key={d.href} href={d.href} aria-current={d === shown ? 'page' : undefined}>{d.name}</a>)}</nav>
+      <p className="lead">{shown.lead}</p>
+      {shown.chapters.map((c, k) => { const start = shown.chapters.slice(0, k).reduce((s, x) => s + x.pages.length, 0); return (
         <section key={c.title}><h2>{k + 1}. {c.title}</h2><p className="about">{c.about}</p>
           <ol className="index" style={{ counterReset: `n ${start}` }}>{c.pages.map((e) => <li key={e.id}><a href={`#reference/${e.id}`}>{titles[e.id] ?? e.title}{e.circuit && <small className="tag">წრედი</small>}</a><span>{e.summary}</span></li>)}</ol></section>); })}
-      <section><h2>როგორ მუშაობს კომპონენტი?</h2><p className="about">აქ სახელოსნოს ნებისმიერი კომპონენტისა და ხელსაწყოს მუშაობის პრინციპს იპოვი.</p>
+      {shown === divisions[0] && <section><h2>როგორ მუშაობს კომპონენტი?</h2><p className="about">აქ სახელოსნოს ნებისმიერი კომპონენტისა და ხელსაწყოს მუშაობის პრინციპს იპოვი.</p>
         <dl className="parts">{[...new Set([...library.values()].map((d) => d.group))].map((g) => [g, [...library.values()].filter((d) => d.group === g)] as const).map(([g, list]) => <div key={g}><dt>{g}</dt><dd>{list.map((d) => <a key={d.id} href={`#reference/${d.article}`}>{d.name}</a>)}</dd></div>)}
-          <div><dt>ხელსაწყოები</dt><dd>{tools.map(([k, name]) => <a key={k} href={`#reference/${guides[k]}`}>{name}</a>)}</dd></div></dl></section>
+          <div><dt>ხელსაწყოები</dt><dd>{tools.map(([k, name]) => <a key={k} href={`#reference/${guides[k]}`}>{name}</a>)}</dd></div></dl></section>}
     </div>
   );
 }

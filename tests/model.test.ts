@@ -5,6 +5,7 @@ import { capacitors } from '../src/content/Capacitor';
 import { chapters, introduced } from '../src/content/chapters';
 import { devices } from '../src/content/Devices';
 import { guides } from '../src/content/guides';
+import { mathChapters } from '../src/content/mathematics';
 import { titles } from '../src/content/titles';
 import { coulomb, field, gauss, levels, potential, work } from '../src/content/Fields';
 import { captypes, contacts, mosfet, pwm } from '../src/content/Parts';
@@ -119,6 +120,6 @@ describe('წყაროები, მოღუნული სადენე�
     for (const [k, id] of Object.entries(guides)) expect(ids.has(id), `${k}: სტატია „${id}“`).toBe(true);
     for (const e of [...devices, captypes, contacts, mosfet, pwm]) if (e.id !== 'workshop') expect(analyses[e.id], `${e.id}: გრაფიკი`).toBeDefined();
   });
-  it('ყოველ სტატიას მასწავლებლის ენაზე დაწერილი სათაური აქვს', () => { expect(Object.keys(titles).sort()).toEqual(chapters.flatMap((c) => c.pages.map((q) => q.id)).sort()); expect(new Set(Object.values(titles)).size).toBe(Object.keys(titles).length); });
+  it('ყოველ სტატიას მასწავლებლის ენაზე დაწერილი სათაური აქვს', () => { expect(Object.keys(titles).sort()).toEqual([...chapters, ...mathChapters].flatMap((c) => c.pages.map((q) => q.id)).sort()); expect(new Set(Object.values(titles)).size).toBe(Object.keys(titles).length); });
   it('ცნობარის წრედებში კვება ლაბორატორიული ბლოკიდან ან გენერატორიდან მოდის', () => { for (const [id, p] of Object.entries(circuits)) if (!['resistance', 'battery'].includes(id)) for (const q of p.parts.filter((x) => isSource(x.def))) expect(['supply', 'generator'], id).toContain(q.def); });
 });

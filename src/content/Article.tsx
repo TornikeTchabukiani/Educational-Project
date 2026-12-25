@@ -28,6 +28,8 @@ export interface Entry {
   quiz: Question[];
   /** დამატებით წასაკითხი. */
   more?: ReactNode;
+  /** მათემატიკის სტატია: მას მათემატიკის მინიშნებები აღარ სჭირდება. */
+  maths?: boolean;
 }
 
 const has = (id: string): id is CircuitId => id in circuits;
@@ -40,7 +42,7 @@ export function Article({ entry: e }: { entry: Entry }) {
       <h1>{titles[e.id] ?? e.title}</h1>
       <div className="brief"><h2>მოკლედ</h2><p>{e.brief}</p></div>
       <h2>რას ვისწავლით?</h2><ul className="goals">{e.goals.map((g) => <li key={g}>{g}</li>)}</ul>
-      <MathBox entry={e} />
+      {!e.maths && <MathBox entry={e} />}
       {e.think && <div className="think"><p><b>დავფიქრდეთ.</b> {e.think}</p></div>}
       {e.body}
       {board && <><h2>შევისწავლოთ მოქმედი წრედი</h2>{e.live}{board}</>}
