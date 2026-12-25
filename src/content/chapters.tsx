@@ -2,10 +2,12 @@ import type { ReactNode } from 'react';
 import { Article, type Entry } from './Article';
 import { basics } from './Basics';
 import { capacitors } from './Capacitor';
+import { capenergy, circulation, dielectric, ferro, lorentz, transformer } from './Electro';
 import { devices } from './Devices';
 import { direct } from './Direct';
 import { magnetism } from './Magnetism';
 import { coulomb, field, gauss, levels, potential, work } from './Fields';
+import { emwave, maxwell } from './Maxwell';
 import { ohmLaw } from './Ohm';
 import { captypes, contacts, mosfet, pwm } from './Parts';
 import { semiconductors } from './Semiconductor';
@@ -15,6 +17,8 @@ export interface Page { id: string; title: string; summary: string; needs?: stri
 export interface Chapter { title: string; about: string; pages: Page[] }
 
 const circuitIds = new Set(['divider', 'rectifier', 'led', 'night', 'delay', 'blinker']);
+/** სტატია, რომელსაც უშუალოდ მოსდევს სხვა სტატიები. */
+const after = (list: Entry[], next: Record<string, Entry[]>) => list.flatMap((e) => [e, ...(next[e.id] ?? [])]);
 const page = (e: Entry): Page => ({ ...e, circuit: circuitIds.has(e.id), view: <Article key={e.id} entry={e} /> });
 
 /**
@@ -23,8 +27,8 @@ const page = (e: Entry): Page => ({ ...e, circuit: circuitIds.has(e.id), view: <
  */
 export const chapters: Chapter[] = [
   { title: 'ელექტრული მოვლენები: მუხტიდან ელექტრულ წრედამდე', about: 'მუხტი, ელექტრული ველი, პოტენციალი და ატომის აგებულება. შემდეგ დენი, წინაღობა და ელექტრული წრედის კანონები.', pages: [...basics.flatMap((e) => (e.id === 'charge' ? [e, coulomb, field, gauss, work, potential, levels] : [e])), ...ohmLaw, ...direct].map(page) },
-  { title: 'კონდენსატორი', about: 'მუხტის შენახვა ელექტრულ ველში და პირველი წრედი, სადაც დროს მნიშვნელობა აქვს.', pages: [...capacitors, captypes, contacts].map(page) },
-  { title: 'მაგნიტური მოვლენები', about: 'მაგნიტი, დენის ველი, ძალა და ინდუქცია. შემდეგ კოჭა, რელე, ცვლადი დენი, ბგერა, ფილტრები და რეზონანსი.', pages: magnetism.map(page) },
+  { title: 'კონდენსატორი', about: 'მუხტისა და ენერგიის შენახვა ელექტრულ ველში, დიელექტრიკი და პირველი წრედი, სადაც დროს მნიშვნელობა აქვს.', pages: [...after(capacitors, { capacitor: [dielectric], capjoin: [capenergy] }), captypes, contacts].map(page) },
+  { title: 'მაგნიტური მოვლენები', about: 'მაგნიტი, დენის ველი, ძალა და ინდუქცია. შემდეგ კოჭა, რელე, ცვლადი დენი, ტრანსფორმატორი, ბგერა, ფილტრები და რეზონანსი. თავი მაქსველის განტოლებებითა და ელექტრომაგნიტური ტალღით სრულდება.', pages: after(magnetism, { fieldcurrent: [circulation, ferro], force: [lorentz], ac: [transformer], lc: [maxwell, emwave] }).map(page) },
   { title: 'ნახევარგამტარები', about: 'ნახევარგამტარის თვისებები, სენსორები, დიოდი, შუქდიოდი, ფოტოდიოდი და ტრანზისტორი. თავის ბოლოს მათგან რამდენიმე მოწყობილობას ავაწყობთ.', pages: [...semiconductors.flatMap((e) => (e.id === 'transistor' ? [e, mosfet, pwm] : [e])), ...standard].map(page) },
   { title: 'ხელსაწყოები და სიმულაცია', about: 'სახელოსნოს სახელმძღვანელო, დაფა, ელემენტები, კვების ბლოკი, გენერატორი, გამზომი ხელსაწყოები და SPICE: როგორ მუშაობს და როგორ გამოვიყენოთ.', pages: devices.map(page) },
 ];

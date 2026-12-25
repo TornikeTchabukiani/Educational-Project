@@ -101,3 +101,4 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 .usedin dd{font-size:15px}
 .drill .streak{display:flex;gap:4px 20px;flex-wrap:wrap}.drill p+button{margin-top:12px}.usedin h2{color:var(--ink)}.divisions+.lead{margin-top:16px}
 .pager{flex-wrap:nowrap}.pager a{flex:1 1 0;min-width:0}.pager>span{display:none}
+@media(max-width:520px){.pager{flex-direction:column}.pager a{flex:none}}
