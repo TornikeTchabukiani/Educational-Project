@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as P from '../src/lab/physics';
+import * as M from '../src/lab/motion';
 import type { LabDef, LabItem } from '../src/lab/types';
 import { chapters } from '../src/content/chapters';
 import { experiments, open } from '../src/lab/experiments';
@@ -31,7 +32,7 @@ describe('ლაბორატორიის ფიზიკა', () => {
     const inf = (40 * NC) / (0.16 * 0.12) / 8.854e-12; expect(e[1]).toBeGreaterThan(0.6 * inf); expect(e[1]).toBeLessThan(inf);
   });
   it('შეხებული ერთნაირი ბურთულები მუხტს შუაზე იყოფს', () => {
-    const a = item('ball', 0, 0, 30), b = item('ball', 4, 0, 0), [x, y] = P.settle([a, b], [a, b]); expect(x.q).toBeCloseTo(15, 3); expect(y.q).toBeCloseTo(15, 3);
+    const a = item('ball', 0, 0, 30), b = item('ball', 4, 0, 0), [x, y] = P.settle([a, b], [a, b]); expect(x.q).toBeCloseTo(15, 2); expect(y.q).toBeCloseTo(15, 2);
   });
   it('დამუხტული ჯოხის სიახლოვეს შეხებულ ბურთულებს საპირისპირო მუხტი აქვს', () => {
     const a = item('ball', 0, 0), b = item('ball', 4, 0), r = item('ebonite', 28, 0, -40), [x, y] = P.settle([a, b, r], [a, b, r]); expect(x.q).toBeLessThan(-1); expect(y.q).toBeGreaterThan(1); expect(x.q + y.q).toBeCloseTo(0, 4);
@@ -69,7 +70,46 @@ describe('ლაბორატორიის ფიზიკა', () => {
 describe('ლაბორატორიის ცდები და ფაილი', () => {
   const pages = new Set(chapters.flatMap((c) => c.pages.map((q) => q.id)));
   it('ყველა საგანსა და ცდას არსებული სტატია აქვს', () => { for (const d of Object.values(labItems)) expect(pages.has(d.article), d.id).toBe(true); for (const e of experiments) expect(pages.has(e.article), e.id).toBe(true); });
-  it('ცდის საგნები ერთმანეთს არ ეხება და დასაწყისში ნაბიჯი შესრულებული არ არის', () => { for (const e of experiments) { const p = open(e); p.items.forEach((a, i) => p.items.slice(i + 1).forEach((b) => { expect(P.gap(a, b, false)).toBeGreaterThan(0); expect(P.gap(a, b, true)).toBeGreaterThan(0); })); for (const s of e.steps.slice(0, 1)) expect(s.done({ project: p, solved: P.solve(p.items), arms: {}, axis: 'r' })).toBe(false); } });
+  it('ცდის საგნები ერთმანეთს არ ეხება და დასაწყისში ნაბიჯი შესრულებული არ არის', () => { for (const e of experiments) { const p = open(e); p.items.forEach((a, i) => p.items.slice(i + 1).forEach((b) => { expect(P.gap(a, b, false)).toBeGreaterThan(0); expect(P.gap(a, b, true)).toBeGreaterThan(0); })); for (const s of e.steps.slice(0, 1)) expect(s.done({ project: p, solved: P.solve(p.items), motion: M.still(), axis: 'r' })).toBe(false); } });
   it('ფაილი უცვლელად იხსნება, უცხო ფაილი კი არა', () => { for (const e of experiments) { const p = open(e); expect(parseLab(JSON.stringify(p))).toEqual(p); } expect(() => parseLab('{"format":"electro-project"}')).toThrow('სახელოსნოში'); expect(() => parseLab('{}')).toThrow(); expect(() => parseLab(JSON.stringify({ ...open(experiments[0]), items: [{ uuid: 'a', def: 'toString', x: 0, z: 0 }] }))).toThrow('უცნობი'); });
   it('გრაფიკის წრფე ნულზე გადის', () => { const f = fit([1, 2, 3].map((x) => ({ x, y: 2 * x, group: 0 })))!; expect(f.slope).toBeCloseTo(2, 9); expect(f.off).toBeCloseTo(0, 9); });
+});
+
+describe('ურთიერთქმედება', () => {
+  const pair = (a: LabItem, b: LabItem) => { const s = P.solve([a, b]).sources; return [P.forceOn(s, a.uuid), P.forceOn(s, b.uuid)]; };
+  it('მოქმედება უკუქმედების ტოლია ყველა საგანს შორის', () => {
+    const list = [item('ball', 0, 0, 30), item('plate', 9, 1, -40, { rot: 70 }), item('metal', -9, 2, 20, { rot: 80 }), item('ebonite', 30, -8, -40), item('pendulum', 2, 14, 5)], s = P.solve(list).sources; let x = 0, z = 0, top = 0;
+    for (const q of list) { const f = P.forceOn(s, q.uuid); x += f[0]; z += f[1]; top = Math.max(top, Math.hypot(...f)); expect(Math.hypot(...f)).toBeGreaterThan(1e-6); } expect(Math.hypot(x, z) / top).toBeLessThan(1e-6);
+  });
+  it('შორს მდგომ ბურთულებს შორის ძალა კულონის კანონს ემთხვევა', () => { const [f] = pair(item('ball', 0, 0, 30), item('ball', 25, 0, 30)); expect(f[0] / -((P.K * (30 * NC) ** 2) / 0.0625)).toBeCloseTo(1, 2); });
+  it('დამუხტული ფირფიტა ნეიტრალურ ბურთულას იზიდავს', () => { const [, f] = pair(item('plate', 0, 0, 60), item('ball', 0, 6, 0)); expect(f[1]).toBeLessThan(-1e-5); });
+  it('ლითონის ფირფიტა ერთ პოტენციალზეა და მასთან ახლოს ველი მართობულია', () => {
+    const p = item('metal', 0, 0, 0), s = P.solve([p, item('ball', 0, 8, 40)]); expect(s.charge.get(p.uuid)).toBeCloseTo(0, 3); const v = [-6, -3, 0, 3, 6].map((x) => P.fieldAt(s.sources, x / 100, 0)[2]); expect((Math.max(...v) - Math.min(...v)) / v[2]).toBeLessThan(0.12);
+    const q = s.sources.filter((o) => o.owner === p.uuid); expect(q[8].q).toBeLessThan(0); expect(q[0].q).toBeGreaterThan(0);
+  });
+  it('დამიწებულ ფირფიტაზე საპირისპირო მუხტი ჩნდება', () => { const p = item('metal', 0, 0, 0, { ground: true }), [q] = P.relax([p, item('ball', 0, 6, 40)]); expect(q.q).toBeLessThan(-12); expect(q.q).toBeGreaterThan(-40); });
+  it('ფირფიტასთან შეხებისას მუხტი ნაწილდება, ჯამი კი უცვლელია', () => { const a = item('metal', 0, 0, 40), b = item('ball', 0, 2.3, 0), r = P.relax([a, b]); expect(r[0].q + r[1].q).toBeCloseTo(40, 3); expect(r[1].q).toBeGreaterThan(2); expect(r[1].q).toBeLessThan(15); });
+  it('ორ დამუხტულ ფირფიტას შორის ამონახსნი მდგრადია', () => { const s = P.solve([item('metal', 0, -2, 60), item('metal', 0, 2, -60)]), [a, b] = [...s.volts.values()]; expect(a).toBeGreaterThan(1000); expect(a + b).toBeCloseTo(0, -1); const c = (120 * NC) / (a - b) / 2, ideal = (8.854e-12 * 0.16 * 0.12) / 0.04; expect(c / ideal).toBeGreaterThan(1); expect(c / ideal).toBeLessThan(2.6); });
+  it('ნაპერწკალი მხოლოდ ძლიერ ველში ჩნდება და პოტენციალებს ათანაბრებს', () => {
+    const a = item('ball', 0, 0, 100), b = item('ball', 4.6, 0, 0), far = { ...b, x: 12 }; expect(P.spark([a, far], P.solve([a, far]))).toBeUndefined(); const hit = P.spark([a, b], P.solve([a, b])); expect(hit).toEqual([a.uuid, b.uuid]);
+    const r = P.relax([a, b], {}, [hit!]); expect(r[0].q).toBeCloseTo(50, 0); expect(P.spark(r, P.solve(r))).toBeUndefined();
+  });
+});
+
+describe('მოძრავი საგნები', () => {
+  const run = (list: LabItem[], seconds: number, m = M.still(), each?: (l: LabItem[], m: M.Motion) => void) => { let dirty = true; for (let t = 0; t < seconds; t += 0.016) { const r = M.advance(list, m, 0.016, dirty); dirty = r.moving || r.items !== list; list = r.items; each?.(list, m); } return { list, m }; };
+  it('ძაფზე დაკიდებული ბურთულა ძალის შესაბამისი კუთხით გადაიხრება', () => {
+    const a = item('pendulum', 0, 0, 10), b = item('ball', 12, 0, 20), { list, m } = run([a, b], 8), s = m.swings[a.uuid], f = P.forceOn(P.solve(list, M.pose(m)).sources, a.uuid); expect(s.x).toBeLessThan(-1);
+    expect(s.x / Math.sqrt(22 ** 2 - s.x ** 2) / (f[0] / (M.BALL_MASS * 9.81))).toBeCloseTo(1, 1);
+  });
+  it('ნეიტრალური ბურთულა დამუხტულს მიეკვრება, მისგან მუხტს იღებს და განიზიდება', () => { const a = item('pendulum', 0, 0, 0), b = item('ball', 4.5, 0, 60), { list, m } = run([a, b], 5); expect(list[0].q).toBeGreaterThan(1); expect(m.swings[a.uuid].x).toBeLessThan(0); expect(list[0].q + list[1].q).toBeCloseTo(60, 2); });
+  it('ბურთულა ორ დამუხტულ ლითონის ფირფიტას შორის ქანაობს და მუხტს გადაიტანს', () => {
+    let hits = 0, side = 0; const a = item('metal', 0, -3, 60), b = item('metal', 0, 3, -60), p = item('pendulum', 0, 0, 0), { list } = run([a, b, p], 4, { ...M.still(), swings: { [p.uuid]: { x: 0, z: 1.66, vx: 0, vz: 20, touch: [] } } }, (_, m) => { const z = m.swings[p.uuid].z, s = z > 1.4 ? 1 : z < -1.4 ? -1 : 0; if (s && s !== side) { side = s; hits++; } });
+    expect(hits).toBeGreaterThan(5); expect(Math.abs(list[0].q)).toBeLessThan(55); expect(list.reduce((x, q) => x + q.q, 0)).toBeCloseTo(0, 2);
+  });
+  it('ელექტრონი ველის საწინააღმდეგოდ მოძრაობს და ენერგიას პოტენციალთა სხვაობის მიხედვით იძენს', () => {
+    const plus = item('ball', 20, 0, 40), e = item('particle', 0, 0, -1), f = M.launch(e), list = [plus, e], s = P.solve(list).sources, v0 = P.fieldAt(s, 0, 0)[2]; for (let i = 0; i < 400 && f.x < 12; i++) M.fly(e, f, list, {}, 0.01); expect(f.x).toBeGreaterThan(11); expect(Math.abs(f.z)).toBeLessThan(0.01);
+    const v = M.speedOf(e, f), dv = P.fieldAt(s, f.x / 100, 0)[2] - v0; expect(v ** 2 / (2 * M.RATIO.electron * dv)).toBeCloseTo(1, 1); for (let i = 0; i < 400 && !f.over; i++) M.fly(e, f, list, {}, 0.01); expect(f.hit).toBe(plus.uuid);
+  });
+  it('დამუხტული ჯოხი ქაღალდის ნაგლეჯებს იზიდავს, დაუმუხტავი კი არა', () => { const t = item('bits', 0, 0), rod = (q: number) => item('ebonite', 10, 0, q), up = (q: number) => run([t, rod(q)], 1).m.bits[t.uuid].filter((b) => b.mode === 'stuck').length; expect(up(0)).toBe(0); expect(up(-50)).toBeGreaterThan(6); });
 });

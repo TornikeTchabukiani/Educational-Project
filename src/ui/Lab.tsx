@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { experiments, open, type View } from '../lab/experiments';
 import { labGroups, labItems, labName } from '../lab/items';
-import { armReading, freePlace, isCloth, isRod, leafAngle, place, restAngle, sense, settle, solve, stepArm, type Arm, type Solved } from '../lab/physics';
+import { advance, isElectron, launch, newBits, pose, speedOf, still, topSpeed, type Motion } from '../lab/motion';
+import { armReading, forceOn, freePlace, isCloth, isMetal, isRod, leafAngle, place, relax, restAngle, sense, settle, solve, spark, type Solved } from '../lab/physics';
 import { emptyLab, lab, parseLab, useLab } from '../lab/store';
 import { TABLE, type LabDef, type LabItem, type LabProject, type Layers, type Row, type RowKind } from '../lab/types';
 import { newId } from '../model/uuid';
@@ -10,19 +11,25 @@ import { fit, LabChart } from './LabChart';
 import { Learn } from './Learn';
 
 const signed = (v: number, d = 1) => { const s = Math.abs(v) < 0.5 * 10 ** -d ? '0' : Math.abs(v).toFixed(d).replace(/\.0+$/, ''); return s === '0' ? s : `${v > 0 ? '+' : '−'}${s}`; };
+const speedText = (v: number) => { if (v < 1) return '0'; const p = Math.floor(Math.log10(v)); return `${(v / 10 ** p).toFixed(1)}·10${[...String(p)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('')} m/s`; };
 const plain = (v: number, d: number) => { const s = v.toFixed(d); return s.replace('-', '−'); };
-const layerNames: [keyof Layers, string][] = [['signs', 'მუხტები'], ['lines', 'ველის წირები'], ['levels', 'ეკვიპოტენციალები'], ['map', 'პოტენციალის ფერი']];
+type Flag = 'signs' | 'forces' | 'lines' | 'levels' | 'map';
+const layerNames: [Flag, string][] = [['signs', 'მუხტები'], ['forces', 'ძალები'], ['lines', 'ველის წირები'], ['levels', 'ეკვიპოტენციალები'], ['map', 'პოტენციალის ფერი']];
+const FORCED = new Set<LabDef>(['ball', 'pendulum', 'metal', 'plate', 'ebonite', 'glass', 'wool', 'silk', 'electroscope']);
+const wideOpen = (k: string, v?: boolean) => { try { if (v === undefined) return localStorage.getItem(`gonieri.${k}`); localStorage.setItem(`gonieri.${k}`, v ? '1' : '0'); } catch { /* არ არის აუცილებელი */ } return null; };
 const columns: Record<RowKind, [string, string, string]> = { balance: ['r, cm', 'F, mN', 'q₁·q₂, nC²'], sensor: ['r, cm', 'E, kV/m', 'V, kV'] };
 const axes = ['r', '1/r', '1/r²'] as const, power = { r: 1, '1/r': -1, '1/r²': -2 } as const;
+/** რამდენი სანტიმეტრით უნდა დაშორდეს ბარათი საგნის ცენტრს. */
+const reach: Partial<Record<LabDef, number>> = { balance: 17, plate: 10, metal: 10, ebonite: 5, glass: 5, electroscope: 7, bits: 7, sensor: 6, pendulum: 5 };
 /** შესრულებული ნაბიჯები; სხვა გვერდიდან დაბრუნებისას არ იკარგება. */
 const progress = new Map<string, number>();
 type Drag = { k: 'item'; id: string; height: number; dx: number; dz: number; from: LabProject; moved: boolean; x: number; y: number } | { k: 'new'; def: LabDef; x: number; y: number; moved: boolean };
 
 export function Lab() {
-  const { project, past, future } = useLab(), host = useRef<HTMLDivElement>(null), scene = useRef<LabScene>(undefined), file = useRef<HTMLInputElement>(null), tags = useRef<HTMLDivElement>(null);
-  const [selected, select] = useState<string>(), [view, setView] = useState<'top' | 'angle'>('angle'), [message, setMessage] = useState(''), [broken, setBroken] = useState(false), [pics, setPics] = useState<Record<string, string>>({}), [axis, setAxis] = useState<string>('r'), [kind, setKind] = useState<RowKind>('balance'), [quantity, setQuantity] = useState(1), [passed, setPassed] = useState(() => progress.get(lab.get().project.uuid) ?? 0), [, tick] = useState(0);
-  const arms = useRef<Record<string, Arm>>({}), solved = useRef<Solved>(undefined), drag = useRef<Drag>(undefined), dirty = useRef(true), chosen = useRef(selected); chosen.current = selected;
-  const angles = () => Object.fromEntries(Object.entries(arms.current).map(([k, a]) => [k, a.angle]));
+  const { project, past, future } = useLab(), host = useRef<HTMLDivElement>(null), scene = useRef<LabScene>(undefined), file = useRef<HTMLInputElement>(null), tags = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
+  const [selected, select] = useState<string>(), [view, setView] = useState<'top' | 'angle'>('angle'), [message, setMessage] = useState(''), [broken, setBroken] = useState(false), [pics, setPics] = useState<Record<string, string>>({}), [axis, setAxis] = useState<string>('r'), [kind, setKind] = useState<RowKind>('balance'), [quantity, setQuantity] = useState(1), [passed, setPassed] = useState(() => progress.get(lab.get().project.uuid) ?? 0), [, tick] = useState(0), [carrying, setCarrying] = useState(false), [show, setShow] = useState(() => wideOpen('show') !== '0' && innerWidth > 720), [book, setBook] = useState(false), [list, setList] = useState(false);
+  const motion = useRef<Motion>(still()), forces = useRef(new Map<string, [number, number]>()), solved = useRef<Solved>(undefined), drag = useRef<Drag>(undefined), dirty = useRef(true), chosen = useRef(selected); chosen.current = selected;
+  const angles = () => pose(motion.current);
   if (!solved.current) solved.current = solve(project.items);
   const experiment = experiments.find((e) => e.id === project.experiment), item = project.items.find((q) => q.uuid === selected);
 
@@ -33,30 +40,48 @@ export function Lab() {
 
   useEffect(() => {
     setPics(labThumbnails()); let s: LabScene; try { s = scene.current = new LabScene(host.current!); } catch { setBroken(true); return; }
-    let shown = 0;
+    let shown = 0, cool = 0; const spot = { id: '', n: 0 };
     s.onFrame = (dt) => {
-      const { project: p } = lab.get(); let moving = false;
-      for (const q of p.items) if (q.def === 'balance') {
-        const a = arms.current[q.uuid] ??= { angle: restAngle, speed: 0 }, n = stepArm(q, p.items, a, dt); if (Math.abs(n.angle - a.angle) > 1e-3 || Math.abs(n.speed) > 1e-3) moving = true; arms.current[q.uuid] = { angle: n.angle, speed: n.speed };
-        // შეხებისას ტოლი ბურთულები მუხტს შუაზე იყოფს
-        if (n.contact && Math.abs(q.q - (q.q2 ?? 0)) > 0.01) { const m = (q.q + (q.q2 ?? 0)) / 2; change(p.items.map((o) => (o === q ? { ...o, q: m, q2: m } : o))); setMessage('ბურთულები ერთმანეთს შეეხო და მათი მუხტი გათანაბრდა.'); }
+      const m = motion.current, p = lab.get().project, r = advance(p.items, m, dt, dirty.current); cool -= dt;
+      if (r.items !== p.items) { lab.edit({ ...p, items: r.items }); dirty.current = true; }
+      // შეხებისას ტოლი ბურთულები მუხტს შუაზე იყოფს
+      const b = r.contact ? r.items.find((q) => q.uuid === r.contact) : undefined; if (b && Math.abs(b.q - (b.q2 ?? 0)) > 0.01) { const half = (b.q + (b.q2 ?? 0)) / 2; change(lab.get().project.items.map((o) => (o === b ? { ...o, q: half, q2: half } : o))); setMessage('ბურთულები ერთმანეთს შეეხო და მათი მუხტი გათანაბრდა.'); }
+      if (r.moving || dirty.current) {
+        let now = lab.get().project; const at = angles(); dirty.current = false; solved.current = solve(now.items, at);
+        const pair = cool <= 0 ? spark(now.items, solved.current, at) : undefined;
+        if (pair) { cool = 0.35; const [a, c] = pair.map((id) => solved.current!.sources.filter((q) => q.owner === id)); let best = Infinity, ends: [[number, number], [number, number]] = [[0, 0], [0, 0]]; for (const x of a) for (const y of c) { const d = Math.hypot(x.x - y.x, x.z - y.z); if (d < best) { best = d; const u = (y.x - x.x) / d, v = (y.z - x.z) / d; ends = [[(x.x + u * (x.r ?? 0.003)) * 100, (x.z + v * (x.r ?? 0.003)) * 100], [(y.x - u * (y.r ?? 0.003)) * 100, (y.z - v * (y.r ?? 0.003)) * 100]]; } } s.flash(...ends); lab.edit({ ...now, items: relax(now.items, at, [pair]) }); now = lab.get().project; solved.current = solve(now.items, at); setMessage('ნაპერწკალი! ველი 3 MV/m-ს გასცდა, ჰაერი გაირღვა და მუხტი ერთი გამტარიდან მეორეზე გადავიდა.'); }
+        forces.current = new Map(now.layers.forces ? now.items.filter((q) => FORCED.has(q.def)).map((q) => [q.uuid, forceOn(solved.current!.sources, q.uuid)]) : []);
+        s.set(now, solved.current, m, forces.current); if (performance.now() - shown > 90 || !r.moving) { shown = performance.now(); tick((k) => k + 1); }
       }
-      if (moving || dirty.current) { const now = lab.get().project; dirty.current = false; solved.current = solve(now.items, angles()); s.set(now, solved.current, angles()); if (performance.now() - shown > 90 || !moving) { shown = performance.now(); tick((k) => k + 1); } }
-      for (const el of tags.current?.children ?? []) { const q = lab.get().project.items.find((o) => o.uuid === (el as HTMLElement).dataset.id); if (!q) continue; const [x, y] = s.screen(q.x, labelHeight[q.def], q.z); (el as HTMLElement).style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,${s.top && q.def !== 'balance' ? '-24px' : '0px'}) translateY(-100%)`; }
+      // ახლოს მდგომი საგნების წარწერები ერთმანეთის თავზე ლაგდება და არ იფარება
+      const taken: [number, number, number][] = [];
+      for (const el of tags.current?.children ?? []) { const q = lab.get().project.items.find((o) => o.uuid === (el as HTMLElement).dataset.id); if (!q) continue; const w = m.swings[q.uuid], [x, y] = s.screen(q.x + (w?.x ?? 0), labelHeight[q.def], q.z + (w?.z ?? 0)); const half = (el as HTMLElement).offsetWidth / 2; let up = y - (s.top && q.def !== 'balance' ? 24 : 0); for (let i = 0; i < 6 && taken.some(([a, b, c]) => Math.abs(a - x) < half + c + 3 && Math.abs(b - up) < 23); i++) up -= 24; taken.push([x, up, half]); (el as HTMLElement).style.transform = `translate(${x.toFixed(1)}px,${up.toFixed(1)}px) translate(-50%,0px) translateY(-100%)`; }
+      // ბარათი საგნის გვერდით დგას და მას არ ფარავს
+      const c = card.current, q = c && lab.get().project.items.find((o) => o.uuid === chosen.current), el = host.current!;
+      if (c && q) {
+        const R = reach[q.def] ?? 4, [x0, y0] = s.screen(q.x, TABLE.y - 3, q.z), [x1] = s.screen(q.x + R, TABLE.y - 3, q.z), g = Math.abs(x1 - x0) + 16, w = c.offsetWidth, h = Math.min(c.offsetHeight, el.clientHeight - 24), W = el.clientWidth - (panel.current ? panel.current.offsetWidth + 24 : 12), H = el.clientHeight - 12;
+        const fit = (x: number, y: number): [number, number] => [Math.max(12, Math.min(W - w, x)), Math.max(12, Math.min(H - h, y))], spots = [fit(x0 + g, y0 - h / 2), fit(x0 - g - w, y0 - h / 2), fit(x0 - w / 2, y0 + g), fit(x0 - w / 2, y0 - g - h), fit(12, H), fit(W, H), fit(12, 12)];
+        // იმ ადგილს ვირჩევთ, სადაც ბარათი ყველაზე ნაკლებ საგანს დაფარავს
+        const seen = lab.get().project.items.flatMap((o) => { const a = (o.rot * Math.PI) / 180, long = isRod(o) ? [0, -7, -14, -20] : o.def === 'particle' ? [0, 8, 16, 24] : [0]; return long.flatMap((k) => [TABLE.y, 4].map((y) => ({ p: s.screen(o.x + k * Math.cos(a), y, o.z + k * Math.sin(a)), cost: o === q ? 3 : 1 }))); });
+        if (q.def === 'sensor' || q.def === 'balance') { const [lx, ly] = s.screen(q.x, labelHeight[q.def], q.z); for (const k of [-80, 0, 80]) seen.push({ p: [lx + k, ly - (s.top ? 36 : 12)], cost: 1 }); }
+        const cost = spots.map(([x, y], n) => n * 0.1 + seen.reduce((a, { p: [px, py], cost: v }) => a + (px > x - 14 && px < x + w + 14 && py > y - 14 && py < y + h + 14 ? v : 0), 0)), best = cost.indexOf(Math.min(...cost)); if (spot.id !== q.uuid || cost[spot.n] > cost[best] + 0.9) { spot.id = q.uuid; spot.n = best; }
+        const [x, y] = spots[spot.n]; c.style.transform = `translate(${Math.round(x)}px,${Math.round(y + el.offsetTop)}px)`; c.style.maxHeight = innerWidth > 720 ? `${el.clientHeight - 24}px` : '';
+      }
     };
     return () => { s.dispose(); scene.current = undefined; };
   }, [change]);
+  const busy = !!project.items.length; useEffect(() => { scene.current?.inset(busy && show && innerWidth > 720 ? 258 : 0); }, [busy, show]);
   useEffect(() => { dirty.current = true; }, [project]);
   useEffect(() => { scene.current?.select(selected); }, [selected, project]);
   useEffect(() => { if (!message) return; const t = setTimeout(() => setMessage(''), 5200); return () => clearTimeout(t); }, [message]);
 
-  const now: View = { project, solved: solved.current, arms: arms.current, axis };
+  const now: View = { project, solved: solved.current, motion: motion.current, axis };
   useEffect(() => { if (experiment && passed < experiment.steps.length && !dirty.current && experiment.steps[passed].done(now)) { progress.set(project.uuid, passed + 1); setPassed(passed + 1); } });
-  const start = (p: LabProject) => { const old = lab.get().project; arms.current = {}; select(p.experiment === 'coulomb' ? p.items[0].uuid : undefined); setAxis('r'); setKind(p.experiment === 'coulomb' || p.rows[0]?.kind === 'balance' ? 'balance' : 'sensor'); setPassed(0); lab.edit({ ...p, uuid: newId() }, old); setView('angle'); requestAnimationFrame(() => requestAnimationFrame(() => scene.current?.view('angle'))); };
+  const start = (p: LabProject) => { const old = lab.get().project; motion.current = still(); setList(false); setBook(!!p.rows.length); select(p.experiment === 'coulomb' ? p.items[0].uuid : undefined); setAxis('r'); setKind(p.experiment === 'coulomb' || p.rows[0]?.kind === 'balance' ? 'balance' : 'sensor'); setPassed(0); lab.edit({ ...p, uuid: newId() }, old); setView('angle'); requestAnimationFrame(() => requestAnimationFrame(() => scene.current?.view('angle'))); };
 
   const add = (def: LabDef, at?: [number, number]) => {
     const p = lab.get().project; if (p.items.length >= 40) return setMessage('მაგიდაზე მეტი საგანი აღარ ეტევა.');
-    const base: LabItem = { uuid: newId(), def, x: at?.[0] ?? 0, z: at?.[1] ?? 0, rot: 0, q: def === 'ball' ? 20 : def === 'plate' ? 40 : def === 'balance' ? 20 : 0, ...(def === 'balance' ? { q2: 20, head: 0 } : {}) }, q = freePlace(base, p.items);
+    const base: LabItem = { uuid: newId(), def, x: at?.[0] ?? 0, z: at?.[1] ?? 0, rot: 0, q: def === 'ball' || def === 'balance' ? 20 : def === 'plate' ? 40 : def === 'particle' ? -1 : 0, ...(def === 'balance' ? { q2: 20, head: 0 } : {}) }, q = freePlace(base, p.items);
     if (!q) return setMessage('ამ საგნისთვის თავისუფალი ადგილი ვერ მოიძებნა. მაგიდიდან რამე აიღეთ.'); change([...p.items, q], p); select(q.uuid);
   };
   const remove = useCallback((id: string) => { const p = lab.get().project; change(p.items.filter((q) => q.uuid !== id), p); select(undefined); }, [change]);
@@ -75,12 +100,12 @@ export function Lab() {
     };
     const move = (e: PointerEvent) => {
       const s = scene.current, d = drag.current; if (!s) return; if (!d) { if (e.target === s.canvas && e.pointerType === 'mouse' && !e.buttons) s.canvas.style.cursor = s.hit(e.clientX, e.clientY) ? 'grab' : ''; return; }
-      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return; d.moved = true;
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return; if (!d.moved && d.k === 'item') setCarrying(true); d.moved = true;
       if (d.k === 'item') { const at = s.pointAt(e.clientX, e.clientY, d.height); if (at) moveTo(d.id, at[0] + d.dx, at[1] + d.dz); s.canvas.style.cursor = 'grabbing'; }
       else { const at = s.inside(e.clientX, e.clientY) ? s.pointAt(e.clientX, e.clientY, 0) : undefined, on = at && Math.abs(at[0]) < TABLE.w && Math.abs(at[1]) < TABLE.d; s.ghost(at && { uuid: 'ghost', def: d.def, x: at[0], z: at[1], rot: 0, q: 0 }, !!on); }
     };
     const up = (e: PointerEvent) => {
-      const s = scene.current, d = drag.current; drag.current = undefined; if (s) { s.controls.enabled = true; s.ghost(); s.canvas.style.cursor = ''; } if (!d) return;
+      const s = scene.current, d = drag.current; drag.current = undefined; if (s) { s.controls.enabled = true; s.ghost(); s.canvas.style.cursor = ''; } setCarrying(false); if (!d) return;
       if (d.k === 'item') { if (d.moved && lab.get().project !== d.from) lab.edit(lab.get().project, d.from); }
       else if (e.type === 'pointerup') { if (!d.moved) return; const at = s?.inside(e.clientX, e.clientY) ? s.pointAt(e.clientX, e.clientY, 0) : undefined; if (at && Math.abs(at[0]) < TABLE.w && Math.abs(at[1]) < TABLE.d) add(d.def, at); }
     };
@@ -94,14 +119,15 @@ export function Lab() {
     return () => { el.removeEventListener('pointerdown', down, true); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', key); };
   }, [moveTo, remove, turn]);
 
-  const record = (r: Row) => { setKind(r.kind); patch({ rows: [...lab.get().project.rows, r].slice(-200) }); };
+  const record = (r: Row) => { setKind(r.kind); setBook(true); patch({ rows: [...lab.get().project.rows, r].slice(-200) }); };
   const save = () => { const url = URL.createObjectURL(new Blob([JSON.stringify(project, null, 1)], { type: 'application/json' })); Object.assign(document.createElement('a'), { href: url, download: `${project.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'ცდა'}.lab.json` }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000); };
   const load = async (f?: File) => { if (!f) return; try { start(parseLab(await f.text())); } catch (e) { setMessage((e as Error).message); } };
-  const read = (q: LabItem) => armReading(q, arms.current[q.uuid]?.angle ?? restAngle), step = useMemo(() => scene.current?.step(), [project, passed, solved.current]);
+  const read = (q: LabItem) => armReading(q, motion.current.arms[q.uuid]?.angle ?? restAngle), step = useMemo(() => scene.current?.step(), [project, passed, solved.current]);
   const caption = (q: LabItem): string | undefined => {
     if (q.def === 'sensor') { const m = sense(project, solved.current!.sources, q); return `E = ${plain(m.e, 1)} kV/m, V = ${plain(m.v, 2)} kV`; }
     if (q.def === 'electroscope') return `${leafAngle(solved.current!.leaves.get(q.uuid) ?? 0).toFixed(0)}°`; if (q.def === 'balance') { const m = read(q); return m.contact ? undefined : `r = ${m.r.toFixed(2)} cm, F = ${m.force.toFixed(2)} mN`; }
-    return project.layers.signs && Math.abs(q.q) >= 0.05 ? `${signed(q.q)} nC` : undefined;
+    if (q.def === 'particle') { const f = motion.current.flights[q.uuid]; return f ? `v = ${speedText(speedOf(q, f))}` : undefined; } if (q.def === 'bits') return undefined;
+    const f = forces.current.get(q.uuid), mn = f ? Math.hypot(...f) * 1000 : 0, parts = [project.layers.signs && Math.abs(q.q) >= 0.05 ? `${signed(q.q)} nC` : '', mn >= 0.005 ? `F = ${mn < 0.1 ? mn.toFixed(3) : mn.toFixed(2)} mN` : ''].filter(Boolean); return parts.length ? parts.join(', ') : undefined;
   };
 
   return (
@@ -109,95 +135,126 @@ export function Lab() {
       <div className="toolbar" role="toolbar" aria-label="ლაბორატორია">
         <span><button onClick={lab.undo} disabled={!past.length}>უკან</button><button onClick={lab.redo} disabled={!future.length}>წინ</button></span>
         <span className="segmented" role="group" aria-label="ხედი">{([['angle', '3D'], ['top', 'ზემოდან']] as const).map(([k, t]) => <button key={k} aria-pressed={view === k} onClick={() => { setView(k); scene.current?.view(k); }}>{t}</button>)}</span>
-        <span role="group" aria-label="რა ჩანდეს">{layerNames.map(([k, t]) => <button key={k} aria-pressed={project.layers[k]} onClick={() => patch({ layers: { ...project.layers, [k]: !project.layers[k] } }, false)}>{t}</button>)}</span>
         <span className="files edit"><input className="title" aria-label="ცდის სახელი" value={project.title} maxLength={80} onChange={(e) => patch({ title: e.target.value }, false)} /><button onClick={() => start(emptyLab())}>ახალი</button><button onClick={() => file.current!.click()}>გახსნა</button><button onClick={save} disabled={!project.items.length}>შენახვა</button><input ref={file} type="file" accept=".json" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} /></span>
       </div>
       <div className="palette">
         {labGroups.map((g) => <section key={g}><h2>{g}</h2><div>{Object.values(labItems).filter((d) => d.group === g).map((d) => <button key={d.id} title={d.about} onPointerDown={(e) => { if (e.button === 0) { drag.current = { k: 'new', def: d.id, x: e.clientX, y: e.clientY, moved: false }; (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); } }} onClick={() => { add(d.id); }}>{pics[d.id] && <img src={pics[d.id]} alt="" draggable={false} />}{d.name}</button>)}</div></section>)}
       </div>
       <div className="center">
+        <StepBar e={experiment} passed={passed} list={list} setList={setList} skip={() => { progress.set(project.uuid, passed + 1); setPassed(passed + 1); }} leave={() => { setList(false); patch({ experiment: undefined }, false); }} restart={() => experiment && start(open(experiment))} choose={(id) => start(open(experiments.find((e) => e.id === id)!))} />
         <div className="stage" ref={host}>
-          <div className="labtags" ref={tags}>{project.items.map((q) => { const t = caption(q); return t && <span key={q.uuid} data-id={q.uuid} className={isRod(q) || isCloth(q) || q.def === 'ball' || q.def === 'plate' ? (q.q > 0 ? 'pos' : 'neg') : ''}>{t}</span>; })}</div>
-          {project.layers.levels && step !== undefined && <p className="labscale">მეზობელ ეკვიპოტენციალებს შორის {step >= 1000 ? `${step / 1000} kV` : `${step} V`}</p>}
+          <div className="labtags" ref={tags}>{project.items.map((q) => { const t = caption(q); return t && <span key={q.uuid} data-id={q.uuid} className={FORCED.has(q.def) && q.def !== 'electroscope' && Math.abs(q.q) >= 0.05 ? (q.q > 0 ? 'pos' : 'neg') : ''}>{t}</span>; })}</div>
           {broken && <p className="notice empty">ბრაუზერი 3D გრაფიკას ვერ ხსნის. სცადეთ სხვა ბრაუზერი ან ჩართეთ აპარატული აჩქარება.</p>}
-          {!broken && !project.items.length && <p className="notice empty">მაგიდა ცარიელია. მარჯვნივ მზა ცდა აირჩიეთ ან საგნები მარცხენა პანელიდან გადმოიტანეთ.</p>}
+          {!broken && !project.items.length && <div className="labempty"><p>მაგიდა ცარიელია. საგნები პანელიდან გადმოიტანეთ ან მზა ცდა აირჩიეთ.</p><div>{experiments.map((e) => <button key={e.id} className="labcard" onClick={() => start(open(e))}><b>{e.title}</b><span>{e.summary}</span></button>)}</div></div>}
           {message && <p className="notice" role="status">{message}</p>}
+          {!!project.items.length && <Show layers={project.layers} step={step} open={show} setOpen={(v) => { wideOpen('show', v); setShow(v); }} set={(c) => patch({ layers: { ...lab.get().project.layers, ...c } }, false)} box={panel} />}
         </div>
-      </div>
-      <div className="side">
-        {experiment ? <Steps key={project.uuid} e={experiment} passed={passed} skip={() => { progress.set(project.uuid, passed + 1); setPassed(passed + 1); }} leave={() => patch({ experiment: undefined }, false)} restart={() => start(open(experiment))} />
-          : <section className="panel instrument"><h2>ექსპერიმენტები</h2><p>მზა ცდა ნაბიჯებად არის დალაგებული. შეგიძლიათ მაგიდაზე საკუთარი ცდაც ააწყოთ.</p>{experiments.map((e) => <button key={e.id} className="labcard" onClick={() => start(open(e))}><b>{e.title}</b><span>{e.summary}</span></button>)}</section>}
-        {item && <ItemPanel key={item.uuid} q={item} edit={edit} turn={turn} remove={remove}>
-          {item.def === 'balance' && (() => { const m = read(item), calm = Math.abs(arms.current[item.uuid]?.speed ?? 0) < 0.004; return <>
-            <dl><div><dt>კუთხე ბურთულებს შორის</dt><dd>{m.angle.toFixed(1)}°</dd></div><div><dt>მანძილი r</dt><dd>{m.r.toFixed(2)} cm</dd></div><div><dt>ძაფის გრეხა</dt><dd>{m.contact ? '–' : `${m.twist.toFixed(1)}°`}</dd></div><div><dt>ძალა F</dt><dd>{m.contact ? '–' : `${m.force.toFixed(2)} mN`}</dd></div></dl>
+        {item && <div className="labobj" ref={card} data-away={carrying || undefined}><ItemPanel key={item.uuid} q={item} edit={edit} turn={turn} remove={remove} close={() => select(undefined)}>
+          {item.def === 'balance' && (() => { const m = read(item), calm = Math.abs(motion.current.arms[item.uuid]?.speed ?? 0) < 0.004; return <>
+            <dl><div><dt>მანძილი r</dt><dd>{m.r.toFixed(2)} cm</dd></div><div><dt>ძაფის გრეხა</dt><dd>{m.contact ? '–' : `${m.twist.toFixed(1)}°`}</dd></div><div><dt>ძალა F</dt><dd>{m.contact ? '–' : `${m.force.toFixed(2)} mN`}</dd></div></dl>
             <button className="primary wide" disabled={!calm || m.contact} onClick={() => record({ kind: 'balance', values: [Number(m.r.toFixed(2)), Number(m.force.toFixed(3)), Math.round(Math.abs(item.q * (item.q2 ?? 0)))] })}>{m.contact ? 'ბურთულები ერთმანეთს ეხება' : calm ? 'გაზომვის ჩაწერა' : 'ღერო ჯერ მოძრაობს'}</button>
             <Slide name="თავის შემობრუნება" unit="°" min={0} max={540} step={5} value={item.head ?? 0} set={(head, track) => edit(item.uuid, { head }, track)} />
             <Slide name="უძრავი ბურთულის მუხტი" unit=" nC" min={-20} max={20} step={1} value={item.q} sign set={(q, track) => edit(item.uuid, { q }, track)} />
             <Slide name="მოძრავი ბურთულის მუხტი" unit=" nC" min={-20} max={20} step={1} value={item.q2 ?? 0} sign set={(q2, track) => edit(item.uuid, { q2 }, track)} />
-            <button className="wide" disabled={Math.abs(item.q) < 0.1} onClick={() => edit(item.uuid, { q: item.q / 2 })}>უძრავი ბურთულის მუხტის განახევრება ნეიტრალური ბურთულის შეხებით</button></>; })()}
+            <button className="wide" disabled={Math.abs(item.q) < 0.1} title="უძრავ ბურთულას ისეთივე ნეიტრალური ბურთულა შეეხება და მუხტის ნახევარს წაიღებს" onClick={() => edit(item.uuid, { q: item.q / 2 })}>უძრავის მუხტის განახევრება</button></>; })()}
           {item.def === 'sensor' && (() => { const m = sense(project, solved.current!.sources, item); return <>
-            <dl><div><dt>დაძაბულობა E</dt><dd>{plain(m.e, 1)} kV/m</dd></div><div><dt>პოტენციალი V</dt><dd>{plain(m.v, 2)} kV</dd></div><div><dt>უახლოეს დამუხტულ ბურთულამდე</dt><dd>{m.r === undefined ? '–' : `${m.r.toFixed(1)} cm`}</dd></div></dl>
+            <dl><div><dt>დაძაბულობა E</dt><dd>{plain(m.e, 1)} kV/m</dd></div><div><dt>პოტენციალი V</dt><dd>{plain(m.v, 2)} kV</dd></div><div><dt>უახლოეს ბურთულამდე</dt><dd>{m.r === undefined ? '–' : `${m.r.toFixed(1)} cm`}</dd></div></dl>
             <button className="primary wide" disabled={m.r === undefined} onClick={() => record({ kind: 'sensor', values: [Number(m.r!.toFixed(1)), Number(m.e.toFixed(1)), Number(Math.abs(m.v).toFixed(2))] })}>გაზომვის ჩაწერა</button>
-            <button className="wide" onClick={() => patch({ marks: [...project.marks, { x: item.x, z: item.z, v: Math.round(m.v * 100) / 100 }].slice(-60) })}>წერტილის მონიშვნა</button></>; })()}
+            <button className="wide" onClick={() => { setBook(true); patch({ marks: [...project.marks, { x: item.x, z: item.z, v: Math.round(m.v * 100) / 100 }].slice(-60) }); }}>წერტილის მონიშვნა</button></>; })()}
           {item.def === 'electroscope' && <dl><div><dt>ფურცლების კუთხე</dt><dd>{leafAngle(solved.current.leaves.get(item.uuid) ?? 0).toFixed(0)}°</dd></div>{project.layers.signs && <><div><dt>საერთო მუხტი</dt><dd>{signed(item.q)} nC</dd></div><div><dt>აქედან ფურცლებზე</dt><dd>{signed(solved.current.leaves.get(item.uuid) ?? 0)} nC</dd></div></>}</dl>}
-        </ItemPanel>}
-        {!!project.marks.length && <section className="panel instrument"><h2>მონიშნული წერტილები</h2><p className="labmarks">{project.marks.map((m, i) => <span key={i}>{i + 1}. {plain(m.v, 2)} kV</span>)}</p><button onClick={() => patch({ marks: [] })}>წერტილების წაშლა</button></section>}
-        <Rows rows={project.rows} kind={kind} setKind={setKind} axis={axis} setAxis={setAxis} quantity={quantity} setQuantity={setQuantity} clear={() => patch({ rows: project.rows.filter((r) => r.kind !== kind) })} drop={(r) => patch({ rows: project.rows.filter((q) => q !== r) })} />
+          {item.def === 'pendulum' && (() => { const w = motion.current.swings[item.uuid], d = w ? Math.hypot(w.x, w.z) : 0; return <dl><div><dt>ძაფის გადახრა</dt><dd>{((Math.asin(Math.min(1, d / 22)) * 180) / Math.PI).toFixed(1)}°</dd></div></dl>; })()}
+          {item.def === 'particle' && (() => { const e = isElectron(item), top = topSpeed(item); return <>
+            <div className="segmented" role="group" aria-label="ნაწილაკი">{([[-1, 'ელექტრონი'], [1, 'პროტონი']] as const).map(([v, t]) => <button key={v} aria-pressed={(item.q < 0) === (v < 0)} onClick={() => { delete motion.current.flights[item.uuid]; edit(item.uuid, { q: v, speed: 0 }); }}>{t}</button>)}</div>
+            <Slide name="საწყისი სიჩქარე" unit="·10⁶ m/s" digits={e ? 0 : 2} min={0} max={top} step={e ? 1 : 0.02} value={Math.min(top, item.speed ?? 0)} set={(speed, track) => edit(item.uuid, { speed }, track)} />
+            <button className="primary wide" onClick={() => { motion.current.flights[item.uuid] = launch(item); dirty.current = true; }}>გაშვება</button>{motion.current.flights[item.uuid] && <button className="wide" onClick={() => { delete motion.current.flights[item.uuid]; dirty.current = true; tick((k) => k + 1); }}>კვალის წაშლა</button>}</>; })()}
+          {item.def === 'bits' && <button className="wide" onClick={() => { motion.current.bits[item.uuid] = newBits(item); dirty.current = true; }}>ნაგლეჯების შეგროვება</button>}
+        </ItemPanel></div>}
+        <section className="labbook" data-open={book || undefined}>
+          <button className="labbookhead" aria-expanded={book} onClick={() => setBook(!book)}><b>ლაბორატორიული რვეული</b><span>{project.rows.length || project.marks.length ? `გაზომვა: ${project.rows.length}, მონიშნული წერტილი: ${project.marks.length}` : 'აქ თქვენი გაზომვები და გრაფიკი გამოჩნდება'}</span><i aria-hidden="true">{book ? '▾' : '▴'}</i></button>
+          {book && <Rows rows={project.rows} marks={project.marks} clearMarks={() => patch({ marks: [] })} kind={kind} setKind={setKind} axis={axis} setAxis={setAxis} quantity={quantity} setQuantity={setQuantity} clear={(k) => patch({ rows: project.rows.filter((r) => r.kind !== k) })} drop={(r) => patch({ rows: project.rows.filter((q) => q !== r) })} />}
+        </section>
       </div>
     </div>
   );
 }
 
-function Steps({ e, passed, skip, leave, restart }: { e: (typeof experiments)[number]; passed: number; skip: () => void; leave: () => void; restart: () => void }) {
-  const left = e.steps.length - passed - 1, row = (i: number) => <li key={i} className={i < passed ? 'done' : 'now'} data-n={i + 1} aria-current={i === passed ? 'step' : undefined}><p>{e.steps[i].text}</p>{i < passed ? <p className="why">{e.steps[i].why}</p> : <button className="skip" onClick={skip}>ნაბიჯის გამოტოვება</button>}</li>;
+/** მიმდინარე ნაბიჯი მაგიდის თავზე; სრული სია ღილაკით იშლება. */
+function StepBar({ e, passed, list, setList, skip, leave, restart, choose }: { e?: (typeof experiments)[number]; passed: number; list: boolean; setList: (v: boolean) => void; skip: () => void; leave: () => void; restart: () => void; choose: (id: string) => void }) {
+  if (!e) return <div className="labbar"><div className="labnow"><b>თავისუფალი მაგიდა</b></div><div className="labrow"><span className="fine">მზა ცდები:</span>{experiments.map((x) => <button key={x.id} title={x.summary} onClick={() => choose(x.id)}>{x.short}</button>)}</div></div>;
+  const over = passed >= e.steps.length;
   return (
-    <section className="panel instrument labsteps">
-      <div className="labhead"><h2>{e.title}</h2><button onClick={leave}>სხვა ცდა</button></div>
-      <p className="ask"><b>დაფიქრდით.</b> {e.question}</p>
-      {passed > 1 && <details><summary>წინა ნაბიჯები ({passed - 1})</summary><ol>{e.steps.slice(0, passed - 1).map((_, i) => row(i))}</ol></details>}
-      <ol>{e.steps.map((_, i) => i).filter((i) => i >= passed - 1 && i <= passed).map(row)}</ol>
-      {left > 0 && <p className="fine">{left === 1 ? 'ამის შემდეგ კიდევ ერთი ნაბიჯი დარჩება.' : `ამის შემდეგ კიდევ ${left} ნაბიჯი დარჩება.`}</p>}
-      {passed >= e.steps.length && <p className="remember" role="status"><b>დასკვნა.</b> {e.result}</p>}
-      <div className="labrow"><button onClick={restart}>თავიდან</button><Learn id={e.article} text="სტატია ამ თემაზე" /></div>
-    </section>
+    <div className="labbar">
+      <div className="labnow" aria-live="polite">
+        {passed > 0 && !over && <p className="why"><i>✓</i>{e.steps[passed - 1].why}</p>}
+        {passed === 0 && <p className="ask"><b>{e.title}.</b> {e.question}</p>}
+        {over ? <p className="end"><b>დასკვნა.</b> {e.result}</p> : <p className="step"><i>{passed + 1}/{e.steps.length}</i>{e.steps[passed].text}</p>}
+      </div>
+      <div className="labrow">{!over && <button onClick={skip}>გამოტოვება</button>}<button aria-expanded={list} onClick={() => setList(!list)}>ყველა ნაბიჯი</button><button onClick={restart}>თავიდან</button><button onClick={leave}>სხვა ცდა</button></div>
+      {list && <div className="labsteps"><p className="ask"><b>დაფიქრდით.</b> {e.question}</p><ol>{e.steps.slice(0, passed + 1).map((s, i) => <li key={i} className={i < passed ? 'done' : 'now'} data-n={i + 1}><p>{s.text}</p>{i < passed && <p className="why">{s.why}</p>}</li>)}</ol>{!over && passed + 1 < e.steps.length && <p className="fine">დანარჩენი ნაბიჯები თანდათან გამოჩნდება.</p>}<div className="labrow"><Learn id={e.article} text="სტატია ამ თემაზე" /><button onClick={() => setList(false)}>დახურვა</button></div></div>}
+    </div>
   );
 }
-/** მცოცი: გადაადგილების დასაწყისი „უკან“ ღილაკში ერთ ნაბიჯად ხვდება. */
-function Slide({ name, unit, min, max, step, value, set, sign }: { name: string; unit: string; min: number; max: number; step: number; value: number; set: (v: number, track: boolean) => void; sign?: boolean }) {
-  const fresh = useRef(true);
-  return <label className="field range"><span>{name} <b>{sign ? signed(value) : value.toFixed(0)}{unit}</b></span><input type="range" min={min} max={max} step={step} value={value} onPointerDown={() => { fresh.current = true; }} onKeyDown={() => { fresh.current = true; }} onChange={(e) => { set(+e.target.value, fresh.current); fresh.current = false; }} /></label>;
-}
-function ItemPanel({ q, edit, turn, remove, children }: { q: LabItem; edit: (id: string, c: Partial<LabItem>, track?: boolean) => void; turn: (id: string, by: number) => void; remove: (id: string) => void; children?: React.ReactNode }) {
-  const d = labItems[q.def], metal = q.def === 'ball' || q.def === 'electroscope';
+const icons: Record<Flag, React.ReactNode> = {
+  signs: <><circle cx="8" cy="12" r="6" fill="#d8261c" /><path d="M5 12h6M8 9v6" stroke="#fff" strokeWidth="1.8" /><circle cx="21" cy="12" r="6" fill="#2463b5" /><path d="M18 12h6" stroke="#fff" strokeWidth="1.8" /></>,
+  forces: <path d="M3 12h17M20 12l-6-4.5v9z" stroke="#7a3f98" strokeWidth="3" fill="#7a3f98" />,
+  lines: <path d="M2 6C10 1 18 1 26 6M2 12h24M2 18c8 5 16 5 24 0M12 9.5l5 2.5-5 2.5z" stroke="#17231f" strokeWidth="1.5" fill="none" />,
+  levels: <><circle cx="14" cy="12" r="4" fill="none" stroke="#b3231f" strokeWidth="1.8" /><circle cx="14" cy="12" r="9" fill="none" stroke="#b3231f" strokeWidth="1.8" /></>,
+  map: <><rect x="1" y="5" width="9" height="14" fill="#d8261c" /><rect x="10" y="5" width="8" height="14" fill="#eef1f0" /><rect x="18" y="5" width="9" height="14" fill="#2463b5" /></>,
+};
+/** ბარათი მაგიდის კუთხეში: რა გამოჩნდეს და რას ნიშნავს ფერები. */
+function Show({ layers, step, open, setOpen, set, box }: { layers: Layers; step?: number; open: boolean; setOpen: (v: boolean) => void; set: (c: Partial<Layers>) => void; box: React.RefObject<HTMLDivElement | null> }) {
   return (
-    <section className="panel instrument">
-      <h2>{labName(q)}</h2><p>{d.about}</p>{children}
-      {d.charge && !q.ground && <><Slide name="მუხტი" unit=" nC" min={-d.charge} max={d.charge} step={1} value={q.q} sign set={(v, track) => edit(q.uuid, { q: v }, track)} /><div className="chips">{[-40, -20, 0, 20, 40].map((v) => <button key={v} aria-pressed={Math.abs(q.q - v) < 0.01} onClick={() => edit(q.uuid, { q: v })}>{signed(v)}</button>)}</div></>}
+    <div className="labshow" ref={box}>
+      <button className="labshowhead" aria-expanded={open} onClick={() => setOpen(!open)}><b>რა გამოჩნდეს</b><i aria-hidden="true">{open ? '▴' : '▾'}</i></button>
+      {open && <>
+        {layerNames.map(([k, t]) => <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => set({ [k]: e.target.checked })} /><svg viewBox="0 0 28 24" aria-hidden="true">{icons[k]}</svg>{t}</label>)}
+        {layers.lines && <label className="tune"><span>წირების სიხშირე</span><input type="range" min={6} max={32} step={2} value={layers.density} onChange={(e) => set({ density: +e.target.value })} /></label>}
+        {layers.map && <label className="tune"><span>ფერის სიმკვეთრე</span><input type="range" min={0.2} max={1} step={0.05} value={layers.strength} onChange={(e) => set({ strength: +e.target.value })} /></label>}
+        {(layers.map || layers.levels) && <p className="fine">წითელი დადებითი პოტენციალია, ლურჯი უარყოფითი.{layers.levels && step !== undefined && ` მეზობელ წირებს შორის ${step >= 1000 ? `${step / 1000} kV` : `${step} V`} სხვაობაა.`}</p>}
+      </>}
+    </div>
+  );
+}
+
+/** მცოცი: გადაადგილების დასაწყისი „უკან“ ღილაკში ერთ ნაბიჯად ხვდება. */
+function Slide({ name, unit, min, max, step, value, set, sign, digits = 0 }: { digits?: number; name: string; unit: string; min: number; max: number; step: number; value: number; set: (v: number, track: boolean) => void; sign?: boolean }) {
+  const fresh = useRef(true);
+  return <label className="field range"><span>{name} <b>{sign ? signed(value) : value.toFixed(digits)}{unit}</b></span><input type="range" min={min} max={max} step={step} value={value} onPointerDown={() => { fresh.current = true; }} onKeyDown={() => { fresh.current = true; }} onChange={(e) => { set(+e.target.value, fresh.current); fresh.current = false; }} /></label>;
+}
+function ItemPanel({ q, edit, turn, remove, close, children }: { close: () => void; q: LabItem; edit: (id: string, c: Partial<LabItem>, track?: boolean) => void; turn: (id: string, by: number) => void; remove: (id: string) => void; children?: React.ReactNode }) {
+  const d = labItems[q.def], metal = isMetal(q), quick = d.charge! < 40 ? [-20, -10, 0, 10, 20] : [-40, -20, 0, 20, 40];
+  return (
+    <section>
+      <div className="labhead"><h2>{labName(q)}</h2><button className="x" aria-label="ბარათის დახურვა" onClick={close}>×</button></div>{children}
+      {d.charge && !q.ground && <><Slide name="მუხტი" unit=" nC" min={-d.charge} max={d.charge} step={1} value={q.q} sign set={(v, track) => edit(q.uuid, { q: v }, track)} /><div className="chips">{quick.map((v) => <button key={v} aria-pressed={Math.abs(q.q - v) < 0.01} onClick={() => edit(q.uuid, { q: v })}>{signed(v)}</button>)}</div></>}
       {(isRod(q) || isCloth(q)) && <dl><div><dt>მუხტი</dt><dd>{signed(q.q)} nC</dd></div></dl>}
       <div className="labrow">
         {metal && <button aria-pressed={!!q.ground} onClick={() => edit(q.uuid, { ground: q.ground ? undefined : true })}>{q.ground ? 'თითის მოცილება' : 'თითის შეხება'}</button>}
         {(isRod(q) || isCloth(q)) && <button disabled={Math.abs(q.q) < 0.01} onClick={() => edit(q.uuid, { q: 0 })}>განმუხტვა</button>}
-        {q.def !== 'ball' && q.def !== 'sensor' && <><button aria-label="შემობრუნება საათის ისრის საპირისპიროდ" onClick={() => turn(q.uuid, -15)}>↺ 15°</button><button aria-label="შემობრუნება საათის ისრის მიმართულებით" onClick={() => turn(q.uuid, 15)}>↻ 15°</button></>}
+        {!['ball', 'sensor', 'bits'].includes(q.def) && <><button aria-label="შემობრუნება საათის ისრის საპირისპიროდ" onClick={() => turn(q.uuid, -15)}>↺ 15°</button><button aria-label="შემობრუნება საათის ისრის მიმართულებით" onClick={() => turn(q.uuid, 15)}>↻ 15°</button></>}
         <button onClick={() => remove(q.uuid)}>წაშლა</button>
       </div>
       {q.ground && <p className="fine">გამტარი თქვენი სხეულით მიწასთან არის შეერთებული, ამიტომ მისი პოტენციალი ნულის ტოლია.</p>}
-      <details><summary>მუშაობის პრინციპი</summary><p>{d.how}</p><Learn id={d.article} text="სტატია ამ თემაზე" /></details>
+      <details><summary>მუშაობის პრინციპი</summary><p>{d.about} {d.how}</p><Learn id={d.article} text="სტატია ამ თემაზე" /></details>
     </section>
   );
 }
-function Rows({ rows, kind, setKind, axis, setAxis, quantity, setQuantity, clear, drop }: { rows: Row[]; kind: RowKind; setKind: (k: RowKind) => void; axis: string; setAxis: (a: string) => void; quantity: number; setQuantity: (n: number) => void; clear: () => void; drop: (r: Row) => void }) {
-  if (!rows.length) return null; const kinds = [...new Set(rows.map((r) => r.kind))], shown = kinds.includes(kind) ? kind : kinds[0], list = rows.filter((r) => r.kind === shown), y = shown === 'balance' ? 1 : quantity, p = power[axis as keyof typeof power];
+function Rows({ rows, marks, clearMarks, kind, setKind, axis, setAxis, quantity, setQuantity, clear, drop }: { rows: Row[]; marks: LabProject['marks']; clearMarks: () => void; kind: RowKind; setKind: (k: RowKind) => void; axis: string; setAxis: (a: string) => void; quantity: number; setQuantity: (n: number) => void; clear: (k: RowKind) => void; drop: (r: Row) => void }) {
+  const points = !!marks.length && <div className="labmarks"><b>მონიშნული წერტილები</b>{marks.map((m, i) => <span key={i}>{i + 1}. {plain(m.v, 2)} kV</span>)}<button onClick={clearMarks}>წაშლა</button></div>;
+  if (!rows.length) return <div className="labpage">{points || <p className="fine">გაზომვა ჯერ არ ჩაგიწერიათ. სენსორს ან გრეხით სასწორს დააჭირეთ და მის ბარათში „გაზომვის ჩაწერა“ აირჩიეთ.</p>}</div>;
+  const kinds = [...new Set(rows.map((r) => r.kind))], shown = kinds.includes(kind) ? kind : kinds[0], list = rows.filter((r) => r.kind === shown), y = shown === 'balance' ? 1 : quantity, p = power[axis as keyof typeof power];
   const dots = list.map((r) => ({ x: r.values[0] ** p, y: r.values[y], group: shown === 'balance' ? r.values[2] : 0 })), groups = [...new Set(dots.map((d) => d.group))], main = groups.reduce((a, g) => (dots.filter((d) => d.group === g).length > dots.filter((d) => d.group === a).length ? g : a), groups[0]), own = dots.filter((d) => d.group === main), line = p < 0 ? fit(own) : undefined, xName = p === 1 ? 'r, cm' : p === -1 ? '1/r, 1/cm' : '1/r², 1/cm²';
   return (
-    <section className="panel instrument">
-      <h2>გაზომვები</h2>
-      {kinds.length > 1 && <div className="chips">{kinds.map((k) => <button key={k} aria-pressed={k === shown} onClick={() => setKind(k)}>{k === 'balance' ? 'სასწორი' : 'სენსორი'}</button>)}</div>}
-      <div className="scroll labtable"><table><thead><tr>{columns[shown].map((c) => <th key={c}>{c}</th>)}<th /></tr></thead><tbody>{list.map((r, i) => <tr key={i}>{r.values.map((v, k) => <td key={k}>{v}</td>)}<td><button className="x" aria-label="სტრიქონის წაშლა" onClick={() => drop(r)}>×</button></td></tr>)}</tbody></table></div>
+    <div className="labpage">
+      <div className="labtable"><table><thead><tr>{columns[shown].map((c) => <th key={c}>{c}</th>)}<th /></tr></thead><tbody>{list.map((r, i) => <tr key={i}>{r.values.map((v, k) => <td key={k}>{v}</td>)}<td><button className="x" aria-label="სტრიქონის წაშლა" onClick={() => drop(r)}>×</button></td></tr>)}</tbody></table></div>
       <LabChart dots={dots} xName={xName} yName={columns[shown][y]} line={line?.slope} names={shown === 'balance' ? Object.fromEntries(groups.map((g) => [g, `q₁·q₂ = ${g} nC²`])) : undefined} />
-      <div className="labrow"><span className="fine">ჰორიზონტალური ღერძი</span>{axes.map((a) => <button key={a} aria-pressed={axis === a} onClick={() => setAxis(a)}>{a}</button>)}</div>
-      {shown === 'sensor' && <div className="labrow"><span className="fine">ვერტიკალური ღერძი</span>{['E', 'V'].map((a, i) => <button key={a} aria-pressed={quantity === i + 1} onClick={() => setQuantity(i + 1)}>{a}</button>)}</div>}
-      {line && <p className="labfit">{line.off < 6 ? 'წერტილები ნულზე გამავალ წრფეს კარგად ემთხვევა.' : 'წერტილები ნულზე გამავალ წრფეს არ ემთხვევა.'} უდიდესი გადახრა {line.off.toFixed(0)}%-ია.{shown === 'balance' && p === -2 && line.off < 6 && main > 0 && <> წრფის დახრილობიდან k ≈ {((line.slope * 100) / main).toFixed(1)}·10⁹ N·m²/C².</>}</p>}
-      <button onClick={clear}>ცხრილის გასუფთავება</button>
-    </section>
+      <div className="labside">
+        {kinds.length > 1 && <div className="labrow">{kinds.map((k) => <button key={k} aria-pressed={k === shown} onClick={() => setKind(k)}>{k === 'balance' ? 'სასწორი' : 'სენსორი'}</button>)}</div>}
+        <div className="labrow"><span className="fine">ჰორიზონტალური ღერძი</span>{axes.map((a) => <button key={a} aria-pressed={axis === a} onClick={() => setAxis(a)}>{a}</button>)}</div>
+        {shown === 'sensor' && <div className="labrow"><span className="fine">ვერტიკალური ღერძი</span>{['E', 'V'].map((a, i) => <button key={a} aria-pressed={quantity === i + 1} onClick={() => setQuantity(i + 1)}>{a}</button>)}</div>}
+        {line && <p className="labfit">{line.off < 6 ? 'წერტილები ნულზე გამავალ წრფეს კარგად ემთხვევა.' : 'წერტილები ნულზე გამავალ წრფეს არ ემთხვევა.'} უდიდესი გადახრა {line.off.toFixed(0)}%-ია.{shown === 'balance' && p === -2 && line.off < 6 && main > 0 && <> წრფის დახრილობიდან k ≈ {((line.slope * 100) / main).toFixed(1)}·10⁹ N·m²/C².</>}</p>}
+        <button onClick={() => clear(shown)}>ცხრილის გასუფთავება</button>{points}
+      </div>
+    </div>
   );
 }
