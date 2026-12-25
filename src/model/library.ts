@@ -245,7 +245,7 @@ const defs: ComponentDef[] = [
       hobby: 'მაგნიტურ ველში ინახავს ენერგიას. დენის უცბად გაწყვეტისას მაღალ ძაბვას ქმნის.',
       pro: 'ინდუქტივობა გრაგნილის მუდმივი წინაღობით (DCR). გაჯერება გათვალისწინებული არ არის.',
     },
-    params: [P('inductance', 'ინდუქტივობა', 'H', 1e-3, 1e-7, 10, 'child'), P('dcr', 'გრაგნილის წინაღობა', 'Ω', 5, 1e-3, 1e4, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 0.2, 1e-3, 20)],
+    params: [P('inductance', 'ინდუქტივობა', 'H', 1e-3, 1e-7, 10, 'child'), P('dcr', 'კოჭის მავთულის წინაღობა', 'Ω', 5, 1e-3, 1e4, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 0.2, 1e-3, 20)],
     pins: two(['1', '1'], ['2', '2'], 2.54), graphics: arcs.map((pts) => ({ t: 'poly', pts })),
     footprint: 'Inductor_THT:L_Axial_L7.0mm_D3.3mm_P10.16mm_Horizontal_Fastron_MICC', trust: 'typical', source: 'ზოგადი აქსიალური კოჭა',
     place: { kind: 'flex', pins: ['1', '2'], span: 4 * G, min: 3.9 * G, max: 14 * G },
@@ -357,8 +357,8 @@ const defs: ComponentDef[] = [
     },
     params: [P('vth', 'ზღვრული ძაბვა', 'V', 2.1, 0.3, 10), P('kp', 'გამტარობის კოეფიციენტი', 'A/V²', 0.15, 1e-3, 100, 'pro'), P('idMax', 'მაქსიმალური დენი', 'A', 0.2, 1e-3, 100), P('power', 'მაქს. სიმძლავრე', 'W', 0.4, 0.05, 200)],
     pins: [
-      { id: 'S', number: '1', label: 'სათავე', x: G, y: -5.08, dir: 90, length: 2.54 }, { id: 'G', number: '2', label: 'ჩამკეტი', x: -5.08, y: 0, dir: 0, length: 5.08 },
-      { id: 'D', number: '3', label: 'ჩასადინარი', x: G, y: 5.08, dir: 270, length: 2.54 },
+      { id: 'S', number: '1', label: 'წყარო (S)', x: G, y: -5.08, dir: 90, length: 2.54 }, { id: 'G', number: '2', label: 'ჩამკეტი (G)', x: -5.08, y: 0, dir: 0, length: 5.08 },
+      { id: 'D', number: '3', label: 'ჩამდენი (D)', x: G, y: 5.08, dir: 270, length: 2.54 },
     ],
     graphics: [
       { t: 'poly', pts: [[0, 1.905], [0, -1.905]] }, { t: 'poly', pts: [[0.635, 2.286], [0.635, 1.27]] }, { t: 'poly', pts: [[0.635, 0.508], [0.635, -0.508]] }, { t: 'poly', pts: [[0.635, -1.27], [0.635, -2.286]] },

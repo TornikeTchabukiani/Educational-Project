@@ -5,7 +5,8 @@ import { capacitors } from '../src/content/Capacitor';
 import { chapters, introduced } from '../src/content/chapters';
 import { devices } from '../src/content/Devices';
 import { guides } from '../src/content/guides';
-import { captypes, contacts, mosfet } from '../src/content/Parts';
+import { titles } from '../src/content/titles';
+import { captypes, contacts, mosfet, pwm } from '../src/content/Parts';
 import { analyses } from '../src/content/Analysis';
 import { direct } from '../src/content/Direct';
 import { magnetism } from '../src/content/Magnetism';
@@ -107,7 +108,7 @@ describe('წყაროები, მოღუნული სადენე�
     const order = chapters.flatMap((c) => c.pages.map((q) => q.id)), at = (id: string) => order.indexOf(id);
     expect(new Set(order).size).toBe(order.length);
     for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
-    for (const e of [...basics, ...ohmLaw, ...direct, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...devices, captypes, contacts, mosfet]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
+    for (const e of [...basics, ...ohmLaw, ...direct, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
     for (const [id, p] of Object.entries(circuits)) { expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
     expect(chapters.map((c) => c.title)).toEqual(['მუდმივი დენი', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები', 'ხელსაწყოები და სიმულაცია']);
   });
@@ -115,7 +116,8 @@ describe('წყაროები, მოღუნული სადენე�
     const ids = new Set(chapters.flatMap((c) => c.pages.map((q) => q.id)));
     for (const d of library.values()) expect(ids.has(d.article), `${d.id}: სტატია „${d.article}“`).toBe(true);
     for (const [k, id] of Object.entries(guides)) expect(ids.has(id), `${k}: სტატია „${id}“`).toBe(true);
-    for (const e of [...devices, captypes, contacts, mosfet]) if (e.id !== 'workshop') expect(analyses[e.id], `${e.id}: გრაფიკი`).toBeDefined();
+    for (const e of [...devices, captypes, contacts, mosfet, pwm]) if (e.id !== 'workshop') expect(analyses[e.id], `${e.id}: გრაფიკი`).toBeDefined();
   });
+  it('ყოველ სტატიას მასწავლებლის ენაზე დაწერილი სათაური აქვს', () => { expect(Object.keys(titles).sort()).toEqual(chapters.flatMap((c) => c.pages.map((q) => q.id)).sort()); expect(new Set(Object.values(titles)).size).toBe(Object.keys(titles).length); });
   it('ცნობარის წრედებში კვება ლაბორატორიული ბლოკიდან ან გენერატორიდან მოდის', () => { for (const [id, p] of Object.entries(circuits)) if (!['resistance', 'battery'].includes(id)) for (const q of p.parts.filter((x) => isSource(x.def))) expect(['supply', 'generator'], id).toContain(q.def); });
 });

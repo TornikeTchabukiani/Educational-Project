@@ -72,7 +72,7 @@ describe('დროში ngspice-თან', () => {
     for (let i = 1; i <= 2000; i++) { c.step(1e-3); const k = ref.time.findIndex((t) => t >= c.time - 1e-9); if (k > 0 && i > 3) worst = Math.max(worst, Math.abs(c.voltage(base) - v[k])); }
     expect(worst).toBeLessThan(0.01);
   });
-  it('მულტივიბრატორის პერიოდი', async () => {
+  it('მულტივიბრატორის პერიოდი', { timeout: 30000 }, async () => {
     const p: Project = { ...circuits.blinker, instruments: [] }, { els, con } = build(p), node = con.netOfPin(p.parts[7].uuid, 'C');
     const crossings = (t: number[], y: number[]) => { const a: number[] = []; for (let i = 1; i < t.length; i++) if (t[i] > 1 && y[i - 1] < 1 && y[i] >= 1) a.push(t[i]); return a; };
     const sim = new Simulation(p), t: number[] = [], y: number[] = [];

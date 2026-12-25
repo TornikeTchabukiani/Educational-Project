@@ -151,13 +151,13 @@ export const Generator = fig({
   note: 'როცა ჩარჩო ველის გასწვრივ დგას, ნაკადი ნულია, მაგრამ ყველაზე სწრაფად იცვლება და ძაბვა უდიდესია. როცა ჩარჩო ველის მართობულია, ნაკადი უდიდესია, ძაბვა კი ნული. სწრაფი ბრუნვა სიხშირესაც ზრდის და ამპლიტუდასაც.',
 });
 export const Transformer = fig({
-  h: 280, label: 'ტრანსფორმატორი: საერთო გულარზე ორი გრაგნილი', knobs: [{ key: 'a', label: 'N₁', min: 2, max: 10, step: 1, def: 4 }, { key: 'b', label: 'N₂', min: 2, max: 10, step: 1, def: 8 }],
+  h: 280, label: 'ტრანსფორმატორი: საერთო გულარზე ორი კოჭა', knobs: [{ key: 'a', label: 'N₁', min: 2, max: 10, step: 1, def: 4 }, { key: 'b', label: 'N₂', min: 2, max: 10, step: 1, def: 8 }],
   draw(p, t, v) {
     const s = Math.sin(t * 2.4), c = Math.cos(t * 2.4), k = v.b / v.a; p.rect(200, 40, 240, 190, '#aab3b8', ink.soft, 4); p.rect(250, 90, 140, 90, '#fff', ink.soft, 2); const fl: P2[] = [[225, 65], [415, 65], [415, 205], [225, 205], [225, 65]]; const m = p.acc('m', c * 0.18); for (let i = 0; i < 10; i++) { const q = Pen.on(fl, m + i / 10), r = Pen.on(fl, m + i / 10 + 0.004 * Math.sign(c)); p.head(q[0], q[1], Math.atan2(r[1] - q[1], r[0] - q[0]), { color: ink.purple, alpha: 0.25 + Math.abs(c) * 0.75 }, 13); }
     for (const [x, n, col] of [[225, v.a, ink.orange], [415, v.b, ink.green]] as const) for (let i = 0; i < n; i++) { const y = 135 + (i - (n - 1) / 2) * 10; p.line(x - 31, y, x + 31, y, { color: col, w: 6 }); }
     const wave = (x: number, amp: number, col: string) => { p.line(x, 135, x + 130, 135, { color: ink.line }); p.curve(Array.from({ length: 66 }, (_, i): P2 => [x + i * 2, 135 - amp * Math.sin(t * 2.4 - (65 - i) * 0.12)]), { color: col, w: 3 }); }; wave(20, 28, ink.orange); wave(492, Math.min(100, 28 * k), ink.green); void s; p.text('U₁ = 10 V', 85, 30, { bold: true, color: ink.orange }); p.text(`U₂ = ${Number((10 * k).toFixed(1))} V`, 557, 22, { bold: true, color: ink.green }); p.text(`U₂/U₁ = N₂/N₁ = ${v.b}/${v.a}`, 320, 258, { bold: true, color: ink.text });
   },
-  note: 'პირველი გრაგნილის ცვლადი დენი გულარში ცვლად ნაკადს ქმნის (იისფერი ისრები). იგივე ნაკადი მეორე გრაგნილის ყოველ ხვიაში ერთნაირ ძაბვას აღძრავს, ამიტომ მეტი ხვია მეტ ძაბვას იძლევა. გრაგნილები ერთმანეთთან სადენით არ არის შეერთებული.',
+  note: 'პირველი გრაგნილის ცვლადი დენი გულარში ცვლად ნაკადს ქმნის (იისფერი ისრები). იგივე ნაკადი მეორადი კოჭის ყოველ ხვიაში ერთნაირ ძაბვას აღძრავს, ამიტომ მეტი ხვია მეტ ძაბვას იძლევა. კოჭები ერთმანეთთან სადენით არ არის შეერთებული.',
 });
 export const CoilGrowth = fig({
   h: 290, label: 'კოჭაში დენის ზრდა და მისი გაწყვეტა', knobs: [{ key: 'L', label: 'ინდუქტივობა', min: 0.5, max: 2, step: 0.5, def: 1, show: (v) => `${v} L₀` }],
@@ -203,8 +203,8 @@ export const FilterMix = fig({
   draw(p, t, v) {
     const fc = 50 * 100 ** v.c, out = (f: number): [number, number] => { const x = f / fc, m = 1 / Math.hypot(1, x); return v.k ? [m * x, Math.PI / 2 - Math.atan(x)] : [m, -Math.atan(x)]; }, w = [[100, 34], [2000, 16]] as const, g = w.map(([f]) => out(f));
     const row = (y: number, name: string, f: (q: number) => number, col: string) => { p.line(150, y, 620, y, { color: ink.line }); p.curve(Array.from({ length: 471 }, (_, i): P2 => [150 + i, y - f(i * 0.031 + t * 1.6)]), { color: col, w: 2.6 }); p.text(name, 72, y, { bold: true, color: col }); };
-    row(65, 'შესასვლელი', (q) => 34 * Math.sin(q) + 16 * Math.sin(q * 20), ink.soft); row(170, 'გამოსავალი', (q) => g[0][0] * 34 * Math.sin(q + g[0][1]) + g[1][0] * 16 * Math.sin(q * 20 + g[1][1]), ink.green);
+    row(65, 'შესავალი', (q) => 34 * Math.sin(q) + 16 * Math.sin(q * 20), ink.soft); row(170, 'გამოსავალი', (q) => g[0][0] * 34 * Math.sin(q + g[0][1]) + g[1][0] * 16 * Math.sin(q * 20 + g[1][1]), ink.green);
     w.forEach(([f], i) => { const x = 90 + i * 300; p.text(eng(f, 'Hz'), x, 255, { bold: true }); p.rect(x + 42, 246, 120, 16, '#eef2f0', ink.line, 4); p.rect(x + 42, 246, 120 * g[i][0], 16, ink.green, undefined, 4); p.text(`${Math.round(g[i][0] * 100)}%`, x + 190, 255); });
   },
-  note: 'შესასვლელზე ერთდროულად ორი სიგნალია: ნელი, 100 Hz და სწრაფი, 2 kHz. ფილტრი ორივეს სხვადასხვანაირად ასუსტებს. იპოვეთ ისეთი ზღვრული სიხშირე, რომ თითქმის მხოლოდ ერთი დარჩეს.',
+  note: 'შესავალზე ერთდროულად ორი სიგნალია: ნელი, 100 Hz და სწრაფი, 2 kHz. ფილტრი ორივეს სხვადასხვანაირად ასუსტებს. იპოვეთ ისეთი ზღვრული სიხშირე, რომ თითქმის მხოლოდ ერთი დარჩეს.',
 });

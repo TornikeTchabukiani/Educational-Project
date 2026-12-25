@@ -1,5 +1,6 @@
 import { chapters, type Page } from '../content/chapters';
 import { guides } from '../content/guides';
+import { titles } from '../content/titles';
 import { library } from '../model/library';
 import { visit } from './Learn';
 
@@ -8,7 +9,7 @@ const all: Page[] = chapters.flatMap((c) => c.pages);
 export function Reference({ id }: { id?: string }) {
   const n = all.findIndex((e) => e.id === id);
   if (n >= 0) {
-    const page = all[n], k = chapters.findIndex((c) => c.pages.includes(page)), link = (q: Page | undefined, text: string) => q && <a href={`#reference/${q.id}`}><small>{text}</small>{q.title}</a>;
+    const page = all[n], k = chapters.findIndex((c) => c.pages.includes(page)), link = (q: Page | undefined, text: string) => q && <a href={`#reference/${q.id}`}><small>{text}</small>{titles[q.id] ?? q.title}</a>;
     return <>
       {visit.back && <p className="return"><a className="button" href="#workshop">← სახელოსნოში დაბრუნება</a></p>}
       <p className="back"><a href="#reference">← ცნობარი</a><span>თავი {k + 1}: {chapters[k].title}</span>{page.needs && <span>ეყრდნობა: {page.needs.map((x, i) => <span key={x}>{i > 0 && ', '}<a href={`#reference/${x}`}>{all.find((q) => q.id === x)!.title}</a></span>)}</span>}</p>
@@ -19,11 +20,11 @@ export function Reference({ id }: { id?: string }) {
   return (
     <div className="catalog">
       <h1>ცნობარი</h1>
-      <p className="lead">წაიკითხეთ თანმიმდევრობით: ყოველი სტატია მხოლოდ იმას იყენებს, რაც მანამდე უკვე ახსნილია. წრედები ცოცხალია და სახელოსნოში ერთი დაჭერით იხსნება.</p>
+      <p className="lead">სტატიები თანმიმდევრობით წაიკითხე, რადგან ყოველი მათგანი მხოლოდ უკვე ახსნილ ცნებებს ეყრდნობა. სტატიაში მოცემული წრედი ერთი ღილაკით სახელოსნოში გადადის, სადაც მის შეცვლას შეძლებ.</p>
       {chapters.map((c, k) => { const start = chapters.slice(0, k).reduce((s, x) => s + x.pages.length, 0); return (
         <section key={c.title}><h2>{k + 1}. {c.title}</h2><p className="about">{c.about}</p>
-          <ol className="index" style={{ counterReset: `n ${start}` }}>{c.pages.map((e) => <li key={e.id}><a href={`#reference/${e.id}`}>{e.title}{e.circuit && <small className="tag">წრედი</small>}</a><span>{e.summary}</span></li>)}</ol></section>); })}
-      <section><h2>რა როგორ მუშაობს</h2><p className="about">ყველაფერი, რასაც სახელოსნოში იყენებთ, და მისი სტატია.</p>
+          <ol className="index" style={{ counterReset: `n ${start}` }}>{c.pages.map((e) => <li key={e.id}><a href={`#reference/${e.id}`}>{titles[e.id] ?? e.title}{e.circuit && <small className="tag">წრედი</small>}</a><span>{e.summary}</span></li>)}</ol></section>); })}
+      <section><h2>როგორ მუშაობს კომპონენტი?</h2><p className="about">აქ სახელოსნოს ნებისმიერი კომპონენტისა და ხელსაწყოს მუშაობის პრინციპს იპოვი.</p>
         <dl className="parts">{[...new Set([...library.values()].map((d) => d.group))].map((g) => [g, [...library.values()].filter((d) => d.group === g)] as const).map(([g, list]) => <div key={g}><dt>{g}</dt><dd>{list.map((d) => <a key={d.id} href={`#reference/${d.article}`}>{d.name}</a>)}</dd></div>)}
           <div><dt>ხელსაწყოები</dt><dd>{tools.map(([k, name]) => <a key={k} href={`#reference/${guides[k]}`}>{name}</a>)}</dd></div></dl></section>
     </div>
