@@ -1,0 +1,22 @@
+export interface Dot { x: number; y: number; group: number }
+const nice = (top: number) => { const p = 10 ** Math.floor(Math.log10(top)), step = [0.2, 0.25, 0.5, 1, 2].map((k) => k * p).find((k) => top / k <= 5) ?? p; return Array.from({ length: Math.floor(top / step + 1e-9) + 1 }, (_, i) => Number((i * step).toPrecision(6))); };
+const colors = ['#0b6b4f', '#d9822b', '#7a3f98', '#2463b5', '#b3231f'];
+/** ნულზე გამავალი წრფე, რომელიც წერტილებს ყველაზე კარგად ემთხვევა, და უდიდესი გადახრა მისგან პროცენტებში. */
+export function fit(dots: Dot[]): { slope: number; off: number } | undefined { const xx = dots.reduce((a, d) => a + d.x * d.x, 0); if (dots.length < 3 || !xx) return undefined; const slope = dots.reduce((a, d) => a + d.x * d.y, 0) / xx; return { slope, off: Math.max(...dots.map((d) => Math.abs(d.y - slope * d.x))) / Math.max(...dots.map((d) => Math.abs(d.y)), 1e-12) * 100 }; }
+
+/** გაზომვების გრაფიკი: წერტილები და, თუ საჭიროა, ნულზე გამავალი წრფე. */
+export function LabChart({ dots, xName, yName, line, names }: { dots: Dot[]; xName: string; yName: string; line?: number; names?: Record<number, string> }) {
+  const W = 340, H = 250, L = 48, R = 14, T = 30, B = 44, top = (list: number[]) => Math.max(...list, 1e-9) * 1.1, X = top(dots.map((d) => d.x)), Y = top(dots.map((d) => d.y)), px = (x: number) => L + (x / X) * (W - L - R), py = (y: number) => H - B - (y / Y) * (H - T - B), groups = [...new Set(dots.map((d) => d.group))], end = line ? Math.min(X, Y / line) : 0;
+  return (
+    <figure className="labchart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`გაზომვების გრაფიკი: ${yName}, ${xName}`}>
+        {nice(X).map((v) => <g key={`x${v}`}><line x1={px(v)} x2={px(v)} y1={T} y2={H - B} /><text x={px(v)} y={H - B + 17} textAnchor="middle">{v}</text></g>)}
+        {nice(Y).map((v) => <g key={`y${v}`}><line x1={L} x2={W - R} y1={py(v)} y2={py(v)} /><text x={L - 7} y={py(v) + 4} textAnchor="end">{v}</text></g>)}
+        <text className="name" x={W - R} y={H - 7} textAnchor="end">{xName}</text><text className="name" x={6} y={16}>{yName}</text>
+        {line ? <path d={`M${px(0)} ${py(0)}L${px(end)} ${py(end * line)}`} /> : null}
+        {dots.map((d, i) => <circle key={i} cx={px(d.x)} cy={py(d.y)} r={5} fill={colors[groups.indexOf(d.group) % colors.length]} />)}
+      </svg>
+      {names && groups.length > 1 && <figcaption>{groups.map((g, i) => <span key={g}><i style={{ background: colors[i % colors.length] }} />{names[g]}</span>)}</figcaption>}
+    </figure>
+  );
+}

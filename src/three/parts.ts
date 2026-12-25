@@ -447,9 +447,10 @@ export function char(o: THREE.Object3D) {
 }
 
 /** მონიშვნა: კომპონენტის გარშემო ნარინჯისფერი კონტური, მისი ფორმის გამეორებით. */
-export function outline(o: THREE.Object3D) {
+export function outline(o: THREE.Object3D, width = 0.42) {
   const m = new THREE.MeshBasicMaterial({ color: '#ff8a00', side: THREE.BackSide, toneMapped: false });
-  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.42;'); };
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${width.toFixed(3)};`); };
+  m.customProgramCacheKey = () => `outline${width}`;
   const list: THREE.Mesh[] = [];
   o.traverse((q) => { if (q instanceof THREE.Mesh && !q.userData.mark && !q.userData.hull) list.push(q); });
   return list.map((q) => { const h = new THREE.Mesh(q.geometry, m); h.userData.hull = true; h.raycast = () => {}; q.add(h); return h; });

@@ -4,16 +4,20 @@ import './style.css';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { About } from './content/About';
+import { Home } from './ui/Home';
+import { Lab } from './ui/Lab';
 import { Reference } from './ui/Reference';
 import { scrollKey } from './ui/LiveBoard';
 import { Workshop } from './ui/Workshop';
 
-const pages = { workshop: 'სახელოსნო', reference: 'ცნობარი', about: 'საიტის შესახებ' } as const;
-type Page = keyof typeof pages;
-function route(): [Page, string | undefined] { const [p, id] = location.hash.slice(1).split('/'); return [p in pages ? (p as Page) : 'workshop', id]; }
+/** მენიუ: სრული სახელი და მოკლე, ვიწრო ეკრანისთვის. */
+const pages = { workshop: ['ელექტრული წრედების სახელოსნო', 'სახელოსნო'], lab: ['ფიზიკის ლაბორატორია', 'ლაბორატორია'], reference: ['ცნობარი', 'ცნობარი'], about: ['საიტის შესახებ', 'შესახებ'] } as const;
+type Page = keyof typeof pages | 'home';
+function route(): [Page, string | undefined] { const [p, id] = location.hash.slice(1).split('/'); return [p in pages ? (p as Page) : 'home', id]; }
 
 function App() {
   const [[page, id], go] = useState(route);
+  useEffect(() => { document.title = page === 'home' ? 'გონიერი' : `${pages[page][0]} · გონიერი`; }, [page]);
   useEffect(() => { const f = () => {
       const next = route(); go(next);
       // სახელოსნოდან დაბრუნებისას სტატია იმავე ადგილას იხსნება
@@ -24,10 +28,10 @@ function App() {
   return (
     <>
       <header>
-        <a className="brand" href="#workshop">წრედების სიმულატორი</a>
-        <nav>{(Object.keys(pages) as Page[]).map((k) => <a key={k} href={`#${k}`} aria-current={k === page ? 'page' : undefined}>{pages[k]}</a>)}</nav>
+        <a className="brand" href="#home">გონიერი</a>
+        <nav>{(Object.keys(pages) as (keyof typeof pages)[]).map((k) => <a key={k} href={`#${k}`} aria-label={pages[k][0]} aria-current={k === page ? 'page' : undefined}><span className="long">{pages[k][0]}</span><span className="short">{pages[k][1]}</span></a>)}</nav>
       </header>
-      {page === 'workshop' ? <main className="full"><Workshop /></main> : <main>{page === 'reference' ? <Reference id={id} /> : <About />}</main>}
+      {page === 'workshop' || page === 'lab' ? <main className="full">{page === 'lab' ? <Lab /> : <Workshop />}</main> : <main>{page === 'home' ? <Home /> : page === 'reference' ? <Reference id={id} /> : <About />}</main>}
     </>
   );
 }

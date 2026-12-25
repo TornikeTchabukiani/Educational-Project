@@ -1,0 +1,241 @@
+import { SIZE as S, TABLE, type LabItem, type LabProject } from './types';
+
+/** კულონის კანონის კოეფიციენტი, N·m²/C². */
+export const K = 8.9875e9;
+const NC = 1e-9, CM = 0.01;
+/** ელექტროსკოპის ფურცლების ტევადობა ლითონის კორპუსის მიმართ, F. */
+export const LEAF_C = 6e-12;
+/** გრეხითი სასწორის ძაფის სიხისტე, N·m ერთ გრადუსზე. */
+export const TWIST = 2e-6;
+/** ჰაერი დაახლოებით 3 MV/m ველზე ირღვევა, ამიტომ ბურთულას ამაზე მეტი მუხტი არ ეტევა (nC). */
+export const maxCharge = (r: number) => (3e6 * (r * CM) ** 2) / K / NC;
+
+/** ველის წყარო. ადგილი მეტრებშია. h: ვერტიკალური დამუხტული მონაკვეთის სიგრძე; r: ლითონის ბურთულის რადიუსი; p: დიპოლური მომენტი. */
+export interface Source { owner: string; x: number; z: number; q: number; h?: number; r?: number; px: number; pz: number; vext: number; ex: number; ez: number }
+export type Field = [ex: number, ez: number, v: number];
+
+/** ველი და პოტენციალი ბურთულების სიმაღლეზე. შორეულ წერტილში პოტენციალი ნულია. */
+export function fieldAt(list: Source[], x: number, z: number, skip?: Source | ((s: Source) => boolean)): Field {
+  let ex = 0, ez = 0, v = 0;
+  for (const s of list) {
+    if (skip && (typeof skip === 'function' ? skip(s) : s === skip)) continue;
+    const dx = x - s.x, dz = z - s.z; let d2 = dx * dx + dz * dz;
+    // ლითონის ბურთულის შიგნით ველი ნულია, პოტენციალი კი ისეთივე, როგორიც ზედაპირზე
+    if (s.r && !skip && d2 < s.r * s.r) return [0, 0, (K * s.q) / s.r + s.vext];
+    d2 = Math.max(d2, 1.6e-5); const d = Math.sqrt(d2);
+    if (s.h) { const g = Math.sqrt(d2 + (s.h * s.h) / 4), e = (K * s.q) / (d2 * g); ex += e * dx; ez += e * dz; v += ((2 * K * s.q) / s.h) * Math.asinh(s.h / (2 * d)); continue; }
+    const e = (K * s.q) / (d2 * d); ex += e * dx; ez += e * dz; v += (K * s.q) / d;
+    if (s.px || s.pz) { const dot = (s.px * dx + s.pz * dz) / d2, k = K / (d2 * d); ex += k * (3 * dot * dx - s.px); ez += k * (3 * dot * dz - s.pz); v += (K * dot) / d; }
+  }
+  return [ex, ez, v];
+}
+
+export const rad = (deg: number) => (deg * Math.PI) / 180;
+/** საგნის შიდა წერტილი მაგიდის კოორდინატებში, სმ. */
+export const local = (q: LabItem, x: number, z: number): [number, number] => { const c = Math.cos(rad(q.rot)), s = Math.sin(rad(q.rot)); return [q.x + x * c - z * s, q.z + x * s + z * c]; };
+export const isRod = (q: LabItem) => q.def === 'ebonite' || q.def === 'glass';
+export const isCloth = (q: LabItem) => q.def === 'wool' || q.def === 'silk';
+/** ჯოხი: სახელური საგნის ცენტრშია, დამუხტული ნაწილი კი მარცხნივ არის გაშვერილი. */
+export const rodSpan = (q: LabItem): [[number, number], [number, number]] => [local(q, -S.handle, 0), local(q, -S.reach, 0)];
+
+export interface Solved {
+  sources: Source[];
+  /** გამტარების მუხტი შეხებისა და დამიწების შემდეგ, nC. */ charge: Map<string, number>;
+  /** გამტარის პოტენციალი, V. */ volts: Map<string, number>;
+  /** ელექტროსკოპის ფურცლების მუხტი, nC. */ leaves: Map<string, number>;
+  /** ერთმანეთთან შეხებული გამტარები. */ touching: [string, string][];
+}
+/** მოძრავი ბურთულის კუთხე სასწორში, გრადუსი. */
+export type Angles = Record<string, number>;
+export const restAngle = (2 * 180 * Math.asin(S.small / S.arm)) / Math.PI;
+export const balancePoint = (q: LabItem, angle: number) => local(q, S.arm * Math.cos(rad(angle)), -S.arm * Math.sin(rad(angle)));
+
+/**
+ * ელექტროსტატიკური წონასწორობა. ლითონის ბურთულა მუხტითა და დიპოლური მომენტით არის აღწერილი: დიპოლი გვიჩვენებს, როგორ გადანაწილდა მუხტი გარე ველში.
+ * დიპოლი და გამტარების მუხტი ერთმანეთზეა დამოკიდებული, ამიტომ პასუხს რამდენიმე მიახლოებით ვპოულობთ.
+ */
+export function solve(items: LabItem[], angles: Angles = {}): Solved {
+  const sources: Source[] = [], add = (owner: string, [x, z]: [number, number], q: number, more: Partial<Source> = {}) => { const s: Source = { owner, x: x * CM, z: z * CM, q: q * NC, px: 0, pz: 0, vext: 0, ex: 0, ez: 0, ...more }; sources.push(s); return s; };
+  interface Conductor { item: LabItem; s: Source; leaf: number; total: number }
+  const metal: Conductor[] = [], loose: Source[] = [];
+  for (const q of items) {
+    if (q.def === 'ball' || q.def === 'electroscope') { const e = q.def === 'electroscope'; metal.push({ item: q, s: add(q.uuid, [q.x, q.z], q.q, { r: (e ? S.knob : S.ball) * CM }), leaf: e ? LEAF_C : 0, total: q.q * NC }); }
+    else if (isRod(q)) { const [a, b] = rodSpan(q), n = 16; if (q.q) for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; add(q.uuid, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], q.q / n); } }
+    else if (q.def === 'plate') { const n = 32; if (q.q) for (let i = 0; i < n; i++) add(q.uuid, local(q, S.plate * (((i + 0.5) / n) * 2 - 1), 0), q.q / n, { h: S.plateH * CM }); }
+    else if (isCloth(q)) { if (q.q) for (const k of [-2, 0, 2]) add(q.uuid, local(q, k, 0), q.q / 3); }
+    else if (q.def === 'balance') { loose.push(add(q.uuid, balancePoint(q, 0), q.q, { r: S.small * CM }), add(`${q.uuid}*`, balancePoint(q, angles[q.uuid] ?? restAngle), q.q2 ?? 0, { r: S.small * CM })); }
+  }
+  const group = metal.map((_, i) => i), touching: [string, string][] = [];
+  metal.forEach((a, i) => metal.forEach((b, j) => { if (j > i && Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z) < a.s.r! + b.s.r! + 0.0012) { touching.push([a.item.uuid, b.item.uuid]); const from = group[j], to = group[i]; group.forEach((g, k) => { if (g === from) group[k] = to; }); } }));
+  const spheres = [...metal.map((m) => m.s), ...loose], volts = new Map<string, number>();
+  for (let turn = 0; turn < 14; turn++) {
+    for (const s of spheres) { const [ex, ez, v] = fieldAt(sources, s.x, s.z, s); s.ex = ex; s.ez = ez; s.vext = v; const p = s.r! ** 3 / K; s.px = p * ex; s.pz = p * ez; }
+    for (const g of new Set(group)) {
+      const set = metal.filter((_, i) => group[i] === g), own = new Set(set.map((m) => m.s));
+      // შეხებულ გამტარებს ერთი პოტენციალი აქვს; მათი ურთიერთგავლენა ტოლ ბურთულებში იკვეცება
+      const ext = set.map((m) => fieldAt(sources, m.s.x, m.s.z, (s) => own.has(s))[2]), cap = set.map((m) => m.s.r! / K);
+      const V = set.some((m) => m.item.ground) ? 0 : (set.reduce((a, m) => a + m.total, 0) + set.reduce((a, _, i) => a + cap[i] * ext[i], 0)) / set.reduce((a, m, i) => a + cap[i] + m.leaf, 0);
+      set.forEach((m, i) => { m.s.q = cap[i] * (V - ext[i]); volts.set(m.item.uuid, V); });
+    }
+  }
+  const charge = new Map<string, number>(), leaves = new Map<string, number>();
+  for (const m of metal) { const leaf = m.leaf * volts.get(m.item.uuid)!; charge.set(m.item.uuid, (m.s.q + leaf) / NC); if (m.leaf) leaves.set(m.item.uuid, leaf / NC); }
+  for (const s of loose) volts.set(s.owner, (K * s.q) / s.r! + s.vext);
+  return { sources, charge, volts, leaves, touching };
+}
+
+const LEAF = { l: 0.035, m: 4e-5 };
+/** ელექტროსკოპის ერთი ფურცლის გადახრა ვერტიკალიდან, გრადუსი: ელექტრული განზიდვა სიმძიმის ძალას აწონასწორებს. */
+export function leafAngle(q: number): number {
+  const half = (Math.abs(q) * NC) / 2, c = (K * half * half) / (LEAF.l * LEAF.l * LEAF.m * 9.81); let a = 0, b = Math.PI / 2;
+  // tg α · sin²α = c; ფურცლების შუა წერტილებს შორის მანძილი l · sin α-ს ტოლია
+  for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (Math.tan(m) * Math.sin(m) ** 2 < c) a = m; else b = m; }
+  return Math.min(65, (a * 180) / Math.PI);
+}
+
+export interface Arm { angle: number; speed: number }
+const INERTIA = 2.9e-5, DRAG = 1.3e-4;
+/** გრეხითი სასწორის მოძრავ ბურთულაზე მოქმედი ელექტრული ძალის მომენტი, N·m. დადებითი კუთხეს ზრდის. */
+export function armTorque(item: LabItem, items: LabItem[], angle: number): number {
+  const { sources } = solve(items, { [item.uuid]: angle }), me = sources.find((s) => s.owner === `${item.uuid}*`)!, a = rad(angle), h = 5e-4;
+  // მიმართულება, საითაც ბურთულა კუთხის ზრდისას მოძრაობს
+  const [x0, z0] = local({ ...item, x: 0, z: 0 }, -Math.sin(a), -Math.cos(a)), along = (k: number) => { const [ex, ez] = fieldAt(sources, me.x + x0 * k, me.z + z0 * k, me); return [ex, ez]; };
+  const [ex, ez] = along(0), [ax, az] = along(h), [bx, bz] = along(-h), grad = (me.px * (ax - bx) + me.pz * (az - bz)) / (2 * h);
+  return (me.q * (ex * x0 + ez * z0) + grad) * S.arm * CM;
+}
+/** სასწორის ერთი ნაბიჯი. contact: ბურთულები ერთმანეთს შეეხო. */
+export function stepArm(item: LabItem, items: LabItem[], arm: Arm, dt: number): Arm & { contact: boolean } {
+  let { angle, speed } = arm, contact = false; const n = Math.max(1, Math.ceil(dt / 0.01)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    const t = armTorque(item, items, angle) - TWIST * ((item.head ?? 0) + angle);
+    speed = (speed + (t / INERTIA) * h) / (1 + (DRAG / INERTIA) * h); angle += ((speed * 180) / Math.PI) * h;
+    if (angle <= restAngle) { angle = restAngle; speed = Math.max(0, -speed * 0.2); contact = true; } else if (angle > 300) { angle = 300; speed = 0; }
+  }
+  return { angle, speed, contact };
+}
+/** რასაც სასწორი აჩვენებს: მანძილი სანტიმეტრებში, ძაფის გრეხის კუთხე და ძალა მილინიუტონებში. */
+export function armReading(item: LabItem, angle: number) {
+  const seen = Math.round(angle * 5) / 5, r = 2 * S.arm * Math.sin(rad(seen / 2)), twist = (item.head ?? 0) + seen;
+  return { r, twist, angle: seen, force: ((TWIST * twist) / (S.arm * CM * Math.cos(rad(seen / 2)))) * 1000, contact: angle <= restAngle + 0.05 };
+}
+
+/* ---------- საგნების მოძრაობა მაგიდაზე ---------- */
+interface Shape { a: [number, number]; b: [number, number]; r: number; high: boolean }
+export function shapes(q: LabItem): Shape[] {
+  const c: [number, number] = [q.x, q.z], one = (r: number, high: boolean): Shape => ({ a: c, b: c, r, high }), bar = (w: number, r: number, high: boolean): Shape => ({ a: local(q, -w, 0), b: local(q, w, 0), r, high });
+  if (q.def === 'ball') return [one(S.ball, false), one(S.ball, true)];
+  if (q.def === 'electroscope') return [bar(3.7, 1.5, false), one(S.knob, true)];
+  if (isRod(q)) { const tip = local(q, -S.reach, 0); return [one(2, false), { a: c, b: tip, r: S.rod, high: true }]; }
+  if (q.def === 'plate') return [bar(S.plate, 0.6, false), bar(S.plate, 0.6, true)];
+  if (isCloth(q)) return [bar(3, 2.2, false)];
+  if (q.def === 'balance') return [one(15.5, false), one(15.5, true)];
+  return [one(1.4, false), one(0.6, true)];
+}
+/** უახლოესი წერტილები ორ მონაკვეთზე. */
+function closest(p: Shape, q: Shape): [number, number, number] {
+  let best: [number, number, number] = [0, 0, Infinity];
+  const test = (o: [number, number], s: Shape, sign: 1 | -1) => { const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l = dx * dx + dz * dz, k = l ? Math.max(0, Math.min(1, ((o[0] - s.a[0]) * dx + (o[1] - s.a[1]) * dz) / l)) : 0, x = (o[0] - s.a[0] - k * dx) * sign, z = (o[1] - s.a[1] - k * dz) * sign, d = Math.hypot(x, z); if (d < best[2]) best = [x, z, d]; };
+  test(p.a, q, 1); test(p.b, q, 1); test(q.a, p, -1); test(q.b, p, -1);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  if (cross(p.a, p.b, q.a) * cross(p.a, p.b, q.b) < 0 && cross(q.a, q.b, p.a) * cross(q.a, q.b, p.b) < 0) { const l = best[2] || 1; return [-best[0] / l, -best[1] / l, -best[2]]; }
+  return best[2] > 1e-9 ? [best[0] / best[2], best[1] / best[2], best[2]] : [1, 0, 0];
+}
+export const gap = (a: LabItem, b: LabItem, high: boolean) => { let g = Infinity; for (const p of shapes(a)) for (const q of shapes(b)) if (p.high === high && q.high === high) g = Math.min(g, closest(p, q)[2] - p.r - q.r); return g; };
+const inTable = (q: LabItem): LabItem => { const m = q.def === 'balance' ? 15.5 : q.def === 'plate' ? 3 : 3; return { ...q, x: Math.max(m - TABLE.w, Math.min(TABLE.w - m, q.x)), z: Math.max(m - TABLE.d, Math.min(TABLE.d - m, q.z)) }; };
+/** საგანი სხვა საგნებში არ გადის: შეხებისას ის ზედაპირზე რჩება. */
+export function place(item: LabItem, others: LabItem[]): LabItem {
+  let q = inTable(item);
+  for (let i = 0; i < 24; i++) {
+    let moved = false;
+    for (const o of others) for (const high of [false, true]) for (const p of shapes(q)) for (const s of shapes(o)) {
+      if (p.high !== high || s.high !== high) continue; const [nx, nz, d] = closest(p, s), over = p.r + s.r - d;
+      if (over > 0.01) { q = { ...q, x: q.x + nx * over, z: q.z + nz * over }; moved = true; break; }
+    }
+    if (!moved) break;
+  }
+  return inTable(q);
+}
+/** თავისუფალი ადგილი მოცემული წერტილის სიახლოვეს. */
+export function freePlace(item: LabItem, others: LabItem[]): LabItem | undefined {
+  const free = (q: LabItem) => others.every((o) => gap(q, o, false) > 0.5 && gap(q, o, true) > 0.5);
+  for (let r = 0; r < 70; r += 3) for (let k = 0; k < (r ? 16 : 1); k++) { const q = { ...item, x: item.x + r * Math.cos((k * Math.PI) / 8), z: item.z + r * Math.sin((k * Math.PI) / 8) }, c = inTable(q); if (c.x === q.x && c.z === q.z && free(q)) return q; }
+  return undefined;
+}
+
+/* ---------- დამუხტვა ---------- */
+/** ტრიბოელექტრული რიგი: ხახუნისას მაღლა მდგომი ნივთიერება ელექტრონებს კარგავს. */
+const rank: Partial<Record<LabItem['def'], number>> = { glass: 3, wool: 2, silk: 1, ebonite: -2 };
+/** რა მუხტამდე შეიძლება ჯოხი ამ ქსოვილით დაიმუხტოს, nC. */
+export const rubLimit = (rod: LabItem, cloth: LabItem) => (rank[rod.def]! - rank[cloth.def]!) * 15;
+export const rubbing = (rod: LabItem, cloth: LabItem) => closest(shapes(rod)[1], shapes(cloth)[0])[2] < 2.4;
+/** ხახუნი path სანტიმეტრზე. ჯოხისა და ქსოვილის მუხტების ჯამი არ იცვლება. */
+export function rub(rod: LabItem, cloth: LabItem, path: number): [LabItem, LabItem] { const dq = (rubLimit(rod, cloth) - rod.q) * (1 - Math.exp(-path / 40)); return [{ ...rod, q: rod.q + dq }, { ...cloth, q: cloth.q - dq }]; }
+/** იზოლატორის ჯოხი გამტარს მუხტის მხოლოდ იმ ნაწილს აძლევს, რომელიც შეხების ადგილასაა. */
+export function transfer(rod: LabItem, metal: LabItem): [LabItem, LabItem] { const dq = metal.ground || Math.abs(metal.q) > 9 && metal.q * rod.q > 0 ? 0 : rod.q * 0.12; return [{ ...rod, q: rod.q - (metal.ground ? rod.q * 0.12 : dq) }, { ...metal, q: metal.q + dq }]; }
+
+const near = (a: LabItem, b: LabItem) => gap(a, b, true) < 0.12;
+/** ყოველი ცვლილების შემდეგ: ხახუნი, ახალი შეხება ჯოხთან და გამტარების წონასწორობა. */
+export function settle(before: LabItem[], after: LabItem[], angles: Angles = {}): LabItem[] {
+  const old = new Map(before.map((q) => [q.uuid, q])), now = new Map(after.map((q) => [q.uuid, q])), get = (q: LabItem) => now.get(q.uuid)!;
+  for (const r of after) if (isRod(r)) for (const o of after) {
+    const r0 = old.get(r.uuid), o0 = old.get(o.uuid); if (!r0 || !o0) continue;
+    if (isCloth(o) && rubbing(r, o) && rubbing(r0, o0)) { const path = Math.hypot(r.x - r0.x - (o.x - o0.x), r.z - r0.z - (o.z - o0.z)); if (path > 0.01) for (const q of rub(get(r), get(o), path)) now.set(q.uuid, q); }
+    if ((o.def === 'ball' || o.def === 'electroscope') && near(r, o) && !near(r0, o0)) for (const q of transfer(get(r), get(o))) now.set(q.uuid, q);
+  }
+  const list = after.map(get), { charge } = solve(list, angles);
+  return list.map((q) => { const c = charge.get(q.uuid), v = c === undefined ? q.q : c; return Math.abs(v - q.q) > 1e-6 ? { ...q, q: Math.round(v * 1e6) / 1e6 } : q; });
+}
+
+/* ---------- ველის სურათი ---------- */
+export interface Grid { nx: number; nz: number; step: number; v: Float64Array }
+export function potentialGrid(list: Source[], step = 1): Grid {
+  const nx = Math.round((2 * TABLE.w) / step) + 1, nz = Math.round((2 * TABLE.d) / step) + 1, v = new Float64Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) v[j * nx + i] = fieldAt(list, (i * step - TABLE.w) * CM, (j * step - TABLE.d) * CM)[2];
+  return { nx, nz, step, v };
+}
+/** ეკვიპოტენციალის მონაკვეთები, სმ: [x1, z1, x2, z2, …]. */
+export function contour({ nx, nz, step, v }: Grid, level: number): number[] {
+  const out: number[] = [], X = (i: number) => i * step - TABLE.w, Z = (j: number) => j * step - TABLE.d;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = v[j * nx + i] - level, b = v[j * nx + i + 1] - level, c = v[(j + 1) * nx + i + 1] - level, d = v[(j + 1) * nx + i] - level, cut: number[] = [];
+    if (a * b < 0) cut.push(X(i + a / (a - b)), Z(j)); if (b * c < 0) cut.push(X(i + 1), Z(j + b / (b - c))); if (d * c < 0) cut.push(X(i + d / (d - c)), Z(j + 1)); if (a * d < 0) cut.push(X(i), Z(j + a / (a - d)));
+    if (cut.length === 4) out.push(...cut); else if (cut.length === 8) out.push(...(a > 0 === a + b + c + d > 0 ? [cut[0], cut[1], cut[2], cut[3], cut[4], cut[5], cut[6], cut[7]] : [cut[0], cut[1], cut[6], cut[7], cut[2], cut[3], cut[4], cut[5]]));
+  }
+  return out;
+}
+/** დონეები, რომლებიც უდიდეს პოტენციალთან ერთად იცვლება: ყოველთვის მრგვალი რიცხვებია, ვოლტებში. */
+export function levelSet(g: Grid): number[] {
+  const all = [...g.v].map(Math.abs).sort((a, b) => a - b), top = all[Math.floor(all.length * 0.95)] || 0; if (top < 20) return [];
+  const raw = top / 6, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * p).find((k) => k >= raw)!; return Array.from({ length: 21 }, (_, i) => (i - 10) * step).filter((x) => x !== 0);
+}
+/** ველის წირები მაგიდის სიმაღლეზე: დადებითი მუხტიდან იწყება, უარყოფითთან ან მაგიდის კიდესთან მთავრდება. სმ. */
+export function fieldLines(list: Source[]): [number, number][][] {
+  const owners = new Map<string, Source[]>(); for (const s of list) owners.set(s.owner, [...(owners.get(s.owner) ?? []), s]);
+  const sums = [...owners.values()].map((g) => ({ g, q: g.reduce((a, s) => a + s.q, 0) })), top = Math.max(...sums.map((o) => Math.abs(o.q)), 0), out: [number, number][][] = [], ended = new Map<string, number>(); if (top < 1e-11) return [];
+  const count = (q: number) => Math.round((Math.abs(q) / top) * 16);
+  const trace = (x: number, z: number, sign: number, own: string) => {
+    const line: [number, number][] = [[x / CM, z / CM]];
+    for (let i = 0; i < 900; i++) {
+      const [ex, ez] = fieldAt(list, x, z), e = Math.hypot(ex, ez); if (e < 1) break; const h = 0.004 * sign, mx = x + (ex / e) * h / 2, mz = z + (ez / e) * h / 2, [fx, fz] = fieldAt(list, mx, mz), f = Math.hypot(fx, fz); if (f < 1) break;
+      x += (fx / f) * h; z += (fz / f) * h; line.push([x / CM, z / CM]);
+      if (Math.abs(x) > 1.3 * TABLE.w * CM || Math.abs(z) > 1.3 * TABLE.d * CM) break;
+      const hit = list.find((s) => (s.owner !== own || i > 8) && Math.hypot(x - s.x, z - s.z) < (s.r ?? 0.006) + 0.001); if (hit) { ended.set(hit.owner, (ended.get(hit.owner) ?? 0) + 1); break; }
+    }
+    if (sign < 0) line.reverse(); if (line.length > 6) out.push(line);
+  };
+  const seeds = (g: Source[], n: number): [number, number][] => {
+    const s = g[0]; if (g.length === 1) return Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * 2 * Math.PI, r = (s.r ?? 0.01) + 0.0015; return [s.x + r * Math.cos(a), s.z + r * Math.sin(a)]; });
+    const e = g[g.length - 1], dx = e.x - s.x, dz = e.z - s.z, l = Math.hypot(dx, dz) || 1, side = Math.max(1, Math.ceil(n / 2)); return Array.from({ length: side * 2 }, (_, i) => { const k = ((i >> 1) + 0.5) / side, o = (i & 1 ? 1 : -1) * 0.009; return [s.x + dx * k - (dz / l) * o, s.z + dz * k + (dx / l) * o]; });
+  };
+  for (const { g, q } of sums) if (q > 0) for (const [x, z] of seeds(g, count(q))) trace(x, z, 1, g[0].owner);
+  // უარყოფითი მუხტი იმდენ წირს იწყებს, რამდენიც მას დადებითიდან ჯერ არ მიუღია
+  for (const { g, q } of sums) if (q < 0) { const n = count(q), have = ended.get(g[0].owner) ?? 0; if (have < n / 3) for (const [x, z] of seeds(g, n)) trace(x, z, -1, g[0].owner); else if (have < n - 2) for (const [x, z] of seeds(g, n)) { const [dx, dz] = [x - g[0].x, z - g[0].z]; if (!out.some((l) => { const [ex, ez] = l[l.length - 1]; return Math.hypot(ex * CM - g[0].x - dx, ez * CM - g[0].z - dz) < 0.009; })) trace(x, z, -1, g[0].owner); } }
+  return out;
+}
+
+/** სენსორის ჩვენება: დაძაბულობა kV/m-ში, პოტენციალი kV-ში, მანძილი უახლოესი დამუხტული საგნის ცენტრამდე სანტიმეტრებში. */
+export function sense(p: Pick<LabProject, 'items'>, sources: Source[], q: LabItem) {
+  const [ex, ez, v] = fieldAt(sources, q.x * CM, q.z * CM); let r: number | undefined;
+  for (const o of p.items) if (o !== q && o.def === 'ball' && Math.abs(o.q) > 0.01) r = Math.min(r ?? Infinity, Math.hypot(o.x - q.x, o.z - q.z));
+  return { ex: ex / 1000, ez: ez / 1000, e: Math.hypot(ex, ez) / 1000, v: v / 1000, r };
+}

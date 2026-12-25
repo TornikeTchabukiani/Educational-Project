@@ -35,7 +35,7 @@ function makeBoard() {
   g.add(inst, printed());
   return g;
 }
-function lights(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+export function lights(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const env = new THREE.PMREMGenerator(renderer);
   scene.environment = env.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.4; env.dispose();
   const sun = new THREE.DirectionalLight('#fff6e6', 1.9); sun.position.set(-45, 120, 55); sun.castShadow = true;
