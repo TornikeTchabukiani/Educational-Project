@@ -75,7 +75,7 @@ export function Figure({ h, label, knobs = [], draw, note, link, still }: Scene)
   const text = typeof note === 'function' ? note(v) : note;
   return (
     <figure className="figure">
-      <canvas ref={canvas} style={{ aspectRatio: `640 / ${h}` }} role="img" aria-label={label} />
+      <canvas ref={canvas} style={{ aspectRatio: `640 / ${h}`, maxWidth: `calc(62vh * ${(640 / h).toFixed(3)})` }} role="img" aria-label={label} />
       {(!still || knobs.length > 0) && <div className="knobrow">
         {knobs.map((k) => k.options ? <div key={k.key} className="field"><span>{k.label}</span><div className="chips" role="group" aria-label={k.label}>{k.options.map((o, i) => <button key={o} aria-pressed={v[k.key] === i} onClick={() => put(k.key, i)}>{o}</button>)}</div></div>
           : <label key={k.key} className="field range"><span>{k.label} <b>{k.show ? k.show(v[k.key]) : v[k.key]}</b></span><input type="range" min={k.min} max={k.max} step={k.step ?? (k.max - k.min) / 100} value={v[k.key]} onChange={(e) => put(k.key, +e.target.value)} /></label>)}
