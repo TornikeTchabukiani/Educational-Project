@@ -1,3 +1,4 @@
+import { student } from '../bot/student';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 /** ღრუბლის ფორმა: მართკუთხედის კიდეს ამობურცული რკალები მიუყვება. */
@@ -62,8 +63,8 @@ export function trail(el: HTMLElement, dots: HTMLElement, memo: Seat, head: [num
 const day = () => { const h = new Date().getHours(); return h < 5 ? 'გამარჯობა, ღამის მკვლევარო!' : h < 12 ? 'დილა მშვიდობისა!' : h < 18 ? 'გამარჯობა!' : 'საღამო მშვიდობისა!'; };
 const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 /** პირველ შეხვედრაზე ხუთკუნჭულა თავს წარადგენს, შემდეგ კი მოკლედ ესალმება და ხუმრობს. */
-const met = () => { try { const was = localStorage.getItem('gonieri.bot.met'); localStorage.setItem('gonieri.bot.met', '1'); return !!was; } catch { return true; } };
-const ME = 'მე ხუთკუნჭულა ვარ, ამ ლაბორატორიის რობოტი. რამე თუ გაინტერესებთ, დამაჭირეთ და მკითხეთ.';
+const met = () => { const was = student.read('met', false); student.write('met', true); return was; };
+const ME = 'მე ხუთკუნჭულა ვარ, ამ ლაბორატორიის რობოტი. თუ რამე გაინტერესებთ, დამაჭირეთ და მკითხეთ.';
 export const greetings = {
   empty: () => (met() ? `${day()} ${pick(['ელექტრონების თვლა ვცადე და ავირიე. მოდით, რამე უფრო საინტერესო გავაკეთოთ!', 'მაგიდა სუფთაა, იდეები კი უამრავი მაქვს. საიდან დავიწყოთ?', 'სწორედ თქვენზე ვფიქრობდი. დღეს რა აღმოვაჩინოთ?', 'ანტენა გავაპრიალე და მზად ვარ. რომელ ცდას ჩავატარებთ?'])}` : `${day()} ${ME} რომელი ცდით დავიწყოთ?`),
   ask: () => (met() ? `${day()} ${pick(['ერთი კითხვა მოსვენებას არ მაძლევს:', 'ამაზე მთელი დღეა ვფიქრობ:', 'თქვენს მოლოდინში საინტერესო კითხვა გამიჩნდა:'])}` : `${day()} ${ME} ახლა კი ერთი კითხვა მაქვს:`),

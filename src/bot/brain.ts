@@ -6,6 +6,7 @@ import { labItems } from '../lab/items';
 import { knowledge, search, terms, type Found } from './knowledge';
 import { inventory, stories, telling, type Story } from './scene';
 import { happening, sparkle } from './situations';
+import { student } from './student';
 import { shorten } from './text';
 import { words } from './words';
 
@@ -29,9 +30,13 @@ function stepHelp(t: Table): Answer | undefined {
   const e = experimentOf(t), s = e?.steps[t.passed]; if (!e || !s) return;
   const slip = slipOf(e, t.passed, t); if (slip) return { kind: 'hint', body: `${slip.text} დახურეთ ეს ფანჯარა და დააჭირეთ ღილაკს „${slip.button}“.` };
   const at = s.at ?? 0, item = typeof at === 'number' ? (t.project.items.find((q) => q.uuid === `${e.id}-${at}`) ?? t.project.items[0]) : undefined, info = item && labItems[item.def], knobs = info?.params?.map((p) => `„${p.name}“`) ?? [];
-  const where = at === 'book' ? 'ამ ნაბიჯისთვის რვეული დაგჭირდებათ. ის მაგიდის ქვემოთ იხსნება.' : at === 'show' ? 'ამ ნაბიჯისთვის ბარათი „რა გამოჩნდეს“ დაგჭირდებათ. ის მაგიდის მარჯვენა კუთხეშია.' : `ყურადღება საგანს „${info?.name ?? ''}“ მიაქციეთ.${knobs.length ? ` მას დააჭირეთ და გაიხსნება ბარათი, სადაც ${knobs.length > 1 ? `${knobs.slice(0, -1).slice(0, 3).join(', ')} და ${knobs[knobs.length - 1]}` : knobs[0]} იცვლება.` : ' საგანი თითით ან მაუსით გადააადგილეთ, დაჭერისას კი მისი ბარათი გაიხსნება.'}`;
-  return { kind: 'hint', at: item?.uuid ?? (typeof at === 'string' ? at : undefined), body: `${s.text} ${where} თუ მაგიდა აირია, ზედა ზოლში „ნაბიჯის თავიდან“ დააჭირეთ.`, next: { text: 'რა უნდა მოხდეს?', reply: () => ({ kind: 'hint', body: 'ჯერ თავად ივარაუდეთ, რას დაინახავთ. ცდა სწორედ ამისთვის არის საინტერესო. თუ მაინც გსურთ, ახსნას ახლავე გეტყვით.', next: { text: 'მაინც მითხარი', reply: () => ({ kind: 'answer', body: s.why, link: { page: e.article } }) } }) } };
+  const where = at === 'book' ? 'ამ ნაბიჯისთვის რვეული დაგჭირდებათ. ის მაგიდის ქვემოთ იხსნება.' : at === 'show' ? 'ამ ნაბიჯისთვის ბარათი „რა გამოჩნდეს“ დაგჭირდებათ. ის ეკრანის მარჯვენა მხარესაა.' : `ყურადღება საგანს „${info?.name ?? ''}“ მიაქციეთ.${knobs.length ? ` მას დააჭირეთ და გაიხსნება ბარათი, სადაც ${knobs.length > 1 ? `${knobs.slice(0, -1).slice(0, 3).join(', ')} და ${knobs[knobs.length - 1]}` : knobs[0]} იცვლება.` : ' საგანი თითით ან მაუსით გადააადგილეთ, დაჭერისას კი მისი ბარათი გაიხსნება.'}`;
+  return { kind: 'hint', at: item?.uuid ?? (typeof at === 'string' ? at : undefined), body: `${s.text} ${where} თუ მაგიდა აირია, ზედა ზოლში „ნაბიჯის თავიდან“ დააჭირეთ.`, next: { text: 'რა უნდა მოხდეს?', reply: () => ({ kind: 'hint', body: 'ჯერ თავად ივარაუდეთ, რას დაინახავთ. ცდა სწორედ ამით არის საინტერესო. თუ მაინც გსურთ, ახსნას ახლავე გეტყვით.', next: { text: 'მაინც მითხარი', reply: () => ({ kind: 'answer', body: s.why, link: { page: e.article } }) } }) } };
 }
+/** უბრალო საგანი: ის არაფერს აკეთებს, ამიტომ „როგორ მუშაობს“ მას არ უხდება. */
+const PLAIN = new Set(['ball', 'metal', 'plate', 'pendulum', 'bits', 'ebonite', 'glass', 'wool', 'silk', 'magnet', 'iron', 'wire']);
+/** კანონი რაღაცას ამბობს, საგანი კი რაღაც არის. */
+const what = (name: string) => (/კანონ|თეორემ|განტოლებ/.test(name) ? `რას ამბობს ${name}?` : `რა არის ${name}?`);
 const LOOK = 'რა ხდება მაგიდაზე?', paragraphs = (l: string[]) => l.map((s, i) => createElement('p', { key: i }, s));
 /** რას ვხედავთ ახლა მაგიდაზე. only: მხოლოდ ის მოვლენები, რომლებსაც კითხვა ეხება. */
 export function describe(t: Table, only?: Story[]): Answer { const l = telling(only ?? stories(t)); return { kind: 'answer', body: paragraphs([...(only ? [] : [inventory(t.project.items)]), ...l.map((s) => s.text)]), link: l.length ? { page: l[0].page } : undefined, at: l[0]?.item }; }
@@ -52,18 +57,18 @@ export function offers(t: Table): Offer[] {
   for (const s of happening(t)) list.push({ ask: s.ask, reply: () => ({ kind: 'answer', body: s.answer, link: { page: s.page }, at: s.item.uuid }) });
   const free = !e || t.passed >= e.steps.length, tale = free && t.project.items.length ? stories(t) : []; if (tale.length) { list.push({ ask: LOOK, reply: () => describe(t) }); for (const s of tale.filter((k) => k.ask).slice(0, 1)) list.push({ ask: s.ask!, reply: () => describe(t, [s]) }); }
   if (e && t.passed < e.steps.length) list.push({ ask: 'როგორ შევასრულო ეს ნაბიჯი?', reply: () => stepHelp(t)! });
-  if (item) { const d = labItems[item.def]; list.push({ ask: `როგორ მუშაობს „${d.name}“?`, reply: () => ({ kind: 'answer', body: `${d.about} ${d.how}`, link: { page: d.article }, at: item.uuid }) }); }
+  if (item) { const d = labItems[item.def]; list.push({ ask: PLAIN.has(item.def) ? `რა თვისება აქვს საგანს „${d.name}“?` : `როგორ მუშაობს „${d.name}“?`, reply: () => ({ kind: 'answer', body: `${d.about} ${d.how}`, link: { page: d.article }, at: item.uuid }) }); }
   // ტერმინები იმ ტექსტიდან, რომელსაც მოსწავლე ახლა კითხულობს
-  if (e) { const seen = `${e.title} ${e.question} ${e.steps.slice(0, t.passed + 1).map((s, i) => `${s.text} ${i < t.passed ? s.why : ''}`).join(' ')}`; for (const [name] of glossary.filter(([, found]) => found.test(seen)).slice(-3).reverse()) list.push({ ask: `რა არის ${name}?` }); }
-  else if (tale.length) { const seen = telling(tale).map((s) => s.text).join(' '); for (const [name] of glossary.filter(([, found]) => found.test(seen)).slice(0, 2)) list.push({ ask: `რა არის ${name}?` }); }
+  if (e) { const seen = `${e.title} ${e.question} ${e.steps.slice(0, t.passed + 1).map((s, i) => `${s.text} ${i < t.passed ? s.why : ''}`).join(' ')}`; for (const [name] of glossary.filter(([, found]) => found.test(seen)).slice(-3).reverse()) list.push({ ask: what(name) }); }
+  else if (tale.length) { const seen = telling(tale).map((s) => s.text).join(' '); for (const [name] of glossary.filter(([, found]) => found.test(seen)).slice(0, 2)) list.push({ ask: what(name) }); }
   if (!list.length) for (const ask of ['რა არის ელექტრული მუხტი?', 'რატომ იზიდავს მაგნიტი რკინას?', 'რა არის ველის წირი?']) list.push({ ask });
   return list.filter((o, i) => list.findIndex((q) => q.ask === o.ask) === i).slice(0, 4);
 }
 
 const TALK: [RegExp, string][] = [
   [/^(გამარჯობა|სალამი|ჰეი|hi|hello|gamarjoba|დილა მშვიდობისა|საღამო მშვიდობისა)[!. ]*$/, 'გამარჯობა! მკითხეთ, რაც გაინტერესებთ: რა ხდება მაგიდაზე ან რას ნიშნავს რომელიმე სიტყვა.'],
-  [/ვინ ხარ|რა გქვია|შენი სახელი|vin xar/, 'მე ხუთკუნჭულა ვარ, ამ ლაბორატორიის პატარა რობოტი. ვიცი ის, რაც „გონიერის“ სტატიებშია დაწერილი. ახალი სტატია რომ ჩნდება, მეც ვჭკვიანდები.'],
-  [/რა შეგიძლია|რით დამეხმარ|რა იცი/, 'შემიძლია ავხსნა, რა ხდება მაგიდაზე, გითხრათ, როგორ მუშაობს ხელსაწყო, და სტატიებში საჭირო ადგილი გიპოვოთ. ინტერნეტი არ მჭირდება და თქვენს კითხვებს არსად ვაგზავნი.'],
+  [/ვინ ხარ|რა გქვია|შენი სახელი|vin xar/, 'მე ხუთკუნჭულა ვარ, ამ ლაბორატორიის პატარა რობოტი. ვიცი ის, რაც „გონიერის“ სტატიებშია დაწერილი. ყოველი ახალი სტატიის შემდეგ მეც ვჭკვიანდები.'],
+  [/რა შეგიძლია|რით დამეხმარ|რა იცი/, 'შემიძლია ავხსნა, რა ხდება მაგიდაზე და როგორ მუშაობს ხელსაწყო. სტატიებში საჭირო ადგილის პოვნაშიც დაგეხმარებით. ინტერნეტი არ მჭირდება და თქვენს კითხვებს არსად ვაგზავნი.'],
   [/^(დიდი )?(მადლობა|გმადლობ|madloba)/, 'არაფრის! კარგი კითხვა ჩემთვის საუკეთესო საწვავია.'],
   [/ნახვამდის|კარგად იყავი/, 'ნახვამდის! აქ დაგელოდებით.'],
 ];
@@ -75,7 +80,7 @@ export const local: Source = {
   name: 'სტატიები',
   answer({ text, found }) {
     const top = found[0], others = (min: number) => { const seen = new Set([top.p.page]); return found.filter((f) => f.score >= min * top.score && !seen.has(f.p.page) && seen.add(f.p.page)).slice(0, 2).map((f) => ({ page: f.p.page, head: f.p.kind === 'body' ? f.p.head : undefined, text: titleOf(f.p.page) })); };
-    if (!top || top.cover < 0.5 || top.score < 3) return { kind: 'unknown', body: terms(text).length ? 'ეს ჯერ არ ვიცი: ჩვენს სტატიებში ამაზე არაფერი წერია. კითხვას დავიმახსოვრებ. სცადეთ სხვა სიტყვებით, ან რამე მკითხეთ ელექტრობასა და მაგნეტიზმზე.' : 'კითხვა ვერ გავიგე. დაასახელეთ საგანი ან მოვლენა, მაგალითად: „რატომ გაიშალა ფურცლები?“' };
+    if (!top || top.cover < 0.5 || top.score < 3) return { kind: 'unknown', body: terms(text).length ? 'ეს ჯერ არ ვიცი, რადგან ჩვენს სტატიებში ამაზე არაფერი წერია. თქვენს კითხვას დავიმახსოვრებ. თუ გსურთ, ის სხვა სიტყვებით დასვით ან ელექტრობასა და მაგნეტიზმზე რამე მკითხეთ.' : 'კითხვა ვერ გავიგე. დაასახელეთ საგანი ან მოვლენა, მაგალითად: „რატომ გაიშალა ფურცლები?“' };
     if (top.cover < 0.62 || top.score < 4) return { kind: 'maybe', body: 'ზუსტი პასუხი არ მაქვს. ყველაზე ახლოს ეს არის:', more: [{ page: top.p.page, head: top.p.kind === 'body' ? top.p.head : undefined, text: titleOf(top.p.page) }, ...others(0.6)] };
     return { kind: 'answer', body: shorten(top.p.nodes, 330), link: { page: top.p.page, head: ['body', 'deep', 'use', 'myth'].includes(top.p.kind) ? top.p.head : undefined }, more: others(0.75).slice(0, 1) };
   },
@@ -96,9 +101,8 @@ export async function ask(text: string, t: Table): Promise<Answer> {
 const itemArticle = (t: Table) => { const q = itemOf(t); return q && labItems[q.def].article; };
 
 /** უპასუხოდ დარჩენილი კითხვები. მხოლოდ ამ ბრაუზერში ინახება და სტატიების შევსებაში გვეხმარება. */
-const KEY = 'gonieri.bot.unknown';
 export const unknown = {
-  list(): string[] { try { const l: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } },
-  add(q: string) { const l = unknown.list().filter((x) => x !== q); try { localStorage.setItem(KEY, JSON.stringify([...l, q.slice(0, 200)].slice(-100))); } catch { /* არ არის აუცილებელი */ } },
-  clear() { try { localStorage.removeItem(KEY); } catch { /* არ არის აუცილებელი */ } },
+  list: () => student.read<string[]>('unknown', []).filter((x) => typeof x === 'string'),
+  add(q: string) { student.write('unknown', [...unknown.list().filter((x) => x !== q), q.slice(0, 200)].slice(-100)); },
+  clear() { student.write('unknown', []); },
 };
