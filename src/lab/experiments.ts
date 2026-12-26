@@ -1,13 +1,15 @@
 import { beamPath, misfit } from './devices';
 import { param } from './items';
 import type { Motion } from './motion';
-import { gap, leafAngle, type Solved } from './physics';
+import { freePlace, gap, leafAngle, type Solved } from './physics';
 import { valuesOf } from './records';
 import { emptyLab } from './store';
 import type { LabDef, LabItem, LabProject, Layers, RowKind } from './types';
 
 export interface View { project: LabProject; solved: Solved; motion: Motion; /** გრაფიკის x ღერძზე არჩეული სიდიდე. */ axis: string; /** მილიკენის ცდის საფეხური, 10⁻¹⁹ C. */ grain: number }
-export interface Step { /** რა უნდა გაკეთდეს. */ text: string; /** რას ნიშნავს ის, რაც დავინახეთ. */ why: string; done: (v: View) => boolean; /** სად გაჩნდეს მითითება: საგნის ნომერი ცდის სიაში, რვეული ან „რა გამოჩნდეს“ ბარათი. */ at?: number | 'book' | 'show' }
+export interface Step { /** რა უნდა გაკეთდეს. */ text: string; /** რას ნიშნავს ის, რაც დავინახეთ. */ why: string; done: (v: View) => boolean; /** სად გაჩნდეს მითითება: საგნის ნომერი ცდის სიაში, რვეული ან „რა გამოჩნდეს“ ბარათი. */ at?: number | 'book' | 'show'; /** მდგომარეობა, საიდანაც ნაბიჯი ვეღარ შესრულდება. */ slips?: Slip[] }
+/** შემთხვევითი შეხების შემდეგ ცდა არ უნდა გაიჭედოს: ხუთკუნჭულა ამბობს, რა მოხდა, და ღილაკით საგნებს აბრუნებს. */
+export interface Slip { when: (v: View) => boolean; text: string; /** ღილაკი: რა შეიცვალოს საგნებში (ნომერი ცდის სიაში) და რომელი ნაბიჯიდან გაგრძელდეს. */ button: string; fix: Record<number, Partial<LabItem>>; back?: number }
 export interface Experiment { id: string; title: string; /** მოკლე სახელი ღილაკისთვის. */ short: string; summary: string; question: string; article: string; magnetic?: boolean; /** ნივთიერების, დენისა და ტალღის ცდა. */ matter?: boolean; steps: Step[]; result: string; items: Partial<LabItem>[]; layers?: Partial<Layers> }
 
 const find = (v: View, def: LabDef) => v.project.items.find((q) => q.def === def), all = (v: View, def: LabDef) => v.project.items.filter((q) => q.def === def);
@@ -39,6 +41,11 @@ const st = (v: View, def: LabDef) => { const q = find(v, def); return q && v.mot
 const pr = (v: View, def: LabDef, key: string) => { const q = find(v, def); return q ? param(q, key) : NaN; };
 const bit = (v: View, n: number) => !!((st(v, 'loop')?.shapes ?? 0) & (1 << n));
 
+const scope = (v: View) => find(v, 'electroscope'), FREE = { 0: { q: 0, ground: undefined }, 1: { x: 50, z: -4 } };
+/** დადებულია თითი, რომელიც მუხტს მიწაში ატარებს. */
+const finger: Slip = { when: (v) => !!scope(v)?.ground, text: 'ელექტროსკოპს თითი ეხება და მუხტი მიწაში გადადის. ამ ნაბიჯისთვის თითი უნდა მოვაცილოთ.', button: 'თითის მოცილება', fix: { 0: { ground: undefined } } };
+const touched = (back?: number): Slip => ({ when: (v) => Math.abs(scope(v)?.q ?? 0) >= 0.2, text: 'ჯოხი ბურთულას შეეხო და ელექტროსკოპი დაიმუხტა, ამიტომ ფურცლები ჯოხის გარეშეც გაშლილი რჩება. განვმუხტოთ და შეხების გარეშე ვცადოთ.', button: 'განმუხტვა და ისევ ცდა', fix: FREE, back });
+
 export const experiments: Experiment[] = [
   {
     id: 'electroscope', title: 'დამუხტვა და ელექტროსკოპი', short: 'ელექტროსკოპი', summary: 'ჯოხს ქსოვილზე ხახუნით დამუხტავთ და მუხტს ელექტროსკოპით აღმოაჩენთ.', article: 'charge',
@@ -46,12 +53,12 @@ export const experiments: Experiment[] = [
     items: [{ def: 'electroscope', x: 4, z: 4 }, { def: 'ebonite', x: 50, z: -20 }, { def: 'wool', x: 24, z: -20 }, { def: 'glass', x: 50, z: 22 }, { def: 'silk', x: 24, z: 22 }],
     steps: [
       { at: 1, text: 'ებონიტის ჯოხი შალის ქსოვილს რამდენჯერმე გაუსვით.', why: 'ელექტრონების ნაწილი შალიდან ებონიტზე გადავიდა. ჯოხზე მინუსები გაჩნდა, ქსოვილზე კი იმდენივე პლუსი, რადგან მუხტების ჯამი უცვლელია.', done: (v) => (find(v, 'ebonite')?.q ?? 0) < -20 },
-      { at: 0, text: 'ჯოხის ბოლო ელექტროსკოპის ბურთულას მიუახლოვეთ, მაგრამ არ შეახოთ.', why: 'ჯოხმა ბურთულიდან ელექტრონები ფურცლებისკენ განდევნა. ფურცლები გაიშალა, თუმცა ელექტროსკოპის საერთო მუხტი ისევ ნულია.', done: (v) => reach(v, 'ebonite') < 9 && leaf(v) > 15 && Math.abs(find(v, 'electroscope')?.q ?? 1) < 0.2 },
-      { at: 1, text: 'ჯოხი შორს წაიღეთ.', why: 'ელექტრონები ბურთულაზე დაბრუნდა და ფურცლები დაეშვა. მაშასადამე, მუხტი მხოლოდ გადანაწილდა და ელექტროსკოპი არ დამუხტულა.', done: (v) => alone(v) && Math.abs(find(v, 'electroscope')?.q ?? 1) < 0.2 },
-      { at: 0, text: 'ახლა ჯოხი ბურთულას შეახეთ და ისევ შორს წაიღეთ.', why: 'ელექტრონების ნაწილი ჯოხიდან ელექტროსკოპზე გადავიდა და იქ დარჩა, ამიტომ ფურცლები გაშლილია ჯოხის გარეშეც.', done: (v) => alone(v) && (find(v, 'electroscope')?.q ?? 0) < -1.5 },
-      { at: 3, text: 'მინის ჯოხი აბრეშუმს გაუსვით და ელექტროსკოპს მიუახლოვეთ, მაგრამ არ შეახოთ.', why: 'მინა დადებითადაა დამუხტული და ელექტრონებს ფურცლებიდან ბურთულისკენ იზიდავს, რის გამოც ფურცლები დაეშვა. ასე ორი მუხტის ნიშანს ერთმანეთს ვადარებთ.', done: (v) => { const e = find(v, 'electroscope'), g = find(v, 'glass'); return !!e && !!g && g.q > 10 && e.q < -1 && reach(v, 'glass') < 13 && leaf(v) < leafAngle(e.q * 0.78) - 3; } },
+      { at: 0, text: 'ჯოხის ბოლო ელექტროსკოპის ბურთულას მიუახლოვეთ, მაგრამ არ შეახოთ.', why: 'ჯოხმა ბურთულიდან ელექტრონები ფურცლებისკენ განდევნა. ფურცლები გაიშალა, თუმცა ელექტროსკოპის საერთო მუხტი ისევ ნულია.', slips: [finger, touched()], done: (v) => reach(v, 'ebonite') < 9 && leaf(v) > 15 && Math.abs(find(v, 'electroscope')?.q ?? 1) < 0.2 },
+      { at: 1, text: 'ჯოხი შორს წაიღეთ.', why: 'ელექტრონები ბურთულაზე დაბრუნდა და ფურცლები დაეშვა. მაშასადამე, მუხტი მხოლოდ გადანაწილდა და ელექტროსკოპი არ დამუხტულა.', slips: [finger, touched(1)], done: (v) => alone(v) && Math.abs(find(v, 'electroscope')?.q ?? 1) < 0.2 },
+      { at: 0, text: 'ახლა ჯოხი ბურთულას შეახეთ და ისევ შორს წაიღეთ.', why: 'ელექტრონების ნაწილი ჯოხიდან ელექტროსკოპზე გადავიდა და იქ დარჩა, ამიტომ ფურცლები გაშლილია ჯოხის გარეშეც.', slips: [finger], done: (v) => alone(v) && (find(v, 'electroscope')?.q ?? 0) < -1.5 },
+      { at: 3, text: 'მინის ჯოხი აბრეშუმს გაუსვით და ელექტროსკოპს მიუახლოვეთ, მაგრამ არ შეახოთ.', why: 'მინა დადებითადაა დამუხტული და ელექტრონებს ფურცლებიდან ბურთულისკენ იზიდავს, რის გამოც ფურცლები დაეშვა. ასე ორი მუხტის ნიშანს ერთმანეთს ვადარებთ.', slips: [finger, { when: (v) => (scope(v)?.q ?? -9) >= -1, text: 'ელექტროსკოპმა უარყოფითი მუხტი დაკარგა. ალბათ მინის ჯოხი შეეხო. ის ებონიტის ჯოხით ისევ უნდა დავმუხტოთ.', button: 'უარყოფითად დამუხტვა', fix: { 0: { q: -6 }, 3: { x: 50, z: 22 } } }], done: (v) => { const e = find(v, 'electroscope'), g = find(v, 'glass'); return !!e && !!g && g.q > 10 && e.q < -1 && reach(v, 'glass') < 13 && leaf(v) < leafAngle(e.q * 0.78) - 3; } },
       { at: 0, text: 'მინის ჯოხი შორს წაიღეთ და ელექტროსკოპი თითის შეხებით განმუხტეთ: დააჭირეთ მას და ბარათში „თითის შეხება“ ჩართეთ.', why: 'თქვენი სხეულის გავლით ზედმეტი ელექტრონები მიწაში გადავიდა. ამას დამიწება ეწოდება.', done: (v) => { const e = find(v, 'electroscope'); return !!e?.ground && alone(v) && Math.abs(e.q) < 0.6; } },
-      { at: 1, text: 'თითი არ მოაცილოთ და ებონიტის ჯოხი ბურთულას შეხების გარეშე მიუახლოვეთ. შემდეგ ჯერ თითი მოაცილეთ და მხოლოდ ამის მერე წაიღეთ ჯოხი.', why: 'ჯოხმა ელექტრონები თითის გავლით მიწაში განდევნა და თითის მოცილების შემდეგ ისინი ვეღარ დაბრუნდა. ელექტროსკოპი დადებითად დაიმუხტა, ჯოხის საპირისპიროდ.', done: (v) => { const e = find(v, 'electroscope'); return !!e && !e.ground && e.q > 1 && alone(v); } },
+      { at: 1, text: 'თითი არ მოაცილოთ და ებონიტის ჯოხი ბურთულას შეხების გარეშე მიუახლოვეთ. შემდეგ ჯერ თითი მოაცილეთ და მხოლოდ ამის მერე წაიღეთ ჯოხი.', why: 'ჯოხმა ელექტრონები თითის გავლით მიწაში განდევნა და თითის მოცილების შემდეგ ისინი ვეღარ დაბრუნდა. ელექტროსკოპი დადებითად დაიმუხტა, ჯოხის საპირისპიროდ.', slips: [{ when: (v) => !scope(v)?.ground && (scope(v)?.q ?? 9) <= 1 && alone(v), text: 'დადებითი მუხტი არ გაჩნდა. თითი მაშინ უნდა მოვაცილოთ, როცა ჯოხი ჯერ კიდევ ახლოსაა, თანაც ჯოხი ბურთულას არ უნდა შეეხოს.', button: 'თითის დადება და ისევ ცდა', fix: { 0: { q: 0, ground: true } } }], done: (v) => { const e = find(v, 'electroscope'); return !!e && !e.ground && e.q > 1 && alone(v); } },
     ],
     result: 'შეგვიძლია. გამტარს დამუხტული საგანი მივუახლოვეთ, წამით დავამიწეთ და ის საპირისპირო ნიშნით დაიმუხტა, თან ჯოხს მუხტი არ დაუკარგავს. ამას დამუხტვა გავლენით, ანუ ინდუქციით, ეწოდება.',
   },
@@ -85,7 +92,7 @@ export const experiments: Experiment[] = [
     question: 'რატომ არ აზიანებს ელვა მანქანაში მჯდომ ადამიანს?',
     items: [{ def: 'ball', x: -34, z: -4, q: 60 }, { def: 'ball', x: -8, z: 18, q: 0 }, { def: 'sensor', x: 6, z: -8 }, { def: 'cage', x: 36, z: 10, lift: true }],
     steps: [
-      { at: 1, text: 'ნეიტრალური ბურთულა დამუხტულს 8 cm-ზე ახლოს მიუახლოვეთ, მაგრამ არ შეახოთ.', why: 'ნეიტრალურ ბურთულაზე მინუსები დამუხტული ბურთულისკენ გადავიდა, პლუსები კი მოპირდაპირე მხარეს დარჩა. მათი საერთო მუხტი ისევ ნულია.', done: (v) => { const [a, b] = all(v, 'ball'); return !!a && !!b && far(a, b) < 9.5 && far(a, b) > 4.2 && Math.min(Math.abs(a.q), Math.abs(b.q)) < 1; } },
+      { at: 1, text: 'ნეიტრალური ბურთულა დამუხტულს 8 cm-ზე ახლოს მიუახლოვეთ, მაგრამ არ შეახოთ.', why: 'ნეიტრალურ ბურთულაზე მინუსები დამუხტული ბურთულისკენ გადავიდა, პლუსები კი მოპირდაპირე მხარეს დარჩა. მათი საერთო მუხტი ისევ ნულია.', slips: [{ when: (v) => all(v, 'ball').length > 1 && all(v, 'ball').every((b) => Math.abs(b.q) >= 1), text: 'ბურთულები ერთმანეთს შეეხო და მუხტი გაიყო. ამ ნაბიჯისთვის ერთი ბურთულა ნეიტრალური უნდა იყოს.', button: 'განმუხტვა და ისევ ცდა', fix: { 0: { x: -34, z: -4, q: 60 }, 1: { x: -8, z: 18, q: 0 } } }], done: (v) => { const [a, b] = all(v, 'ball'); return !!a && !!b && far(a, b) < 9.5 && far(a, b) > 4.2 && Math.min(Math.abs(a.q), Math.abs(b.q)) < 1; } },
       { at: 3, text: 'გალია სენსორის თავზე გადაიტანეთ და ბარათში „დაშვება“ დააჭირეთ.', why: 'სენსორის ჩვენება თითქმის განულდა. გალიის ელექტრონები ისე გადანაწილდა, რომ შიგნით გარე ველი გააბათილა.', done: (v) => inside(v, find(v, 'sensor')) },
       { at: 0, text: 'სენსორი გალიაში დატოვეთ და დამუხტული ბურთულის მუხტი 100 nC-მდე გაზარდეთ.', why: 'გარეთ ველი გაძლიერდა, შიგნით კი თითქმის არაფერი შეცვლილა. მანქანის ლითონის ძარაც ასევე იცავს ადამიანს.', done: (v) => inside(v, find(v, 'sensor')) && all(v, 'ball').some((b) => Math.abs(b.q) > 90) },
       { at: 3, text: 'გალია ასწიეთ, დამუხტული ბურთულის თავზე გადაიტანეთ და დაუშვით. სენსორი გარეთ უნდა დარჩეს.', why: 'სენსორი ველს კვლავ აჩვენებს. ბურთულამ გალიის შიგნითა მხარეს მინუსები მიიზიდა, გარეთა მხარეს კი იმდენივე პლუსი დარჩა. მაშასადამე, დაუმიწებელი გალია შიგნით მოთავსებული მუხტის ველს გარეთ უშვებს.', done: (v) => all(v, 'ball').some((b) => Math.abs(b.q) > 20 && inside(v, b)) && !inside(v, find(v, 'sensor')) },
@@ -196,10 +203,10 @@ export const experiments: Experiment[] = [
     question: 'რას აკეთებს ლითონი დამუხტულ ბურთულასთან ისეთს, რასაც იზოლატორი ვერ შეძლებს?',
     items: [{ def: 'ball', x: 0, z: 18, q: 70 }, { def: 'metal', x: -18, z: -8, q: 0 }, { def: 'plate', x: 20, z: -8, q: 0 }],
     steps: [
-      { at: 0, text: 'დამუხტული ბურთულა ლითონის ფირფიტას მიუახლოვეთ, მაგრამ არ შეახოთ.', why: 'ფირფიტაზე მინუსები ბურთულის პირდაპირ შეგროვდა, პლუსები კი კიდეებისკენ გადავიდა. ლითონში ელექტრონები თავისუფალია, ამიტომ ველი მათ წამსვე ადგილს უცვლის.', done: (v) => near(v, 'metal') < 11 && Math.abs(find(v, 'metal')?.q ?? 9) < 0.5 },
+      { at: 0, text: 'დამუხტული ბურთულა ლითონის ფირფიტას მიუახლოვეთ, მაგრამ არ შეახოთ.', why: 'ფირფიტაზე მინუსები ბურთულის პირდაპირ შეგროვდა, პლუსები კი კიდეებისკენ გადავიდა. ლითონში ელექტრონები თავისუფალია, ამიტომ ველი მათ წამსვე ადგილს უცვლის.', slips: [{ when: (v) => Math.abs(find(v, 'metal')?.q ?? 0) >= 0.5, text: 'ლითონის ფირფიტა დაიმუხტა. ამ ნაბიჯისთვის ის ნეიტრალური უნდა იყოს და ბურთულა არ უნდა შეეხოს.', button: 'განმუხტვა და ისევ ცდა', fix: { 0: { x: 0, z: 18, q: 70 }, 1: { q: 0, ground: undefined } } }], done: (v) => near(v, 'metal') < 11 && Math.abs(find(v, 'metal')?.q ?? 9) < 0.5 },
       { at: 2, text: 'ახლა ბურთულა იზოლატორის ფირფიტასთან მიიტანეთ.', why: 'აქ მუხტი არ გადანაწილდა: იზოლატორის ელექტრონები თავის ატომებს ვერ ტოვებს. ისინი მხოლოდ ოდნავ, ატომის შიგნით წაინაცვლებს, რასაც მაგიდაზე ვერ დავინახავთ.', done: (v) => near(v, 'plate') < 11 },
       { at: 1, text: 'ბურთულა ისევ ლითონთან მიიტანეთ, ფირფიტა აირჩიეთ და „თითის შეხება“ დააჭირეთ.', why: 'მიწიდან თითის გავლით ფირფიტაზე ელექტრონები ამოვიდა, რადგან მათ დადებითი ბურთულა იზიდავს.', done: (v) => { const m = find(v, 'metal'); return !!m?.ground && m.q < -8; } },
-      { at: 1, text: 'ბურთულა ადგილზე დატოვეთ და თითი მოაცილეთ. მხოლოდ ამის შემდეგ წაიღეთ ბურთულა შორს.', why: 'ელექტრონებს უკან დასაბრუნებელი გზა აღარ დარჩა. ფირფიტა უარყოფითად დაიმუხტა, თან ბურთულას მუხტი არ დაუკარგავს.', done: (v) => { const m = find(v, 'metal'); return !!m && !m.ground && m.q < -8 && near(v, 'metal') > 22; } },
+      { at: 1, text: 'ბურთულა ადგილზე დატოვეთ და თითი მოაცილეთ. მხოლოდ ამის შემდეგ წაიღეთ ბურთულა შორს.', why: 'ელექტრონებს უკან დასაბრუნებელი გზა აღარ დარჩა. ფირფიტა უარყოფითად დაიმუხტა, თან ბურთულას მუხტი არ დაუკარგავს.', slips: [{ when: (v) => { const m = find(v, 'metal'); return !!m && !m.ground && m.q >= -8; }, text: 'ფირფიტაზე უარყოფითი მუხტი აღარ არის. თითი მაშინ უნდა მოვაცილოთ, როცა ბურთულა ჯერ კიდევ ახლოსაა, და ბურთულა ფირფიტას არ უნდა შეეხოს.', button: 'ისევ ვცადოთ', fix: { 0: { x: 0, z: 18, q: 70 }, 1: { q: 0, ground: undefined } }, back: 2 }], done: (v) => { const m = find(v, 'metal'); return !!m && !m.ground && m.q < -8 && near(v, 'metal') > 22; } },
     ],
     result: 'ლითონში ელექტრონები თავისუფლად მოძრაობს, ამიტომ ველი მათ მაშინვე გადაანაწილებს და ლითონის დამუხტვა შეხების გარეშეც შეიძლება. იზოლატორში ელექტრონები თავის ატომებთან რჩება.',
   },
@@ -369,3 +376,7 @@ export const experiments: Experiment[] = [
   },
 ];
 export const open = (e: Experiment): LabProject => ({ ...emptyLab(), title: e.title, experiment: e.id, items: e.items.map((q, i) => ({ uuid: `${e.id}-${i}`, rot: 0, q: 0, ...q }) as LabItem), layers: { ...emptyLab().layers, forces: false, ...e.layers } });
+/** რა უშლის ხელს ახლანდელ ნაბიჯს. */
+export const slipOf = (e: Experiment | undefined, passed: number, v: View) => e?.steps[passed]?.slips?.find((s) => s.when(v));
+/** საგნების ახალი მდგომარეობა შეცდომის გასწორების შემდეგ. */
+export const mend = (e: Experiment, s: Slip, items: LabItem[]) => { let list = items; for (const [n, c] of Object.entries(s.fix)) { const q = list.find((o) => o.uuid === `${e.id}-${n}`); if (!q) continue; const next = { ...q, ...c }, others = list.filter((o) => o !== q), put = c.x === undefined ? next : (freePlace(next, others) ?? next); list = list.map((o) => (o === q ? put : o)); } return list; };

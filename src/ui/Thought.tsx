@@ -37,7 +37,7 @@ export interface Seat { id: string; n: number; x?: number; y?: number; wait?: nu
  * ღრუბელსა და ხუთკუნჭულას ერთად უძებნის ადგილს: რობოტი ღრუბლის გვერდით უნდა იდგეს და არც ერთი არ უნდა
  * ფარავდეს საგანს ან ბარათს. აბრუნებს წერტილს, სადაც რობოტი მივა.
  */
-export function hover(el: HTMLElement, [ax, ay]: [number, number], [W, H]: [number, number], size: number, points: Dot3[], boxes: Box[], memo: Seat, id: string, dt: number): [number, number] {
+export function hover(el: HTMLElement, [ax, ay]: [number, number], [W, H]: [number, number], size: number, points: Dot3[], boxes: Box[], memo: Seat, id: string, dt: number, /** საგანი ხელში უჭირავთ: უმიზეზოდ არ უნდა გადავადგილდეთ. */ calm = false): [number, number] {
   const w = el.offsetWidth, h = el.offsetHeight, fit = (x: number, y: number): [number, number] => [Math.max(10, Math.min(W - w - 10, x)), Math.max(10, Math.min(H - h - 10, y))], g = 46, r = size * 0.56, side = r + 10;
   const spots = [fit(ax - w - g, ay - h - g), fit(ax + g, ay - h - g), fit(ax - w / 2, ay - h - g * 1.5), fit(ax - w - g * 1.4, ay - h / 2), fit(ax + g * 1.4, ay - h / 2), fit(ax - w - g, ay + g), fit(ax + g, ay + g), fit(ax - w / 2, ay + g * 1.6), fit(0, 0), fit(size + 22, 0), fit(W, 0), fit(0, H), fit(size + 22, H), fit(W, H), fit(W - w - size - 32, H), fit((W - w) / 2, 0), fit((W - w) / 2, H)];
   const seats = ([x, y]: [number, number]): [number, number][] => [[x + w + side, y + h * 0.5], [x - side, y + h * 0.5], [x + w + side, y + r + 12], [x - side, y + r + 12], [x + w + side, y + h - r], [x - side, y + h - r], [x + w * 0.5, y + h + side + 4], [x + w * 0.5, y - side - 8], [x + w * 0.8, y + h + side + 4], [x + w * 0.2, y + h + side + 4]];
@@ -47,7 +47,9 @@ export function hover(el: HTMLElement, [ax, ay]: [number, number], [W, H]: [numb
     const own = n * 0.05 + Math.hypot(Math.max(x - ax, 0, ax - x - w), Math.max(y - ay, 0, ay - y - h)) / 260 + points.reduce((a, [px, py, c]) => a + (px > x - 8 && px < x + w + 8 && py > y - 8 && py < y + h + 8 ? c : 0), 0) + boxes.reduce((a, b) => a + (over([x, y, w, h], b) / (w * h)) * 9, 0);
     seats([x, y]).forEach(([u, v]) => { cost.push(own + load(u, v) + Math.hypot(u - ax, v - ay) / 420); where.push([u, v]); });
   });
-  const best = cost.indexOf(Math.min(...cost)); if (memo.id !== id || memo.n >= cost.length || cost[memo.n] > cost[best] + 0.9) { memo.id = id; memo.n = best; if (memo.x === undefined) [memo.x, memo.y] = spots[Math.floor(best / 10)]; }
+  // ახალი ადგილი ძველთან ახლოს უნდა იყოს: რობოტი განზე იწევს და მაგიდას არ გადაუფრენს
+  if (memo.x !== undefined) spots.forEach(([x, y], n) => { for (let k = 0; k < 10; k++) cost[n * 10 + k] += Math.hypot(x - memo.x!, y - memo.y!) / 420; });
+  const best = cost.indexOf(Math.min(...cost)), fresh = memo.id !== id; if (fresh && calm && memo.n < cost.length) memo.id = id; if (memo.id !== id || memo.n >= cost.length || cost[memo.n] > cost[best] + 1.5) { memo.id = id; memo.n = best; if (memo.x === undefined) [memo.x, memo.y] = spots[Math.floor(best / 10)]; }
   const [tx, ty] = spots[Math.floor(memo.n / 10)]; const ease = 1 - Math.exp(-dt * 11); memo.x! += (tx - memo.x!) * ease; memo.y! += (ty - memo.y!) * ease; if (Math.hypot(tx - memo.x!, ty - memo.y!) < 0.5) { memo.x = tx; memo.y = ty; }
   el.style.transform = `translate(${memo.x!.toFixed(1)}px,${memo.y!.toFixed(1)}px)`; const [u, v] = where[memo.n]; return [Math.max(r + 4, Math.min(W - r - 4, u)), Math.max(r + 8, Math.min(H - r * 1.3, v))];
 }

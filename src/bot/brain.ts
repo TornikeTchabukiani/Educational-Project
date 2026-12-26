@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { terms as glossary } from '../content/terms';
 import { titles } from '../content/titles';
-import { experiments, type View } from '../lab/experiments';
+import { experiments, slipOf, type View } from '../lab/experiments';
 import { labItems } from '../lab/items';
 import { knowledge, search, terms, type Found } from './knowledge';
 import { happening, sparkle } from './situations';
@@ -26,6 +26,7 @@ const early = (t: Table) => (p: Found['p']) => !!p.step && p.step.id === t.proje
 /** დახმარება ახლანდელ ნაბიჯზე: ჯერ სად და რით, ახსნა კი მხოლოდ სურვილისამებრ. */
 function stepHelp(t: Table): Answer | undefined {
   const e = experimentOf(t), s = e?.steps[t.passed]; if (!e || !s) return;
+  const slip = slipOf(e, t.passed, t); if (slip) return { kind: 'hint', body: `${slip.text} დახურეთ ეს ფანჯარა და დააჭირეთ ღილაკს „${slip.button}“.` };
   const at = s.at ?? 0, item = typeof at === 'number' ? (t.project.items.find((q) => q.uuid === `${e.id}-${at}`) ?? t.project.items[0]) : undefined, info = item && labItems[item.def], knobs = info?.params?.map((p) => `„${p.name}“`) ?? [];
   const where = at === 'book' ? 'ამ ნაბიჯისთვის რვეული დაგჭირდებათ. ის მაგიდის ქვემოთ იხსნება.' : at === 'show' ? 'ამ ნაბიჯისთვის ბარათი „რა გამოჩნდეს“ დაგჭირდებათ. ის მაგიდის მარჯვენა კუთხეშია.' : `ყურადღება საგანს „${info?.name ?? ''}“ მიაქციეთ.${knobs.length ? ` მას დააჭირეთ და გაიხსნება ბარათი, სადაც ${knobs.length > 1 ? `${knobs.slice(0, -1).slice(0, 3).join(', ')} და ${knobs[knobs.length - 1]}` : knobs[0]} იცვლება.` : ' საგანი თითით ან მაუსით გადააადგილეთ, დაჭერისას კი მისი ბარათი გაიხსნება.'}`;
   return { kind: 'hint', at: item?.uuid ?? (typeof at === 'string' ? at : undefined), body: `${s.text} ${where}`, next: { text: 'რა უნდა მოხდეს?', reply: () => ({ kind: 'hint', body: 'ჯერ თავად ივარაუდეთ, რას დაინახავთ. ცდა სწორედ ამისთვის არის საინტერესო. თუ მაინც გსურთ, ახსნას ახლავე გეტყვით.', next: { text: 'მაინც მითხარი', reply: () => ({ kind: 'answer', body: s.why, link: { page: e.article } }) } }) } };

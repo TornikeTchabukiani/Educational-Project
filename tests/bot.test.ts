@@ -6,7 +6,7 @@ import { shorten } from '../src/bot/text';
 import { georgian, stem } from '../src/bot/words';
 import { chapters } from '../src/content/chapters';
 import { mathChapters } from '../src/content/mathematics';
-import { experiments, open } from '../src/lab/experiments';
+import { experiments, mend, open, slipOf } from '../src/lab/experiments';
 import { labItems } from '../src/lab/items';
 import { still } from '../src/lab/motion';
 import { solve } from '../src/lab/physics';
@@ -41,4 +41,14 @@ describe('ხუთკუნჭულას პასუხები', () => {
   });
   it('ყოველ მდგომარეობაში 1–4 კითხვას გვთავაზობს და ყველას პასუხობს', async () => { for (const e of experiments) for (let passed = 0; passed <= e.steps.length; passed++) { const t = table(start(e.id), { passed }), list = offers(t); expect(list.length).toBeGreaterThan(0); expect(list.length).toBeLessThan(5); for (const o of list) expect((o.reply?.() ?? (await ask(o.ask, t))).kind, `${e.id}: ${o.ask}`).not.toBe('unknown'); } });
   it('პასუხის წყარო იცვლება (მომავალი ენობრივი მოდელისთვის)', async () => { setSource({ name: 'ცდა', answer: async ({ text, found }) => ({ kind: 'answer', body: `${text}|${found[0].p.page}` }) }); expect((await ask('რა არის ძაბვა?', table())).body).toBe('რა არის ძაბვა?|voltage'); setSource(local); });
+});
+
+describe('ცდა შემთხვევითი შეხების შემდეგ არ იჭედება', () => {
+  const view = (p: LabProject) => table(p), slips = experiments.flatMap((e) => e.steps.flatMap((s, n) => (s.slips ?? []).map((x) => ({ e, n, x }))));
+  const spoil: Record<string, Partial<LabProject['items'][number]>[]> = { electroscope: [{ q: -7 }, { ground: true, q: 0 }, { q: 0 }], influence: [{ q: 12 }, { q: 0 }], cage: [{ q: 30 }] };
+  it.each(slips.map((s) => [`${s.e.id} ${s.n + 1}: ${s.x.button}`, s] as const))('%s', (_, { e, n, x }) => {
+    const target = e.id === 'electroscope' ? 0 : 1, bad = spoil[e.id].map((c) => { const p = open(e); p.items[target] = { ...p.items[target], ...c }; return p; }).filter((p) => x.when(view(p))); expect(bad.length).toBeGreaterThan(0);
+    for (const p of bad) { const items = mend(e, x, p.items), v = view({ ...p, items }); if (x.back === undefined) expect(x.when(v)).toBe(false); expect(items).toHaveLength(p.items.length); }
+    expect(slipOf(e, x.back ?? n, view({ ...open(e), items: mend(e, x, bad[0].items) }))?.button).not.toBe(x.button);
+  });
 });
