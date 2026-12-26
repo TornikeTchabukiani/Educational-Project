@@ -1,3 +1,4 @@
+import { isRig, rigs } from './rigs';
 import { MAG, SIZE as S, TABLE, type LabItem, type LabProject } from './types';
 
 /** კულონის კანონის კოეფიციენტი, N·m²/C². */
@@ -189,6 +190,7 @@ export function shapes(q: LabItem, angles: Angles = {}): Shape[] {
   if (q.def === 'beam') return [one(11, false), one(11, true)];
   if (q.def === 'millikan') return [one(6.5, false), one(6.5, true)];
   if (q.def === 'pipe') return [one(4, false), one(2, true)];
+  if (isRig(q.def)) return [one(rigs[q.def].size - 1, false), one(rigs[q.def].size - 2, true)];
   // დაკიდებული ბურთულა თავად მოძრაობს, უძრავი მხოლოდ მისი საყრდენია
   if (q.def === 'pendulum') { const p = local(q, 0, -POLE), [dx, dz] = swingOf(angles, q.uuid), at: [number, number] = [q.x + dx, q.z + dz]; return [{ a: p, b: p, r: 3, high: false }, { a: p, b: p, r: 0.6, high: true }, { a: at, b: at, r: S.hung, high: true, soft: true }]; }
   if (q.def === 'bits') return [one(6, false)];
@@ -213,7 +215,7 @@ export function closest(p: Shape, q: Shape): [number, number, number] {
   return best[2] > 1e-9 ? [best[0] / best[2], best[1] / best[2], best[2]] : [1, 0, 0];
 }
 export function gap(a: LabItem, b: LabItem, high: boolean, angles: Angles = {}): number { let g = Infinity; for (const p of shapes(a, angles)) for (const q of shapes(b, angles)) if (p.high === high && q.high === high && (a.def !== 'pendulum' || p.soft || !isMetal(b)) && (b.def !== 'pendulum' || q.soft || !isMetal(a))) g = Math.min(g, closest(p, q)[2] - p.r - q.r); return g; }
-const inTable = (q: LabItem): LabItem => { const m = q.def === 'balance' ? 15.5 : q.def === 'bits' ? 6 : q.def === 'beam' ? 11 : q.def === 'cage' ? 9 : q.def === 'millikan' ? 7 : 3; return { ...q, x: Math.max(m - TABLE.w, Math.min(TABLE.w - m, q.x)), z: Math.max(m - TABLE.d, Math.min(TABLE.d - m, q.z)) }; };
+const inTable = (q: LabItem): LabItem => { const m = q.def === 'balance' ? 15.5 : q.def === 'bits' ? 6 : q.def === 'beam' ? 11 : q.def === 'cage' ? 9 : q.def === 'millikan' ? 7 : isRig(q.def) ? rigs[q.def].size : 3; return { ...q, x: Math.max(m - TABLE.w, Math.min(TABLE.w - m, q.x)), z: Math.max(m - TABLE.d, Math.min(TABLE.d - m, q.z)) }; };
 /** საგანი სხვა საგნებში არ გადის: შეხებისას ის ზედაპირზე რჩება. */
 export function place(item: LabItem, others: LabItem[]): LabItem {
   let q = inTable(item);

@@ -5,7 +5,11 @@ import type { LabItem, Layers } from '../lab/types';
 export type LabControl =
   | { k: 'param'; i: number; key: string }
   | { k: 'charge'; i: number; name: string; max: number }
-  | { k: 'head' | 'ground' | 'lift' | 'flip' | 'pass' | 'drop' | 'scope' | 'beam'; i: number };
+  | { /** ორი ფირფიტის დაშორება; j: მეორე ფირფიტა. */ k: 'gap'; i: number; j: number; min: number; max: number }
+  | { /** ორი ფირფიტის ტოლი და საპირისპირო მუხტი. */ k: 'pair'; i: number; j: number; max: number }
+  | { /** ხელსაწყოს ყველა პარამეტრი და ჩვენება. */ k: 'rig'; i: number; hide?: string[] }
+  | { k: 'charge0'; i: number; name: string; to: number }
+  | { k: 'gun' | 'clear' | 'head' | 'ground' | 'lift' | 'flip' | 'pass' | 'drop' | 'scope' | 'beam'; i: number };
 export interface LiveLabSpec { /** ლაბორატორიის მზა ცდა, რომელიც ღილაკით იხსნება. */ experiment: string; article: string; text: string; items: Partial<LabItem>[]; layers?: Partial<Layers>; flags?: Flag[]; controls: LabControl[] }
 
 /** სტატიებში ჩასმული ცდები. ერთ ცდას ერთი სტატია შეესაბამება, ერთ სტატიაში კი რამდენიმე ცდა შეიძლება იყოს. */
@@ -30,5 +34,39 @@ export const labs = {
     items: [{ def: 'coil', x: 8, z: 4 }, { def: 'magnet', x: -16, z: 4 }], controls: [{ k: 'pass', i: 0 }, { k: 'param', i: 0, key: 'turns' }] },
   pipe: { experiment: 'pipe', article: 'induction', text: 'ლენცის წესი მაგნიტის ვარდნაშიც ჩანს. მაგნიტი ჯერ პლასტმასის მილში ჩააგდე, შემდეგ კი სპილენძის მილში. სპილენძს მაგნიტი არ იზიდავს, თუმცა ვარდნისას მილის კედელში დენი აღიძვრება, რომლის ველი მაგნიტს ამუხრუჭებს.',
     items: [{ def: 'pipe', x: 0, z: 0, p: { stuff: 3 } }], controls: [{ k: 'drop', i: 0 }, { k: 'param', i: 0, key: 'stuff' }, { k: 'param', i: 0, key: 'wall' }] },
+  uniform: { experiment: 'uniform', article: 'field', text: 'ველი თვალით არ ჩანს, ნაწილაკის გზა კი გვიჩვენებს, საით და რამდენად ძლიერად მოქმედებს ის. ფირფიტებს შორის ჯერ ელექტრონი გაუშვი, შემდეგ კი პროტონი და მათი გზები შეადარე. სცადე, ნაწილაკი ფირფიტას არ შეეჯახოს.',
+    items: [{ def: 'plate', x: 0, z: -5, q: 6 }, { def: 'plate', x: 0, z: 5, q: -6 }, { def: 'particle', x: -18, z: 0, q: -1, speed: 20 }], flags: ['lines', 'signs'], controls: [{ k: 'gun', i: 2 }, { k: 'pair', i: 0, j: 1, max: 20 }] },
+  barrier: { experiment: 'barrier', article: 'work', text: 'პროტონი დადებითი ბურთულისკენ გაუშვი. ის გზაში ნელდება, რადგან მისი კინეტიკური ენერგია პოტენციურად გარდაიქმნება. დააკვირდი, სად ჩერდება პროტონი და როგორ იცვლება ეს ადგილი, თუ სიჩქარეს გაზრდი.',
+    items: [{ def: 'particle', x: -22, z: 0, q: 1, speed: 0.3 }, { def: 'ball', x: 14, z: 0, q: 10 }], flags: ['levels'], controls: [{ k: 'gun', i: 0 }, { k: 'charge', i: 1, name: 'ბურთულის მუხტი', max: 40 }] },
+  influence: { experiment: 'influence', article: 'materials', text: 'დამუხტული ბურთულა ჯერ ლითონის ფირფიტას მიუახლოვე, შემდეგ კი იზოლატორის ფირფიტას. ლითონში მუხტი გადანაწილდება, იზოლატორში კი ადგილზე რჩება. ლითონთან მიტანილი ბურთულა არ დაძრა და ფირფიტას თითი შეახე.',
+    items: [{ def: 'ball', x: 0, z: 14, q: 70 }, { def: 'metal', x: -15, z: -6, q: 0 }, { def: 'plate', x: 15, z: -6, q: 0 }], controls: [{ k: 'ground', i: 1 }, { k: 'charge', i: 0, name: 'ბურთულის მუხტი', max: 90 }] },
+  paper: { experiment: 'paper', article: 'dielectric', text: 'ჯოხი უკვე დამუხტულია, ქაღალდი კი ნეიტრალურია. ჯოხის ბოლო ნაგლეჯების თავზე მიიტანე და ნახე, რა მოხდება. შემდეგ ჯოხი განმუხტე.',
+    items: [{ def: 'ebonite', x: 28, z: -8, q: -45 }, { def: 'bits', x: -10, z: 6 }], controls: [{ k: 'clear', i: 0 }] },
+  shuttle: { experiment: 'shuttle', article: 'capacitor', text: 'დამუხტული ფირფიტები წყაროსთან აღარ არის მიერთებული, ამიტომ მუხტი მათზე რჩება. ბურთულას მცირე მუხტი მიანიჭე: ის ფირფიტებს შორის აქანავდება და ყოველ შეხებაზე მუხტის ნაწილს გადაიტანს. დააკვირდი, როგორ მცირდება ფირფიტების მუხტი.',
+    items: [{ def: 'metal', x: -5, z: 0, rot: 90, q: 60 }, { def: 'metal', x: 5, z: 0, rot: 90, q: -60 }, { def: 'pendulum', x: 0, z: 0, q: 0 }], controls: [{ k: 'charge0', i: 2, name: 'ბურთულის დამუხტვა', to: 10 }, { k: 'pair', i: 0, j: 1, max: 80 }] },
+  gap: { experiment: 'gap', article: 'capenergy', text: 'დამუხტული ფირფიტები წყაროსგან გათიშულია, ამიტომ მათი მუხტი უცვლელია. ფირფიტები ერთმანეთს დააშორე და დააკვირდი, როგორ იზრდება ძაბვა და ენერგია. ეს ენერგია იმ მუშაობიდან მოდის, რომელსაც მიზიდულობის დასაძლევად ასრულებ.',
+    items: [{ def: 'metal', x: 0, z: -2, q: 20 }, { def: 'metal', x: 0, z: 2, q: -20 }], layers: { forces: true }, flags: ['lines', 'forces'], controls: [{ k: 'gap', i: 0, j: 1, min: 2, max: 14 }, { k: 'pair', i: 0, j: 1, max: 60 }] },
+  motor: { experiment: 'motor', article: 'force', text: 'მაგნიტებს შორის დენიანი ჩარჩო დგას. კოლექტორის გარეშე ის მხოლოდ მობრუნდება და ჩერდება. კოლექტორი დაუყენე და ნახე, რა შეიცვლება, შემდეგ კი დენის მიმართულებაც შეცვალე.',
+    items: [{ def: 'frame', x: 0, z: 0, p: { mode: 0, ring: 2, current: 1 } }], controls: [{ k: 'rig', i: 0, hide: ['mode'] }] },
+  dynamo: { experiment: 'dynamo', article: 'ac', text: 'ცვლად ძაბვას სწორედ ასეთი ჩარჩო ქმნის, როცა მას მაგნიტებს შორის ვაბრუნებთ. ბრუნვის სიხშირე შეცვალე და დააკვირდი, როგორ იცვლება ეკრანზე რხევის სიხშირეცა და სიმაღლეც.',
+    items: [{ def: 'frame', x: 0, z: 0, p: { mode: 1, ring: 2, speed: 1 } }], controls: [{ k: 'rig', i: 0, hide: ['mode'] }] },
+  trafo: { experiment: 'trafo', article: 'transformer', text: 'მეორეული კოჭის ხვიების რაოდენობა შეცვალე და ძაბვას დააკვირდი. შემდეგ ცვლადი ძაბვის ნაცვლად მუდმივი ჩართე: მოკლე ბიძგის შემდეგ მეორეულ კოჭაში ძაბვა გაქრება.',
+    items: [{ def: 'trafo', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  emagnet: { experiment: 'emagnet', article: 'relay', text: 'კოჭის დენი გაზარდე და დაითვალე, რამდენ სამაგრს აწევს ელექტრომაგნიტი. შემდეგ დენი გამორთე. იგივე ფოლადის გულარით გაიმეორე და შეადარე, რომელი გულარი გამოდგება რელესთვის.',
+    items: [{ def: 'emagnet', x: 0, z: 0, p: { core: 1, current: 0 } }], controls: [{ k: 'rig', i: 0 }] },
+  supercon: { experiment: 'supercon', article: 'ferro', text: 'ფირფიტა თხევადი აზოტით გააცივე და შემდეგ დადე მაგნიტი: ის ჰაერში გაჩერდება. მეორედ მაგნიტი გაცივებამდე დადე სადებზე. ამ შემთხვევაში ფირფიტის გადმობრუნებასაც შეძლებ.',
+    items: [{ def: 'supercon', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  loop: { experiment: 'loop', article: 'ampere', text: 'სენსორს სადენის გარშემო წრე შემოავლე: ხელსაწყო B·Δl-ს მთელ გზაზე აჯამებს. სცადე სხვა რადიუსი, შემდეგ კი გვერდით სადენშიც ჩართე დენი. როდის იცვლება ჯამი?',
+    items: [{ def: 'loop', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  hallplate: { experiment: 'hallplate', article: 'hall', text: 'ველი და დენი შეცვალე და ჰოლის ძაბვას დააკვირდი. შემდეგ n ტიპის გერმანიუმი p ტიპისით შეცვალე: მუხტები იმავე კიდისკენ იხრება, ძაბვის ნიშანი კი იცვლება.',
+    items: [{ def: 'hallplate', x: 0, z: 0, p: { b: 200 } }], controls: [{ k: 'rig', i: 0 }] },
+  gas: { experiment: 'gas', article: 'levels', text: 'მილში აირი ანათებს, სპექტროსკოპი კი მის სინათლეს ცალკეულ ხაზებად შლის. სხვადასხვა აირი აირჩიე და შეადარე. ბოლოს უცნობი აირი ამოიცანი.',
+    items: [{ def: 'gas', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  hertz: { experiment: 'hertz', article: 'emwave', text: 'გადამცემი ჩართე: მიმღებ რგოლში ნაპერწკალი გაჩნდება, თუმცა სადენი მათ არ აკავშირებს. შემდეგ მიმღები მოაბრუნე და შუაში ლითონის ფურცელი დადგი.',
+    items: [{ def: 'hertz', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  reel: { experiment: 'reel', article: 'resistance', text: 'აქ ნამდვილი სადენის წინაღობას ომმეტრი ზომავს. ერთდროულად მხოლოდ ერთი რამ შეცვალე: ჯერ სიგრძე, შემდეგ დიამეტრი, მასალა და ტემპერატურა.',
+    items: [{ def: 'reel', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  lemon: { experiment: 'lemon', article: 'sources', text: 'ლიმონი ელექტროლიტია, ორი განსხვავებული ლითონი კი ელექტროდებია. ლითონების წყვილი შეცვალე და ძაბვა შეადარე. შემდეგ შუქდიოდი მიუერთე და გაარკვიე, რამდენი ლიმონი სჭირდება მის ანთებას.',
+    items: [{ def: 'lemon', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
 } satisfies Record<string, LiveLabSpec>;
 export type LiveLabId = keyof typeof labs;

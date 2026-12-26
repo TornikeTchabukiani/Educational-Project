@@ -1,4 +1,6 @@
-export type LabDef = 'ball' | 'pendulum' | 'metal' | 'plate' | 'bits' | 'particle' | 'ebonite' | 'glass' | 'wool' | 'silk' | 'electroscope' | 'balance' | 'sensor' | 'cage' | 'millikan' | 'magnet' | 'iron' | 'wire' | 'coil' | 'compass' | 'hall' | 'beam' | 'pipe';
+import type { RigDef } from './rigs';
+
+export type LabDef = RigDef | 'ball' | 'pendulum' | 'metal' | 'plate' | 'bits' | 'particle' | 'ebonite' | 'glass' | 'wool' | 'silk' | 'electroscope' | 'balance' | 'sensor' | 'cage' | 'millikan' | 'magnet' | 'iron' | 'wire' | 'coil' | 'compass' | 'hall' | 'beam' | 'pipe';
 /** მაგიდაზე დადგმული საგანი. ადგილი სანტიმეტრებშია, მუხტი ნანოკულონებში, კუთხე გრადუსებში. */
 export interface LabItem {
   uuid: string; def: LabDef; x: number; z: number; rot: number; q: number;
@@ -10,7 +12,7 @@ export interface LabItem {
 }
 /** დაფიქსირებული წერტილი პოტენციალით, კილოვოლტებში. */
 export interface Mark { x: number; z: number; v: number }
-export type RowKind = 'balance' | 'sensor' | 'hall' | 'coil' | 'beam' | 'millikan' | 'pipe';
+export type RowKind = 'balance' | 'sensor' | 'hall' | 'coil' | 'beam' | 'millikan' | 'pipe' | 'plates' | 'dynamo' | 'trafo' | 'lift' | 'hallu' | 'wirer';
 export interface Row { kind: RowKind; values: number[] }
 export interface Layers { signs: boolean; forces: boolean; lines: boolean; levels: boolean; map: boolean; /** მაგნიტური ველის წირები და რკინის ნაქლიბი. */ blines: boolean; filings: boolean; /** რამდენი ველის წირი გამოდის უდიდესი მუხტიდან. */ density: number; /** პოტენციალის ფერის სიმკვეთრე, 0-დან 1-მდე. */ strength: number }
 export interface LabProject { format: 'gonieri-lab'; version: 1; uuid: string; title: string; experiment?: string; items: LabItem[]; marks: Mark[]; rows: Row[]; layers: Layers }

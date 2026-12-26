@@ -1,3 +1,4 @@
+import * as R from '../src/lab/rigs';
 import { labs } from '../src/content/labs';
 import { experiments as allExperiments } from '../src/lab/experiments';
 import { labItems as info } from '../src/lab/items';
@@ -154,4 +155,16 @@ describe('სტატიებში ჩასმული ცდები', ()
     expect(Object.values(labs).map((l) => l.experiment).sort()).toEqual(allExperiments.map((e) => e.id).sort()); const pages = chapters.flatMap((c) => c.pages.map((p) => p.id));
     for (const l of Object.values(labs)) { expect(l.article).toBe(allExperiments.find((e) => e.id === l.experiment)!.article); expect(pages).toContain(l.article); for (const c of l.controls) { expect(l.items[c.i], l.experiment).toBeTruthy(); if (c.k === 'param') expect(info[l.items[c.i].def].params!.some((p) => p.key === c.key)).toBe(true); } }
   });
+});
+describe('დამოუკიდებელი ხელსაწყოები', () => {
+  const run = (def: R.RigDef, p: Record<string, number>, time: number, s = { ...R.rigs[def].init }) => { const q = { p } as any, get = R.paramOf(R.rigs[def], q); for (let t = 0; t < time; t += 0.02) R.rigs[def].step(get, s, 0.02); return s; }, act = (def: R.RigDef, n: number, s: R.RigState) => R.rigs[def].acts![n].run(R.paramOf(R.rigs[def], {}), s);
+  it('კოლექტორის გარეშე ჩარჩო ჩერდება, კოლექტორით კი ბრუნავს', () => { const a = run('frame', { mode: 0, ring: 2, current: 1.5 }, 8), b = run('frame', { mode: 0, ring: 1, current: 1.5 }, 8); expect(Math.abs(a.w)).toBeLessThan(0.05); expect(Math.abs(Math.sin(a.phi))).toBeLessThan(0.05); expect(b.w).toBeGreaterThan(8); expect(run('frame', { mode: 0, ring: 1, current: -1.5 }, 8).w).toBeLessThan(-8); expect(run('frame', { mode: 0, ring: 1, current: 3, b: 300 }, 8).w).toBeGreaterThan(24); });
+  it('გენერატორის ძაბვის პიკი NBSω-ს უდრის', () => { const s = run('frame', { mode: 1, speed: 2 }, 6), g = R.paramOf(R.rigs.frame, { p: { mode: 1, speed: 2 } }); expect(R.rigs.frame.row!(g, s)!.values[1]).toBeCloseTo(50 * 0.2 * 2e-3 * 4 * Math.PI * 1000, -1); });
+  it('ცირკულაცია მხოლოდ შიგა დენზეა დამოკიდებული', () => { const sum = (p: Record<string, number>) => { const s = { ...R.rigs.loop.init }; run('loop', p, 0.02, s); act('loop', 0, s); return run('loop', p, 6, s).sum / 1.25664; }; expect(sum({ r: 1, i1: 10, i2: 0 })).toBeCloseTo(10, 2); expect(sum({ r: 0, i1: 10, i2: 15 })).toBeCloseTo(10, 1); expect(sum({ r: 1, i1: 10, i2: 15 })).toBeCloseTo(10, 1); expect(sum({ r: 2, i1: 10, i2: -15 })).toBeCloseTo(-5, 1); });
+  it('ზეგამტარზე მაგნიტი ჰაერში ჩერდება, ჩაჭერილი კი გადმობრუნებულიც არ ვარდება', () => {
+    const s = { ...R.rigs.supercon.init }; act('supercon', 1, s); run('supercon', {}, 2, s); expect(s.y).toBe(0); act('supercon', 1, s); act('supercon', 0, s); run('supercon', {}, 6, s); expect(s.T).toBeLessThan(R.TC); act('supercon', 1, s); run('supercon', {}, 3, s); expect(s.y).toBeCloseTo(1.4, 1); expect(s.lev).toBeGreaterThan(0.6); act('supercon', 3, s); expect(s.place).toBe(0);
+    act('supercon', 0, s); run('supercon', {}, 20, s); act('supercon', 2, s); act('supercon', 0, s); run('supercon', {}, 6, s); act('supercon', 2, s); run('supercon', {}, 2, s); expect(s.trap).toBe(1); expect(s.y).toBeCloseTo(0.8, 1); act('supercon', 3, s); run('supercon', {}, 2, s); expect(s.hang).toBeGreaterThan(1); act('supercon', 0, s); run('supercon', {}, 20, s); expect(s.place).toBe(0);
+  });
+  it('რბილი რკინა სამაგრებს უშვებს, ფოლადი კი რამდენიმეს იჭერს', () => { const s = run('emagnet', { core: 1, current: 3 }, 4); expect(s.n).toBeGreaterThan(15); expect(run('emagnet', { core: 1, current: 0 }, 2, s).n).toBe(0); const f = run('emagnet', { core: 2, current: 3 }, 4); expect(run('emagnet', { core: 2, current: 0 }, 3, f).n).toBeGreaterThanOrEqual(2); });
+  it('წინაღობის, ჰოლის ძაბვისა და ლიმონის რიცხვები სწორია', () => { expect(R.wireR(3, 1, 0.3, 20)).toBeCloseTo(15.56, 1); expect(R.wireR(0, 1, 1, 200) / R.wireR(0, 1, 1, 20)).toBeCloseTo(1.702, 2); expect(R.hallU(0, 20, 300)).toBeCloseTo(-0.03745, 4); const c = (n: number) => R.cell(R.paramOf(R.rigs.lemon, { p: { a: 1, b: 3, count: n, load: 1 } })); expect(c(1).i).toBe(0); expect(c(2).i).toBeGreaterThan(2e-5); expect(c(3).i).toBeGreaterThan(c(2).i * 2); });
 });

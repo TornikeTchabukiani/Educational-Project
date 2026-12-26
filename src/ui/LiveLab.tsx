@@ -3,13 +3,14 @@ import { labs, type LabControl, type LiveLabId, type LiveLabSpec } from '../cont
 import { beam, beamPath, dropCharge, dropSpeed } from '../lab/devices';
 import { experiments, open } from '../lab/experiments';
 import { labItems, param } from '../lab/items';
-import { advance, pose, still } from '../lab/motion';
+import { advance, isElectron, launch, pose, still, topSpeed } from '../lab/motion';
 import { place, settle, solve, type Solved } from '../lab/physics';
 import { emptyLab, lab } from '../lab/store';
 import type { LabItem, LabProject } from '../lab/types';
 import { labelHeight, LabScene } from '../three/lab';
 import { captionOf, carry, FORCED, forcesOf, layerNames, Param, passMagnet, Slide, speeds, tesla } from './labParts';
 import { scrollKey } from './LiveBoard';
+import { RigPanel } from './RigPanel';
 import { Microscope } from './Microscope';
 
 const first = (id: string, s: LiveLabSpec): LabProject => ({ ...emptyLab(), items: s.items.map((q, i) => ({ uuid: `${id}-${i}`, rot: 0, q: 0, ...q }) as LabItem), layers: { ...emptyLab().layers, forces: false, ...s.layers } });
@@ -50,9 +51,17 @@ export function LiveLab({ id }: { id: LiveLabId }) {
   const control = (c: LabControl) => {
     const q = p.items[c.i]; if (!q) return null; const m = motion.current;
     if (c.k === 'param') { const x = labItems[q.def].params!.find((o) => o.key === c.key)!; return <Param x={x} value={param(q, c.key)} set={(v) => { if (q.def === 'pipe') delete m.falls[q.uuid]; edit(q, { p: { ...q.p, [c.key]: v } }); }} />; }
+    if (c.k === 'rig') return <>{labItems[q.def].params!.filter((x) => !c.hide?.includes(x.key) && (!x.when || x.when((k) => param(q, k)))).map((x) => <Param key={x.key} x={x} value={param(q, x.key)} set={(v) => edit(q, { p: { ...q.p, [x.key]: v } })} />)}<RigPanel q={q} motion={motion} patch={(n) => edit(q, { p: { ...q.p, ...n } })} wake={() => { dirty.current = true; tick((k) => k + 1); }} /></>;
     if (c.k === 'charge') return <Slide name={c.name} unit=" nC" min={-c.max} max={c.max} step={1} value={q.q} sign set={(v) => edit(q, { q: v })} />;
+    if (c.k === 'pair' || c.k === 'gap') {
+      const b = p.items[c.j]; if (c.k === 'pair') return <Slide name="ფირფიტების მუხტი, ±Q" unit=" nC" min={0} max={c.max} step={1} value={Math.abs(q.q)} set={(v) => change(p.items.map((o) => (o === q ? { ...q, q: v } : o === b ? { ...b, q: -v } : o)))} />;
+      const d = Math.abs(b.z - q.z), u = Math.abs((solved.current!.volts.get(q.uuid) ?? 0) - (solved.current!.volts.get(b.uuid) ?? 0)) / 1000; return <><Slide name="მანძილი ფირფიტებს შორის" unit=" cm" min={c.min} max={c.max} step={0.5} digits={1} value={d} set={(v) => change(p.items.map((o) => (o === q ? { ...q, z: -v / 2 } : o === b ? { ...b, z: v / 2 } : o)))} /><dl className="labreads"><div><dt>ძაბვა U</dt><dd>{u.toFixed(2)} kV</dd></div><div><dt>ენერგია QU/2</dt><dd>{((u * Math.abs(q.q)) / 2).toFixed(1)} µJ</dd></div></dl></>;
+    }
+    if (c.k === 'charge0') return <button className="wide" onClick={() => { delete m.swings[q.uuid]; edit(q, { q: c.to }); }}>{c.name}</button>;
+    if (c.k === 'clear') return <button className="wide" onClick={() => edit(q, { q: Math.abs(q.q) < 1 ? -45 : 0 })}>{Math.abs(q.q) < 1 ? 'ჯოხის ისევ დამუხტვა' : 'ჯოხის განმუხტვა'}</button>;
+    if (c.k === 'gun') { const e = isElectron(q); return <><div className="chips">{([[-1, 'ელექტრონი', 20], [1, 'პროტონი', 0.4]] as const).map(([v, t, speed]) => <button key={v} aria-pressed={e === v < 0} onClick={() => { delete m.flights[q.uuid]; edit(q, { q: v, speed }); }}>{t}</button>)}</div><Slide name="საწყისი სიჩქარე" unit="·10⁶ m/s" digits={e ? 0 : 2} min={0} max={topSpeed(q)} step={e ? 1 : 0.02} value={q.speed ?? 0} set={(speed) => edit(q, { speed })} /><button className="wide" onClick={() => { m.flights[q.uuid] = launch(q); dirty.current = true; }}>ნაწილაკის გაშვება</button></>; }
     if (c.k === 'head') return <Slide name="თავის შემობრუნება" unit="°" min={0} max={540} step={5} value={q.head ?? 0} set={(head) => edit(q, { head })} />;
-    if (c.k === 'ground') return <button className="wide" aria-pressed={!!q.ground} onClick={() => edit(q, { ground: q.ground ? undefined : true })}>{q.ground ? 'თითის მოცილება' : 'ელექტროსკოპზე თითის შეხება'}</button>;
+    if (c.k === 'ground') return <button className="wide" aria-pressed={!!q.ground} onClick={() => edit(q, { ground: q.ground ? undefined : true })}>{q.ground ? 'თითის მოცილება' : q.def === 'electroscope' ? 'ელექტროსკოპზე თითის შეხება' : 'ლითონის ფირფიტაზე თითის შეხება'}</button>;
     if (c.k === 'lift') return <button className="wide" onClick={() => { const others = p.items.filter((o) => o !== q); change(p.items.map((o) => (o === q ? (q.lift ? place({ ...q, lift: undefined }, others) : { ...q, lift: true }) : o))); }}>{q.lift ? 'გალიის დაშვება' : 'გალიის აწევა'}</button>;
     if (c.k === 'flip') return <button className="wide" onClick={() => { const others = p.items.filter((o) => o !== q); change(p.items.map((o) => (o === q ? place({ ...q, rot: (q.rot + 180) % 360 }, others) : o))); }}>მეორე მაგნიტის პოლუსების გაცვლა</button>;
     if (c.k === 'drop') { const f = m.falls[q.uuid], busy = !!f && !f.done; return <button className="wide" disabled={busy} onClick={() => { m.falls[q.uuid] = { t: 0, done: false }; dirty.current = true; }}>{busy ? `ვარდება: ${f.t.toFixed(1)} s` : 'მაგნიტის ჩაგდება'}</button>; }

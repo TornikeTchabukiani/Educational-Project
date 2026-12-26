@@ -1,6 +1,7 @@
 import { closest, fieldAt, forceOn, isInsulator, isMetal, K, local, restAngle, settle, shapes, solve, stepArm, type Angles, type Arm, type Shape } from './physics';
 import { fallTime, floatDrops, newDroplet, type Droplet } from './devices';
 import { flux, magnetics, par, slide, withEarth, type Magnetics } from './magnet';
+import { isRig, paramOf, rigs, type RigState } from './rigs';
 import { SIZE as S, TABLE, type LabItem } from './types';
 
 export interface Swing { x: number; z: number; vx: number; vz: number; touch: string[] }
@@ -10,8 +11,8 @@ export interface Flight { x: number; z: number; vx: number; vz: number; trail: [
 export interface Bit { mode: 'rest' | 'up' | 'stuck' | 'down'; t: number; x: number; y: number; z: number; from: [number, number, number]; to: [number, number, number]; on?: string; lx: number; lz: number; wait: number }
 /** კოჭა გალვანომეტრით: ნაკადი ერთ ხვიაში, ძაბვა ვოლტებში და მისი ბოლო პიკი. run: მაგნიტის ავტომატური გატარება. */
 export interface Induction { flux?: number; emf: number; peak: number; run?: { id: string; at: number; from: number; speed: number; done: boolean } }
-export interface Motion { arms: Record<string, Arm>; swings: Record<string, Swing>; flights: Record<string, Flight>; bits: Record<string, Bit[]>; /** კომპასის ისრები, გრადუსი. */ needles: Record<string, { angle: number; speed: number }>; coils: Record<string, Induction>; /** რამდენი წამია, რაც მაგნიტი მილში ვარდება. */ falls: Record<string, { t: number; done: boolean }>; oil: Record<string, { drops: Droplet[]; chosen?: number }> }
-export const still = (): Motion => ({ arms: {}, swings: {}, flights: {}, bits: {}, needles: {}, coils: {}, falls: {}, oil: {} });
+export interface Motion { arms: Record<string, Arm>; swings: Record<string, Swing>; flights: Record<string, Flight>; bits: Record<string, Bit[]>; /** კომპასის ისრები, გრადუსი. */ needles: Record<string, { angle: number; speed: number }>; coils: Record<string, Induction>; /** რამდენი წამია, რაც მაგნიტი მილში ვარდება. */ falls: Record<string, { t: number; done: boolean }>; oil: Record<string, { drops: Droplet[]; chosen?: number }>; /** დამოუკიდებელი ხელსაწყოების მდგომარეობა. */ rigs: Record<string, RigState> }
+export const still = (): Motion => ({ arms: {}, swings: {}, flights: {}, bits: {}, needles: {}, coils: {}, falls: {}, oil: {}, rigs: {} });
 export const pose = (m: Motion): Angles => ({ ...Object.fromEntries(Object.entries(m.arms).map(([k, a]) => [k, a.angle])), ...Object.fromEntries(Object.entries(m.swings).map(([k, s]): [string, [number, number]] => [k, [s.x, s.z]])) });
 
 /** დაკიდებული ბურთულის მასა, კგ. */
@@ -88,6 +89,7 @@ function magnetism(start: LabItem[], m: Motion, dt: number, held?: string): { it
     for (let i = 1; i <= n && go > 0; i++) { const f = put(r.at + (go * i) / n), e = (-par(c, 'turns', 300) * (f - f0) * r.speed) / (go / n); if (Math.abs(e) > Math.abs(m.coils[c.uuid].peak)) m.coils[c.uuid].peak = e; f0 = f; }
     r.at += r.speed * dt; const at = Math.min(PASS, r.at), [x, z] = local(c, at, 0); items = items.map((q) => (q.uuid === r.id ? { ...q, x, z } : q)); field = undefined; moving = true; if (r.at >= PASS) r.done = true; } }
   for (const q of items) {
+    if (isRig(q.def)) { const r = rigs[q.def], s = (m.rigs[q.uuid] ??= { ...r.init }); if (r.step(paramOf(r, q), s, dt)) moving = true; continue; }
     if (q.def === 'compass') {
       const n = (m.needles[q.uuid] ??= { angle: -90, speed: 0 }), [bx, bz] = withEarth(now(), q.x / 100, q.z / 100), b = Math.min(2e-3, Math.hypot(bx, bz)), to = Math.atan2(bz, bx); const k = Math.max(1, Math.ceil(dt / 0.004)), h = dt / k;
       for (let i = 0; i < k; i++) { const off = to - (n.angle * Math.PI) / 180; n.speed = (n.speed + 9e5 * b * Math.sin(off) * h) / (1 + 3.5 * h); n.angle += ((n.speed * h) * 180) / Math.PI; } if (Math.abs(n.speed) > 0.01 || Math.abs(Math.sin(to - (n.angle * Math.PI) / 180)) > 0.01) moving = true;
@@ -101,7 +103,7 @@ function magnetism(start: LabItem[], m: Motion, dt: number, held?: string): { it
 
 /** ყველა მოძრავი საგნის ერთი კადრი. contact: სასწორის ბურთულები, რომლებიც ერთმანეთს შეეხო. */
 export function advance(start: LabItem[], m: Motion, dt: number, dirty: boolean, held?: string): { items: LabItem[]; moving: boolean; contact?: string } {
-  let items = start, moving = false, contact: string | undefined; const has = new Set(items.map((q) => q.uuid)); for (const t of [m.arms, m.swings, m.flights, m.bits, m.needles, m.coils, m.falls, m.oil]) for (const k of Object.keys(t)) if (!has.has(k)) delete t[k];
+  let items = start, moving = false, contact: string | undefined; const has = new Set(items.map((q) => q.uuid)); for (const t of [m.arms, m.swings, m.flights, m.bits, m.needles, m.coils, m.falls, m.oil, m.rigs]) for (const k of Object.keys(t)) if (!has.has(k)) delete t[k];
   for (const q of items) if (q.def === 'balance') { const a = (m.arms[q.uuid] ??= { angle: restAngle, speed: 0 }), n = stepArm(q, items, a, dt); if (Math.abs(n.angle - a.angle) > 1e-3 || Math.abs(n.speed) > 1e-3) moving = true; m.arms[q.uuid] = { angle: n.angle, speed: n.speed }; if (n.contact) contact = q.uuid; }
   const hung = items.filter((q) => q.def === 'pendulum').map((q) => q.uuid);
   if (hung.length) { const n = Math.min(6, Math.max(1, Math.round(dt / STEP))); for (const id of hung) { const s = m.swings[id]; if (s && !dirty && !s.vx && !s.vz) continue; let live = false; for (let i = 0; i < n; i++) { const r = swing(items.find((q) => q.uuid === id)!, items, m, Math.min(STEP * 1.5, dt / n)); items = r.items; live = r.moving; } const w = m.swings[id]; if (live) moving = true; else { w.vx = 0; w.vz = 0; } } }

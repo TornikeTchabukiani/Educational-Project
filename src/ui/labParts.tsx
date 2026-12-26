@@ -4,6 +4,7 @@ import { param } from '../lab/items';
 import { bAt, magnetics, mForce } from '../lab/magnet';
 import { PASS, speedOf, type Motion } from '../lab/motion';
 import { armReading, forceOn, leafAngle, place, restAngle, sense, settle, type Angles, type Solved } from '../lab/physics';
+import { isRig, paramOf, rigs } from '../lab/rigs';
 import type { LabDef, LabItem, LabProject } from '../lab/types';
 
 /* ლაბორატორიისა და სტატიაში ჩასმული ცდის საერთო ნაწილი. */
@@ -37,6 +38,7 @@ export function passMagnet(items: LabItem[], coil: LabItem, magnet: LabItem, spe
 }
 /** საგნის ჩვენება მაგიდის თავზე. */
 export function captionOf(q: LabItem, project: LabProject, solved: Solved, motion: Motion, forces: Map<string, [number, number]>): string | undefined {
+  if (isRig(q.def)) { const r = rigs[q.def]; return r.caption?.(paramOf(r, q), motion.rigs[q.uuid] ?? r.init); }
   if (q.def === 'sensor') { const m = sense(project, solved.sources, q); return `E = ${plain(m.e, 1)} kV/m, V = ${plain(m.v, 2)} kV`; }
   if (q.def === 'electroscope') return `${leafAngle(solved.leaves.get(q.uuid) ?? 0).toFixed(0)}°`; if (q.def === 'balance') { const m = readArm(q, motion); return m.contact ? undefined : `r = ${m.r.toFixed(2)} cm, F = ${m.force.toFixed(2)} mN`; }
   if (q.def === 'particle') { const f = motion.flights[q.uuid]; return f ? `v = ${speedText(speedOf(q, f))}` : undefined; } if (q.def === 'bits' || q.def === 'compass' || q.def === 'beam' || q.def === 'millikan' || (q.def === 'coil' && param(q, 'mode') === 1)) return undefined;
