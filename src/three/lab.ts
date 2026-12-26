@@ -10,6 +10,7 @@ import { MAG, SIZE as S, TABLE as T, type LabDef, type LabItem, type LabProject 
 import { ball, box, brass, cyl, dark, mesh, metal, plastic, std } from './kit';
 import { dispose, outline } from './parts';
 import { makeRig } from './rigs';
+import type { Bot } from './bot';
 import { lights } from './scene';
 
 const Y0 = T.y, PLUS = '#d8261c', MINUS = '#2463b5';
@@ -169,8 +170,9 @@ export class LabScene {
     this.scene.add(floor, slab, top, this.items, this.signBox, this.arrowBox, this.field, this.marks, this.ghostBox);
     this.controls = new OrbitControls(this.camera, this.canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.05, minDistance: 30, maxDistance: 700 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('angle');
-    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); });
+    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); if (this.bot) { this.bot.update(dt); this.bot.render(this.renderer, host.clientWidth, host.clientHeight); } });
   }
+  /** ხუთკუნჭულა მხოლოდ ლაბორატორიის გვერდზეა. */ bot?: Bot;
   /** სტატიაში ცდა ეკრანს მიღმა არ იხატება. */ paused = false;
   private framed = 1; private side = 0;
   /** მარჯვნივ დაკავებული ზოლის სიგანე პიქსელებში: მაგიდა დარჩენილ ადგილას თავსდება. */
@@ -301,7 +303,7 @@ export class LabScene {
   /** წერტილის ადგილი ეკრანზე, კანვასის კუთხიდან პიქსელებში. */
   screen(x: number, y: number, z: number): [number, number] { const v = new THREE.Vector3(x, y, z).project(this.camera); return [((v.x + 1) / 2) * this.host.clientWidth, ((1 - v.y) / 2) * this.host.clientHeight]; }
   private resize() { const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return; const changed = w / h < this.framed - 0.12 || w / h > this.framed * 1.7; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.shift(); this.camera.updateProjectionMatrix(); if (changed) this.view(this.mode); }
-  dispose() { clearTimeout(this.fieldTimer); this.renderer.setAnimationLoop(null); this.ro.disconnect(); this.controls.dispose(); dispose(this.scene); this.plus.dispose(); this.minus.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); this.canvas.remove(); }
+  dispose() { this.bot?.dispose(); clearTimeout(this.fieldTimer); this.renderer.setAnimationLoop(null); this.ro.disconnect(); this.controls.dispose(); dispose(this.scene); this.plus.dispose(); this.minus.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); this.canvas.remove(); }
 }
 /** ქაღალდის ნაგლეჯები ერთი თეფშისთვის. */
 function paperMesh(n: number) { const o = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.35, 0.95).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: THREE.DoubleSide }), n); o.castShadow = true; o.frustumCulled = false; const c = ['#ffffff', '#fbe3a4', '#bfe0f7', '#f7c6c0']; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(c[i % 4])); return o; }

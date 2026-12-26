@@ -10,9 +10,10 @@ function cloud(w: number, h: number): string {
   return `${pts.map(([x, y], i) => { const [u, v] = pts[(i + 1) % k], q = Math.hypot(u - x, v - y) * 0.58; return `${i ? '' : `M${x.toFixed(1)} ${y.toFixed(1)}`}A${q.toFixed(1)} ${q.toFixed(1)} 0 0 1 ${u.toFixed(1)} ${v.toFixed(1)}`; }).join('')}Z`;
 }
 
+export type Tone = 'hello' | 'why' | 'step' | 'note' | 'chat';
 export interface ThoughtBox { box: RefObject<HTMLDivElement | null>; dots: RefObject<HTMLDivElement | null> }
-/** ლაბორატორიის აზრი: ღრუბელი, რომელიც სცენის შესაბამის ადგილას ჩნდება. ადგილს ყოველ კადრში Lab ირჩევს (hover). */
-export function Thought({ id, tone, children, small, toggle, box, dots }: ThoughtBox & { id: string; tone: 'hello' | 'why' | 'step' | 'note'; children: ReactNode; /** აკეცილი აზრი. */ small: boolean; toggle: () => void }) {
+/** ხუთკუნჭულას აზრი: ღრუბელი, რომელიც მის თავთან ჩნდება. ადგილს ყოველ კადრში Lab ირჩევს (hover). */
+export function Thought({ id, tone, children, small, toggle, box, dots }: ThoughtBox & { id: string; tone: Tone; children: ReactNode; /** აკეცილი აზრი. */ small: boolean; toggle: () => void }) {
   const [size, setSize] = useState<[number, number]>([260, 110]), body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { const el = body.current!; const look = () => setSize((s) => (s[0] === el.offsetWidth && s[1] === el.offsetHeight ? s : [el.offsetWidth, el.offsetHeight])); look(); const ro = new ResizeObserver(look); ro.observe(el); return () => ro.disconnect(); }, [id, small]);
   return (
@@ -20,7 +21,7 @@ export function Thought({ id, tone, children, small, toggle, box, dots }: Though
       <div className="thoughtdots" ref={dots} aria-hidden="true"><i /><i /><i /></div>
       <div className="thought" data-tone={tone} ref={box}><div className="thoughtpop" key={`${id}${small}`}>
         <svg width={size[0]} height={size[1]} aria-hidden="true"><path d={cloud(size[0], size[1])} /></svg>
-        <div className={small ? 'thoughtbody small' : 'thoughtbody'} ref={body} role="status">
+        <div className={small ? 'thoughtbody small' : 'thoughtbody'} ref={body} role={tone === 'chat' ? 'dialog' : 'status'} aria-label={tone === 'chat' ? 'საუბარი ხუთკუნჭულასთან' : undefined}>
           {small ? <button aria-label="აზრის ჩვენება" title="აზრის ჩვენება" onClick={toggle}>• • •</button> : <>{children}<button className="x" aria-label="აზრის დამალვა" title="დამალვა" onClick={toggle}>×</button></>}
         </div>
       </div></div>
@@ -30,22 +31,46 @@ export function Thought({ id, tone, children, small, toggle, box, dots }: Though
 
 type Box = [x: number, y: number, w: number, h: number];
 const over = (a: Box, b: Box) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
-/** ღრუბელს იმ ადგილას სვამს, სადაც ის ყველაზე ნაკლებ საგანსა და ბარათს ფარავს; პატარა წრეები საგნისკენ მიემართება. */
-export function hover(el: HTMLElement, dots: HTMLElement | null, [ax, ay]: [number, number], [W, H]: [number, number], points: [number, number, number][], boxes: Box[], memo: { id: string; n: number; x?: number; y?: number }, id: string) {
-  const w = el.offsetWidth, h = el.offsetHeight, fit = (x: number, y: number): [number, number] => [Math.max(10, Math.min(W - w - 10, x)), Math.max(10, Math.min(H - h - 10, y))], g = 46;
-  const spots = [fit(ax - w - g, ay - h - g), fit(ax + g, ay - h - g), fit(ax - w / 2, ay - h - g * 1.5), fit(ax - w - g * 1.4, ay - h / 2), fit(ax + g * 1.4, ay - h / 2), fit(ax - w - g, ay + g), fit(ax + g, ay + g), fit(ax - w / 2, ay + g * 1.6), fit(0, 0), fit(W, 0), fit(0, H), fit(W, H), fit((W - w) / 2, 0), fit((W - w) / 2, H)];
-  const cost = spots.map(([x, y], n) => n * 0.05 + Math.hypot(Math.max(x - ax, 0, ax - x - w), Math.max(y - ay, 0, ay - y - h)) / 260 + points.reduce((a, [px, py, c]) => a + (px > x - 8 && px < x + w + 8 && py > y - 8 && py < y + h + 8 ? c : 0), 0) + boxes.reduce((a, b) => a + (over([x, y, w, h], b) / (w * h)) * 9, 0));
-  const best = cost.indexOf(Math.min(...cost)); if (memo.id !== id || cost[memo.n] > cost[best] + 0.9) { memo.id = id; memo.n = best; if (memo.x === undefined) [memo.x, memo.y] = spots[best]; }
-  const [tx, ty] = spots[memo.n]; memo.x! += (tx - memo.x!) * 0.18; memo.y! += (ty - memo.y!) * 0.18; if (Math.hypot(tx - memo.x!, ty - memo.y!) < 0.5) { memo.x = tx; memo.y = ty; } const x = memo.x!, y = memo.y!; el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-  if (!dots) return; const cx = Math.max(x + 30, Math.min(x + w - 30, ax)), cy = Math.max(y + 8, Math.min(y + h - 8, ay)), gap = Math.hypot(ax - cx, ay - cy), show = gap > 26, ux = (ax - cx) / (gap || 1), uy = (ay - cy) / (gap || 1), far = Math.min(gap - 6, 120);
-  [...dots.children].forEach((d, i) => { const s = [15, 10, 6][i], k = [0.2, 0.56, 0.9][i] * far + 6; (d as HTMLElement).style.cssText = `width:${s}px;height:${s}px;opacity:${show ? 1 : 0};transform:translate(${(cx + ux * k - s / 2).toFixed(1)}px,${(cy + uy * k - s / 2).toFixed(1)}px)`; });
+type Dot3 = [x: number, y: number, cost: number];
+export interface Seat { id: string; n: number; x?: number; y?: number; wait?: number }
+/**
+ * ღრუბელსა და ხუთკუნჭულას ერთად უძებნის ადგილს: რობოტი ღრუბლის გვერდით უნდა იდგეს და არც ერთი არ უნდა
+ * ფარავდეს საგანს ან ბარათს. აბრუნებს წერტილს, სადაც რობოტი მივა.
+ */
+export function hover(el: HTMLElement, [ax, ay]: [number, number], [W, H]: [number, number], size: number, points: Dot3[], boxes: Box[], memo: Seat, id: string, dt: number): [number, number] {
+  const w = el.offsetWidth, h = el.offsetHeight, fit = (x: number, y: number): [number, number] => [Math.max(10, Math.min(W - w - 10, x)), Math.max(10, Math.min(H - h - 10, y))], g = 46, r = size * 0.56, side = r + 10;
+  const spots = [fit(ax - w - g, ay - h - g), fit(ax + g, ay - h - g), fit(ax - w / 2, ay - h - g * 1.5), fit(ax - w - g * 1.4, ay - h / 2), fit(ax + g * 1.4, ay - h / 2), fit(ax - w - g, ay + g), fit(ax + g, ay + g), fit(ax - w / 2, ay + g * 1.6), fit(0, 0), fit(size + 22, 0), fit(W, 0), fit(0, H), fit(size + 22, H), fit(W, H), fit(W - w - size - 32, H), fit((W - w) / 2, 0), fit((W - w) / 2, H)];
+  const seats = ([x, y]: [number, number]): [number, number][] => [[x + w + side, y + h * 0.5], [x - side, y + h * 0.5], [x + w + side, y + r + 12], [x - side, y + r + 12], [x + w + side, y + h - r], [x - side, y + h - r], [x + w * 0.5, y + h + side + 4], [x + w * 0.5, y - side - 8], [x + w * 0.8, y + h + side + 4], [x + w * 0.2, y + h + side + 4]];
+  const load = (x: number, y: number) => points.reduce((a, [px, py, c]) => a + Math.max(0, 1 - Math.hypot(px - x, py - y) / (r + 30)) * c * 1.5, 0) + boxes.reduce((a, b) => a + (over([x - r, y - r, 2 * r, 2.3 * r], b) / (4 * r * r)) * 9, 0) + (Math.max(0, r + 4 - x, x + r + 4 - W) + Math.max(0, r + 8 - y, y + r * 1.3 - H)) / 8;
+  const cost: number[] = [], where: [number, number][] = [];
+  spots.forEach(([x, y], n) => {
+    const own = n * 0.05 + Math.hypot(Math.max(x - ax, 0, ax - x - w), Math.max(y - ay, 0, ay - y - h)) / 260 + points.reduce((a, [px, py, c]) => a + (px > x - 8 && px < x + w + 8 && py > y - 8 && py < y + h + 8 ? c : 0), 0) + boxes.reduce((a, b) => a + (over([x, y, w, h], b) / (w * h)) * 9, 0);
+    seats([x, y]).forEach(([u, v]) => { cost.push(own + load(u, v) + Math.hypot(u - ax, v - ay) / 420); where.push([u, v]); });
+  });
+  const best = cost.indexOf(Math.min(...cost)); if (memo.id !== id || memo.n >= cost.length || cost[memo.n] > cost[best] + 0.9) { memo.id = id; memo.n = best; if (memo.x === undefined) [memo.x, memo.y] = spots[Math.floor(best / 10)]; }
+  const [tx, ty] = spots[Math.floor(memo.n / 10)]; const ease = 1 - Math.exp(-dt * 11); memo.x! += (tx - memo.x!) * ease; memo.y! += (ty - memo.y!) * ease; if (Math.hypot(tx - memo.x!, ty - memo.y!) < 0.5) { memo.x = tx; memo.y = ty; }
+  el.style.transform = `translate(${memo.x!.toFixed(1)}px,${memo.y!.toFixed(1)}px)`; const [u, v] = where[memo.n]; return [Math.max(r + 4, Math.min(W - r - 4, u)), Math.max(r + 8, Math.min(H - r * 1.3, v))];
+}
+/** პატარა წრეები ღრუბლიდან რობოტის თავისკენ; სახეს არ ფარავს. */
+export function trail(el: HTMLElement, dots: HTMLElement, memo: Seat, head: [number, number], size: number) {
+  const x = memo.x!, y = memo.y!, w = el.offsetWidth, h = el.offsetHeight, [ax, ay] = head, cx = Math.max(x + 16, Math.min(x + w - 16, ax)), cy = Math.max(y + 14, Math.min(y + h - 14, ay)), d = Math.hypot(ax - cx, ay - cy) || 1, ux = (ax - cx) / d, uy = (ay - cy) / d, from = 16, far = d - size * 0.5 - from;
+  [...dots.children].forEach((o, i) => { const s = [12, 8, 5][i], k = from + [0.12, 0.55, 0.92][i] * Math.max(far, 8); (o as HTMLElement).style.cssText = `width:${s}px;height:${s}px;opacity:${far > 2 ? 1 : 0};transform:translate(${(cx + ux * k - s / 2).toFixed(1)}px,${(cy + uy * k - s / 2).toFixed(1)}px)`; });
 }
 
 const day = () => { const h = new Date().getHours(); return h < 5 ? 'გამარჯობა, ღამის მკვლევარო!' : h < 12 ? 'დილა მშვიდობისა!' : h < 18 ? 'გამარჯობა!' : 'საღამო მშვიდობისა!'; };
 const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
-/** მისალმებები: ლაბორატორია თავად ფიქრობს და ხუმრობს. */
+/** პირველ შეხვედრაზე ხუთკუნჭულა თავს წარადგენს, შემდეგ კი მოკლედ ესალმება და ხუმრობს. */
+const met = () => { try { const was = localStorage.getItem('gonieri.bot.met'); localStorage.setItem('gonieri.bot.met', '1'); return !!was; } catch { return true; } };
+const ME = 'მე ხუთკუნჭულა ვარ, ამ ლაბორატორიის რობოტი. რამე თუ გაინტერესებთ, დამაჭირეთ და მკითხეთ.';
 export const greetings = {
-  empty: () => `${day()} ${pick(['ელექტრონების თვლა ვცადე და ავირიე. მოდით, რამე უფრო საინტერესო გავაკეთოთ!', 'მაგიდა სუფთაა, იდეები კი უამრავი მაქვს. საიდან დავიწყოთ?', 'სწორედ თქვენზე ვფიქრობდი. დღეს რა აღმოვაჩინოთ?', 'ჩემს ატომებს თქვენი მოსვლა გაუხარდათ. რომელ ცდას ჩავატარებთ?'])}`,
-  ask: () => `${day()} ${pick(['ერთი კითხვა მოსვენებას არ მაძლევს:', 'ამაზე მთელი დღეა ვფიქრობ:', 'თქვენს მოლოდინში საინტერესო კითხვა გამიჩნდა:'])}`,
+  empty: () => (met() ? `${day()} ${pick(['ელექტრონების თვლა ვცადე და ავირიე. მოდით, რამე უფრო საინტერესო გავაკეთოთ!', 'მაგიდა სუფთაა, იდეები კი უამრავი მაქვს. საიდან დავიწყოთ?', 'სწორედ თქვენზე ვფიქრობდი. დღეს რა აღმოვაჩინოთ?', 'ანტენა გავაპრიალე და მზად ვარ. რომელ ცდას ჩავატარებთ?'])}` : `${day()} ${ME} რომელი ცდით დავიწყოთ?`),
+  ask: () => (met() ? `${day()} ${pick(['ერთი კითხვა მოსვენებას არ მაძლევს:', 'ამაზე მთელი დღეა ვფიქრობ:', 'თქვენს მოლოდინში საინტერესო კითხვა გამიჩნდა:'])}` : `${day()} ${ME} ახლა კი ერთი კითხვა მაქვს:`),
   back: () => `${day()} ${pick(['კარგია, რომ დაბრუნდით. მაგიდა ისე დაგახვედრეთ, როგორც დატოვეთ.', 'უთქვენოდ აქ არაფერი შეცვლილა, მუხტებიც კი შევინახე. გავაგრძელოთ!'])}`,
 };
+
+/** როცა ხუთკუნჭულას სათქმელი არაფერი აქვს, თავისუფალ კუთხეში დგას. */
+export function corner([W, H]: [number, number], size: number, points: Dot3[], boxes: Box[], memo: Seat): [number, number] {
+  const r = size * 0.62, spots: [number, number][] = [[r + 6, H - r - 12], [r + 6, r + 10], [r + 6, H * 0.55], [W - r - 6, H - r - 12], [W * 0.33, H - r - 12], [W * 0.33, r + 10]];
+  const cost = spots.map(([x, y], n) => n * 0.25 + points.reduce((a, [px, py, c]) => a + Math.max(0, 1 - Math.hypot(px - x, py - y) / (r + 34)) * c * 1.6, 0) + boxes.reduce((a, b) => a + (over([x - r, y - r, 2 * r, 2.2 * r], b) / (4 * r * r)) * 9, 0));
+  const best = cost.indexOf(Math.min(...cost)); if (memo.n >= spots.length || cost[memo.n] > cost[best] + 0.55) memo.n = best; return spots[memo.n];
+}
