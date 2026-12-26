@@ -2,10 +2,12 @@ import { useRef } from 'react';
 import type { LabParam } from '../lab/items';
 import { param } from '../lab/items';
 import { bAt, magnetics, mForce } from '../lab/magnet';
-import { PASS, speedOf, type Motion } from '../lab/motion';
-import { armReading, forceOn, leafAngle, place, restAngle, sense, settle, type Angles, type Solved } from '../lab/physics';
+import { speedOf, type Motion } from '../lab/motion';
+import { armReading, forceOn, leafAngle, restAngle, sense, type Solved } from '../lab/physics';
 import { isRig, paramOf, rigs } from '../lab/rigs';
 import type { LabDef, LabItem, LabProject } from '../lab/types';
+
+export { carry, passMagnet } from '../lab/bench';
 
 /* ლაბორატორიისა და სტატიაში ჩასმული ცდის საერთო ნაწილი. */
 export const signed = (v: number, d = 1) => { const s = Math.abs(v) < 0.5 * 10 ** -d ? '0' : Math.abs(v).toFixed(d).replace(/\.0+$/, ''); return s === '0' ? s : `${v > 0 ? '+' : '−'}${s}`; };
@@ -24,17 +26,6 @@ export const readArm = (q: LabItem, m: Motion) => armReading(q, m.arms[q.uuid]?.
 export function forcesOf(p: LabProject, solved: Solved) {
   const field = p.items.some((q) => PUSHED.has(q.def)) ? magnetics(p.items) : undefined;
   return new Map(p.items.filter((q) => (p.layers.forces && FORCED.has(q.def)) || PUSHED.has(q.def)).map((q): [string, [number, number]] => { if (!PUSHED.has(q.def)) return [q.uuid, forceOn(solved.sources, q.uuid)]; const f = mForce(field!, q); return [q.uuid, [f.x, f.z]]; }));
-}
-/** საგანი მიზნამდე მცირე ნაბიჯებით მიდის, რომ სხვა საგანს არ გადაახტეს და ხახუნის გზაც სწორად დაითვალოს. */
-export function carry(items: LabItem[], id: string, x: number, z: number, angles: Angles): LabItem[] {
-  const q0 = items.find((o) => o.uuid === id); if (!q0) return items; const n = Math.max(1, Math.min(30, Math.ceil(Math.hypot(x - q0.x, z - q0.z) / 1.2)));
-  for (let i = 0; i < n; i++) { const q = items.find((o) => o.uuid === id)!, k = 1 / (n - i), next = place({ ...q, x: q.x + (x - q.x) * k, z: q.z + (z - q.z) * k }, items.filter((o) => o !== q)); if (Math.hypot(next.x - q.x, next.z - q.z) < 1e-4) break; items = settle(items, items.map((o) => (o === q ? next : o)), angles); }
-  return items;
-}
-/** მაგნიტი კოჭის ღერძზე დგება და მუდმივი სიჩქარით გადის მასში. */
-export function passMagnet(items: LabItem[], coil: LabItem, magnet: LabItem, speed: number, m: Motion): LabItem[] {
-  const a = (coil.rot * Math.PI) / 180; m.coils[coil.uuid] = { emf: 0, peak: 0, run: { id: magnet.uuid, at: -PASS, from: -PASS, speed, done: false } };
-  return items.map((q) => (q.uuid === magnet.uuid ? { ...q, x: coil.x - PASS * Math.cos(a), z: coil.z - PASS * Math.sin(a), rot: coil.rot } : q));
 }
 /** საგნის ჩვენება მაგიდის თავზე. */
 export function captionOf(q: LabItem, project: LabProject, solved: Solved, motion: Motion, forces: Map<string, [number, number]>): string | undefined {

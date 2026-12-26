@@ -149,3 +149,4 @@ main:has(.reading){max-width:1400px}.reading{--text:720px;--wide:1060px}.page{mi
 .thoughtbody:has(.botchat){padding:28px 34px 26px 34px}.thoughtbody:has(.botchat)>.x{top:20px;right:26px}
 .labobj[data-chat]{display:none}
 .lab .stage{user-select:none;-webkit-user-select:none}
+.thought{z-index:5}.labsteps{z-index:7}

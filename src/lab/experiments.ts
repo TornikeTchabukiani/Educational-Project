@@ -10,7 +10,7 @@ export interface View { project: LabProject; solved: Solved; motion: Motion; /**
 export interface Step { /** რა უნდა გაკეთდეს. */ text: string; /** რას ნიშნავს ის, რაც დავინახეთ. */ why: string; done: (v: View) => boolean; /** სად გაჩნდეს მითითება: საგნის ნომერი ცდის სიაში, რვეული ან „რა გამოჩნდეს“ ბარათი. */ at?: number | 'book' | 'show'; /** მდგომარეობა, საიდანაც ნაბიჯი ვეღარ შესრულდება. */ slips?: Slip[] }
 /** შემთხვევითი შეხების შემდეგ ცდა არ უნდა გაიჭედოს: ხუთკუნჭულა ამბობს, რა მოხდა, და ღილაკით საგნებს აბრუნებს. */
 export interface Slip { when: (v: View) => boolean; text: string; /** ღილაკი: რა შეიცვალოს საგნებში (ნომერი ცდის სიაში) და რომელი ნაბიჯიდან გაგრძელდეს. */ button: string; fix: Record<number, Partial<LabItem>>; back?: number }
-export interface Experiment { id: string; title: string; /** მოკლე სახელი ღილაკისთვის. */ short: string; summary: string; question: string; article: string; magnetic?: boolean; /** ნივთიერების, დენისა და ტალღის ცდა. */ matter?: boolean; steps: Step[]; result: string; items: Partial<LabItem>[]; layers?: Partial<Layers> }
+export interface Experiment { id: string; title: string; /** მოკლე სახელი ღილაკისთვის. */ short: string; summary: string; question: string; article: string; magnetic?: boolean; /** ნივთიერების, დენისა და ტალღის ცდა. */ matter?: boolean; /** ნაბიჯების თანმიმდევრობას აქ ფიზიკური აზრი აქვს, ამიტომ გადახტომა არ ითვლება. */ strict?: boolean; steps: Step[]; result: string; items: Partial<LabItem>[]; layers?: Partial<Layers> }
 
 const find = (v: View, def: LabDef) => v.project.items.find((q) => q.def === def), all = (v: View, def: LabDef) => v.project.items.filter((q) => q.def === def);
 const leaf = (v: View) => { const e = find(v, 'electroscope'); return e ? leafAngle(v.solved.leaves.get(e.uuid) ?? 0) : 0; };
@@ -48,7 +48,7 @@ const touched = (back?: number): Slip => ({ when: (v) => Math.abs(scope(v)?.q ??
 
 export const experiments: Experiment[] = [
   {
-    id: 'electroscope', title: 'დამუხტვა და ელექტროსკოპი', short: 'ელექტროსკოპი', summary: 'ჯოხს ქსოვილზე ხახუნით დამუხტავთ და მუხტს ელექტროსკოპით აღმოაჩენთ.', article: 'charge',
+    id: 'electroscope', title: 'დამუხტვა და ელექტროსკოპი', short: 'ელექტროსკოპი', strict: true, summary: 'ჯოხს ქსოვილზე ხახუნით დამუხტავთ და მუხტს ელექტროსკოპით აღმოაჩენთ.', article: 'charge',
     question: 'შეგვიძლია თუ არა საგნის დამუხტვა ისე, რომ მას დამუხტული ჯოხი საერთოდ არ შეეხოს?',
     items: [{ def: 'electroscope', x: 4, z: 4 }, { def: 'ebonite', x: 50, z: -20 }, { def: 'wool', x: 24, z: -20 }, { def: 'glass', x: 50, z: 22 }, { def: 'silk', x: 24, z: 22 }],
     steps: [
@@ -199,7 +199,7 @@ export const experiments: Experiment[] = [
     result: 'პროტონი იქ ჩერდება, სადაც მისი საწყისი კინეტიკური ენერგია მთლიანად პოტენციურად გარდაიქმნება. ასე შეაფასა რეზერფორდმა ატომის ბირთვის ზომა: რაც უფრო სწრაფი იყო ნაწილაკი, მით უფრო ახლოს მიდიოდა ბირთვთან.',
   },
   {
-    id: 'influence', title: 'ლითონი და იზოლატორი დამუხტულ საგანთან', short: 'გამტარი და იზოლატორი', summary: 'ლითონის ფირფიტაში მუხტს შეხების გარეშე გადაანაცვლებთ და ფირფიტას თითის შეხებით დამუხტავთ.', article: 'materials',
+    id: 'influence', title: 'ლითონი და იზოლატორი დამუხტულ საგანთან', short: 'გამტარი და იზოლატორი', strict: true, summary: 'ლითონის ფირფიტაში მუხტს შეხების გარეშე გადაანაცვლებთ და ფირფიტას თითის შეხებით დამუხტავთ.', article: 'materials',
     question: 'რას აკეთებს ლითონი დამუხტულ ბურთულასთან ისეთს, რასაც იზოლატორი ვერ შეძლებს?',
     items: [{ def: 'ball', x: 0, z: 18, q: 70 }, { def: 'metal', x: -18, z: -8, q: 0 }, { def: 'plate', x: 20, z: -8, q: 0 }],
     steps: [
@@ -292,7 +292,7 @@ export const experiments: Experiment[] = [
     result: 'რელემ კონტაქტი დენის გამორთვისთანავე უნდა გაათავისუფლოს. რბილი რკინა დენთან ერთად კარგავს მაგნიტურ თვისებას, ფოლადის გულარი კი კონტაქტს მიწებებულს დატოვებდა.',
   },
   {
-    id: 'supercon', title: 'მაგნიტი, რომელიც ჰაერში ჰკიდია', short: 'ზეგამტარი', summary: 'კერამიკას თხევადი აზოტით გააცივებთ, მაგნიტს ჰაერში გააჩერებთ და გადმოაბრუნებთ კიდეც.', article: 'ferro', magnetic: true,
+    id: 'supercon', title: 'მაგნიტი, რომელიც ჰაერში ჰკიდია', short: 'ზეგამტარი', strict: true, summary: 'კერამიკას თხევადი აზოტით გააცივებთ, მაგნიტს ჰაერში გააჩერებთ და გადმოაბრუნებთ კიდეც.', article: 'ferro', magnetic: true,
     question: 'შეიძლება თუ არა მაგნიტი ჰაერში უძრავად ეკიდოს და არ ჩამოვარდეს?',
     items: [{ def: 'supercon', x: 0, z: 0 }],
     steps: [
