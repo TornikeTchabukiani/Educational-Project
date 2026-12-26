@@ -93,6 +93,8 @@ export function solve(items: LabItem[], angles: Angles = {}, joined: [string, st
   }
   const group = metal.map((_, i) => i), touching: [string, string][] = [], tie = (i: number, j: number) => { const from = group[j], to = group[i]; group.forEach((g, k) => { if (g === from) group[k] = to; }); };
   metal.forEach((a, i) => metal.forEach((b, j) => { if (j <= i) return; if (gap(a.item, b.item, true, angles) < 0.12) { touching.push([a.item.uuid, b.item.uuid]); tie(i, j); } else if (joined.some(([x, y]) => (x === a.item.uuid && y === b.item.uuid) || (y === a.item.uuid && x === b.item.uuid))) tie(i, j); }));
+  // ბურთულის ცენტრი ფირფიტის ან გალიის კედელში ვერ იქნება: გამოთვლისთვის ის ზედაპირზე გადაგვაქვს
+  for (const m of metal) if (!m.net) for (const o of metal) if (o.net) { const s = m.parts[0], r = s.r! / CM, at: Shape = { a: [s.x / CM, s.z / CM], b: [s.x / CM, s.z / CM], r, high: true }; for (const w of shapes(o.item, angles)) { const [nx, nz, d] = closest(at, w), over = r + w.r - d; if (over > 0) { s.x += nx * over * CM; s.z += nz * over * CM; at.a = at.b = [s.x / CM, s.z / CM]; } } }
   const spheres = [...metal.filter((m) => !m.net).map((m) => m.parts[0]), ...loose], volts = new Map<string, number>(), groups = [...new Set(group)].map((g) => metal.filter((_, i) => group[i] === g)), top = Math.max(...items.map((q) => Math.abs(q.q)), 0.1) * NC;
   for (let turn = 0; turn < 160; turn++) {
     let moved = 0;
@@ -105,6 +107,9 @@ export function solve(items: LabItem[], angles: Angles = {}, joined: [string, st
     }
     if (turn > 5 && moved < top * 1e-5) break;
   }
+  // ბოლო დაცვა: თუ მიახლოება მაინც დაიშალა, მუხტი ტევადობების მიხედვით ნაწილდება და უსასრულობა არასდროს მიიღება
+  const all = items.reduce((a, q) => a + Math.abs(q.q) + Math.abs(q.q2 ?? 0), 0) * NC, wild = (s: Source) => !(Math.abs(s.q) <= 4 * all + 1e-15) || !Number.isFinite(s.px + s.pz);
+  if (sources.some(wild)) for (const set of groups) { const V = set.some((m) => m.item.ground) ? 0 : set.reduce((a, m) => a + m.total, 0) / set.reduce((a, m) => a + m.cap + m.leaf, 0); for (const m of set) { volts.set(m.item.uuid, V); m.parts.forEach((s, k) => { s.q = (m.net ? m.net.sum[k] : m.cap) * V; s.px = s.pz = 0; }); } }
   const charge = new Map<string, number>(), leaves = new Map<string, number>();
   // ჯგუფის საერთო მუხტი ზუსტად ინახება: მიახლოების მცირე ცდომილება წევრებზე ნაწილდება
   for (const set of groups) { const got = set.map((m) => m.parts.reduce((a, s) => a + s.q, 0) + m.leaf * volts.get(m.item.uuid)!), total = set.reduce((a, m) => a + m.total, 0), off = set.some((m) => m.item.ground) ? 0 : (total - got.reduce((a, b) => a + b, 0)) / set.length; set.forEach((m, i) => { charge.set(m.item.uuid, (got[i] + off) / NC); if (m.leaf) leaves.set(m.item.uuid, (m.leaf * volts.get(m.item.uuid)!) / NC); }); }

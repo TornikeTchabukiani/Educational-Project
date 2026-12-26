@@ -22,14 +22,16 @@ const dot = (x: number, z: number, r: number): Shape => ({ a: [x, z], b: [x, z],
 
 /** დაკიდებული ბურთულის ერთი ნაბიჯი: ელექტრული ძალა, სიმძიმე, ძაფის დაჭიმულობა, ჰაერის წინააღმდეგობა და შეჯახება. */
 function swing(q: LabItem, items: LabItem[], m: Motion, h: number): { items: LabItem[]; moving: boolean } {
-  const s = (m.swings[q.uuid] ??= { x: 0, z: 0, vx: 0, vz: 0, touch: [] }), was = pose(m), { sources } = solve(items, was), [fx, fz] = forceOn(sources, q.uuid), back = G / Math.sqrt(Math.max(20, S.thread ** 2 - s.x * s.x - s.z * s.z)), drag = Math.exp(-1.1 * h);
-  s.vx = (s.vx + ((fx / BALL_MASS) * 100 - back * s.x) * h) * drag; s.vz = (s.vz + ((fz / BALL_MASS) * 100 - back * s.z) * h) * drag; const fast = Math.hypot(s.vx, s.vz); if (fast > 250) { s.vx *= 250 / fast; s.vz *= 250 / fast; } s.x += s.vx * h; s.z += s.vz * h;
-  const far = Math.hypot(s.x, s.z); if (far > 18) { s.x *= 18 / far; s.z *= 18 / far; s.vx = s.vz = 0; }
+  const s = (m.swings[q.uuid] ??= { x: 0, z: 0, vx: 0, vz: 0, touch: [] }); if (!Number.isFinite(s.x + s.z + s.vx + s.vz)) Object.assign(s, { x: 0, z: 0, vx: 0, vz: 0, touch: [] }); const was = pose(m), { sources } = solve(items, was), [fx, fz] = forceOn(sources, q.uuid), back = G / Math.sqrt(Math.max(20, S.thread ** 2 - s.x * s.x - s.z * s.z)), drag = Math.exp(-1.1 * h);
+  s.vx = (s.vx + ((fx / BALL_MASS) * 100 - back * s.x) * h) * drag; s.vz = (s.vz + ((fz / BALL_MASS) * 100 - back * s.z) * h) * drag; const fast = Math.hypot(s.vx, s.vz); if (fast > 250) { s.vx *= 250 / fast; s.vz *= 250 / fast; }
   const touch: string[] = [];
-  for (const o of items) for (const w of shapes(o, pose(m))) {
-    if (!w.high || (o === q && w.soft)) continue; const [nx, nz, d] = closest(dot(q.x + s.x, q.z + s.z, S.hung), w), over = S.hung + w.r - d; if (over < -0.05) continue; if (o !== q) touch.push(o.uuid); if (over <= 0) continue;
+  // სწრაფი ბურთულა თხელ ფირფიტას რომ არ გადაახტეს, გზას ნახევარსანტიმეტრიან მონაკვეთებად ვყოფთ
+  const parts = Math.max(1, Math.ceil((Math.hypot(s.vx, s.vz) * h) / 0.5)), at = pose(m), walls = items.flatMap((o) => shapes(o, at).map((w) => ({ o, w })));
+  for (let i = 0; i < parts; i++) { s.x += (s.vx * h) / parts; s.z += (s.vz * h) / parts; const far = Math.hypot(s.x, s.z); if (far > 18) { s.x *= 18 / far; s.z *= 18 / far; s.vx = s.vz = 0; }
+  for (const { o, w } of walls) {
+    if (!w.high || (o === q && w.soft)) continue; const [nx, nz, d] = closest(dot(q.x + s.x, q.z + s.z, S.hung), w), over = S.hung + w.r - d; if (over < -0.05) continue; if (o !== q && !touch.includes(o.uuid)) touch.push(o.uuid); if (over <= 0) continue;
     s.x += nx * over; s.z += nz * over; const vn = s.vx * nx + s.vz * nz; if (vn < 0) { s.vx -= 1.45 * vn * nx; s.vz -= 1.45 * vn * nz; }
-  }
+  } }
   let list = items; const fresh = touch.filter((id) => !s.touch.includes(id) && items.some((o) => o.uuid === id && (isMetal(o) || isInsulator(o)))); s.touch = touch; if (fresh.length) list = settle(items, items, pose(m), was);
   return { items: list, moving: Math.hypot(s.vx, s.vz) > 0.05 || Math.hypot((fx / BALL_MASS) * 100 - back * s.x, (fz / BALL_MASS) * 100 - back * s.z) > 1.5 && !touch.length };
 }
