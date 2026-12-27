@@ -173,7 +173,7 @@ export class LabScene {
     this.scene.add(slab, top, this.items, this.signBox, this.arrowBox, this.field, this.marks, this.ghostBox);
     this.controls = new OrbitControls(this.camera, this.canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.05, minDistance: 30, maxDistance: 700 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('angle');
-    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; if (now - this.minute > 60000) { this.minute = now; this.clock(); } this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); if (this.bot) { this.bot.update(dt); this.bot.render(this.renderer, host.clientWidth, host.clientHeight); } });
+    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; if (now - this.minute > 60000) { this.minute = now; this.clock(); } this.room.step(); this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); if (this.bot) { this.bot.update(dt); this.bot.render(this.renderer, host.clientWidth, host.clientHeight); } });
   }
   /** ხუთკუნჭულა მხოლოდ ლაბორატორიის გვერდზეა. */ bot?: Bot;
   /** სტატიაში ცდა ეკრანს მიღმა არ იხატება. */ paused = false;
