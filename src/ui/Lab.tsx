@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { themes } from '../three/room';
 import { arrows } from '../content/Formula';
 import { experiments, mend, open, slipOf, type View } from '../lab/experiments';
 import { ahead, begin, changes, comeback, possible, skip as doStep, type Start } from '../lab/guide';
@@ -40,7 +41,7 @@ type Drag = { k: 'item'; id: string; height: number; dx: number; dz: number; fro
 
 export function Lab() {
   const { project, past, future, origin } = useLab(), host = useRef<HTMLDivElement>(null), scene = useRef<LabScene>(undefined), file = useRef<HTMLInputElement>(null), tags = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
-  const [selected, select] = useState<string | undefined>(() => { const p = lab.get().project; return p.items.length === 1 ? p.items[0].uuid : undefined; }), [view, setView] = useState<'top' | 'angle'>('angle'), [message, setMessage] = useState(''), [broken, setBroken] = useState(false), [pics, setPics] = useState<Record<string, string>>({}), [axis, setAxis] = useState<string>('r'), [kind, setKind] = useState<RowKind>('balance'), [quantity, setQuantity] = useState(0), [grain, setGrain] = useState(2.4), [speed, setSpeed] = useState(20), [group, setGroup] = useState<string>(labGroups[0]), [passed, setPassed] = useState(() => { const p = lab.get().project; return Math.min(progress.get(p.uuid) ?? 0, experiments.find((e) => e.id === p.experiment)?.steps.length ?? 0); }), [, tick] = useState(0), [carrying, setCarrying] = useState(false), [show, setShow] = useState(() => wideOpen('show') !== '0' && innerWidth > 720), [book, setBook] = useState(false), [list, setList] = useState<Open>('');
+  const [selected, select] = useState<string | undefined>(() => { const p = lab.get().project; return p.items.length === 1 ? p.items[0].uuid : undefined; }), [view, setView] = useState<'top' | 'angle'>('angle'), [message, setMessage] = useState(''), [broken, setBroken] = useState(false), [tools, setTools] = useState(() => { try { return localStorage.getItem('gonieri.tools') !== '0'; } catch { return true; } }), [pics, setPics] = useState<Record<string, string>>({}), [axis, setAxis] = useState<string>('r'), [kind, setKind] = useState<RowKind>('balance'), [quantity, setQuantity] = useState(0), [grain, setGrain] = useState(2.4), [speed, setSpeed] = useState(20), [group, setGroup] = useState<string>(labGroups[0]), [passed, setPassed] = useState(() => { const p = lab.get().project; return Math.min(progress.get(p.uuid) ?? 0, experiments.find((e) => e.id === p.experiment)?.steps.length ?? 0); }), [, tick] = useState(0), [carrying, setCarrying] = useState(false), [show, setShow] = useState(() => wideOpen('show') !== '0' && innerWidth > 720), [book, setBook] = useState(false), [list, setList] = useState<Open>('');
   /** ack: ბოლო ახსნა, რომელიც მომხმარებელმა უკვე წაიკითხა; hello: მისალმება, რომელიც ლაბორატორიაში შემოსვლისას ერთხელ ჩანს. */
   const [ack, setAck] = useState(() => (progress.get(lab.get().project.uuid) ? progress.get(lab.get().project.uuid)! : -1)), [hello, setHello] = useState(() => { const p = lab.get().project; return !p.items.length ? greetings.empty() : p.experiment && !progress.get(p.uuid) ? greetings.ask() : greetings.back(); }), [hint, setHint] = useState(false), [folded, setFolded] = useState('');
   /** ხუთკუნჭულა: chat – საუბარი გახსნილია; rest – კუთხეში სძინავს და თავისით არაფერს ამბობს. */
@@ -63,7 +64,7 @@ export function Lab() {
     if (r.kind !== 'millikan' || p.rows.filter((q) => q.kind === 'millikan').length >= 5) setBook(true); lab.edit({ ...p, rows: [...p.rows, r].slice(-200) }, p); }, []);
   useEffect(() => { visit.from = undefined; }, []);
   useEffect(() => {
-    setPics(labThumbnails()); let s: LabScene; try { s = scene.current = new LabScene(host.current!); s.bot = new Bot(); } catch { setBroken(true); return; }
+    setPics(labThumbnails()); let s: LabScene; try { s = scene.current = new LabScene(host.current!, themes.electromagnetism); s.bot = new Bot(); } catch { setBroken(true); return; }
     let shown = 0, cool = 0, framed = false; const spot = { id: '', n: 0 }, memo: Seat = { id: '', n: 0 }, seat: Seat = { id: '', n: 0 }, post: { key: string; at?: [number, number, number] } = { key: '' };
     s.onFrame = (dt) => {
       const m = motion.current, p = lab.get().project, r = advance(p.items, m, dt, dirty.current, drag.current?.k === 'item' && drag.current.moved ? drag.current.id : undefined); cool -= dt;
@@ -204,7 +205,7 @@ export function Lab() {
   const read = (q: LabItem) => readArm(q, motion.current), step = useMemo(() => scene.current?.step(), [project, passed, solved.current]);
 
   return (
-    <div className="workshop lab">
+    <div className={`workshop lab${tools ? '' : ' noleft'}`}>
       <div className="toolbar" role="toolbar" aria-label="ლაბორატორია">
         <span><button onClick={lab.undo} disabled={!past.length}>უკან</button><button onClick={lab.redo} disabled={!future.length}>წინ</button></span>
         <span className="segmented" role="group" aria-label="ხედი">{([['angle', '3D'], ['top', 'ზემოდან']] as const).map(([k, t]) => <button key={k} aria-pressed={view === k} onClick={() => { setView(k); scene.current?.view(k); }}>{t}</button>)}</span>
@@ -215,6 +216,7 @@ export function Lab() {
         {labGroups.map((g) => <section key={g}><h2><button aria-expanded={group === g} onClick={() => setGroup(group === g ? '' : g)}><i aria-hidden="true">{group === g ? '▾' : '▸'}</i>{g}<small>{Object.values(labItems).filter((d) => d.group === g).length}</small></button></h2><div hidden={group !== g}>{Object.values(labItems).filter((d) => d.group === g).map((d) => <button key={d.id} title={d.about} onPointerDown={(e) => { if (e.button === 0) { drag.current = { k: 'new', def: d.id, x: e.clientX, y: e.clientY, moved: false }; (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); } }} onClick={() => { add(d.id); }}>{pics[d.id] && <img src={pics[d.id]} alt="" draggable={false} />}{d.name}</button>)}</div></section>)}
       </div>
       <div className="center">
+        <button className="edge l" aria-expanded={tools} aria-label={tools ? 'ხელსაწყოების აკეცვა' : 'ხელსაწყოების გაშლა'} title={tools ? 'ხელსაწყოების აკეცვა' : 'ხელსაწყოების გაშლა'} onClick={() => { setTools(!tools); try { localStorage.setItem('gonieri.tools', tools ? '0' : '1'); } catch { /* მეხსიერება მიუწვდომელია */ } }}>{tools ? '‹' : '›'}</button>
         <StepBar quiet={rest} slip={slip?.text ?? (odd && 'ეს ნაბიჯი ახლანდელ მაგიდაზე აღარ სრულდება. ღილაკს „ნაბიჯის თავიდან“ დააჭირეთ.')} e={experiment} passed={passed} list={list} setList={setList} again={again} skip={() => { if (!experiment) return; apply(doStep(experiment, passed, mark0.current, now), true); progress.set(project.uuid, passed + 1); setPassed(passed + 1); setAck(passed); setHello(''); }}  restart={() => experiment && start(open(experiment))} choose={choose} />
         <div className="stage" ref={host}>
           <div className="labtags" ref={tags}>{project.items.map((q) => { const t = captionOf(q, project, solved.current!, motion.current, forces.current); return t && <span key={q.uuid} data-id={q.uuid} className={FORCED.has(q.def) && q.def !== 'electroscope' && Math.abs(q.q) >= 0.05 ? (q.q > 0 ? 'pos' : 'neg') : ''}>{arrows(t)}</span>; })}</div>

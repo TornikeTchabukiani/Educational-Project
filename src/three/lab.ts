@@ -13,6 +13,7 @@ import { makeRig } from './rigs';
 import { Spark } from './spark';
 import type { Bot } from './bot';
 import { lights } from './scene';
+import { Room, type Theme } from './room';
 
 const Y0 = T.y, PLUS = '#d8261c', MINUS = '#2463b5';
 /** იზოლატორის სადგამი: მძიმე ფუძე და გამჭვირვალე ღერო. */
@@ -164,17 +165,21 @@ export class LabScene {
   private project?: LabProject; private solved?: Solved; private motion?: Motion; private field2?: Magnetics; private liftNow = new Map<string, number>(); private arrows: { box: THREE.Group; shaft: THREE.Mesh; tip: THREE.Mesh }[] = []; private arrowBox = new THREE.Group(); private bitBox = new Map<string, THREE.InstancedMesh>(); private flightBox = new Map<string, { n: number; dot: THREE.Mesh; path?: THREE.Mesh }>(); private flashes: { o: THREE.Object3D; t: number; step: (left: number, dt: number) => void }[] = []; private fieldSig = ''; private fieldTimer = 0; private last = performance.now(); private leafNow = new Map<string, number>();
   /** ყოველი კადრის შემდეგ: წარწერების ადგილის გასაახლებლად. */ onFrame?: (dt: number) => void;
 
-  constructor(private host: HTMLElement) {
+  constructor(private host: HTMLElement, theme?: Theme) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true }); this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.shadowMap.enabled = true; this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.canvas = this.renderer.domElement; host.prepend(this.canvas); this.scene.background = new THREE.Color('#c4ccd0'); lights(this.scene, this.renderer);
-    const top = mesh(new THREE.PlaneGeometry(2 * T.w, 2 * T.d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tableTop(), roughness: 0.75 }), 0, 0.02), slab = mesh(box(2 * T.w + 3, 3, 2 * T.d + 3), std('#8a5f3c', 0.6), 0, -1.52), floor = mesh(new THREE.PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2), std('#93a2a6', 0.95), 0, -40); top.castShadow = floor.receiveShadow = false;
-    this.scene.add(floor, slab, top, this.items, this.signBox, this.arrowBox, this.field, this.marks, this.ghostBox);
+    const top = mesh(new THREE.PlaneGeometry(2 * T.w, 2 * T.d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tableTop(), roughness: 0.75 }), 0, 0.02), slab = mesh(box(2 * T.w + 3, 3, 2 * T.d + 3), std('#8a5f3c', 0.6), 0, -1.52); top.castShadow = false;
+    this.low = !!theme; this.room = new Room(this.scene, T.d, theme); this.clock();
+    this.scene.add(slab, top, this.items, this.signBox, this.arrowBox, this.field, this.marks, this.ghostBox);
     this.controls = new OrbitControls(this.camera, this.canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.05, minDistance: 30, maxDistance: 700 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('angle');
-    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); if (this.bot) { this.bot.update(dt); this.bot.render(this.renderer, host.clientWidth, host.clientHeight); } });
+    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; if (now - this.minute > 60000) { this.minute = now; this.clock(); } this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); if (this.bot) { this.bot.update(dt); this.bot.render(this.renderer, host.clientWidth, host.clientHeight); } });
   }
   /** ხუთკუნჭულა მხოლოდ ლაბორატორიის გვერდზეა. */ bot?: Bot;
   /** სტატიაში ცდა ეკრანს მიღმა არ იხატება. */ paused = false;
+  private low = false; private room: Room; private minute = 0;
+  /** ოთახის ფერები მოსწავლის საათს მიჰყვება. */
+  private clock() { const d = new Date(); this.room.set(d.getHours() + d.getMinutes() / 60); }
   private framed = 1; private side = 0;
   /** მარჯვნივ დაკავებული ზოლის სიგანე პიქსელებში: მაგიდა დარჩენილ ადგილას თავსდება. */
   inset(px: number) { if (px === this.side) return; this.side = px; this.shift(); this.view(this.mode); }
@@ -190,8 +195,8 @@ export class LabScene {
       // საგნები თუ მაგიდის ნაწილს იკავებს, კამერა უფრო ახლოს დგება
       const list = this.project?.items ?? [], xs = list.map((q) => q.x), zs = list.flatMap((q) => (q.def === 'coil' ? [q.z, q.z - 19] : q.def === 'cage' && q.lift ? [q.z, q.z - 40] : [q.z])), x0 = Math.min(...xs, 60) - 14, x1 = Math.max(...xs, -60) + 14, z0 = Math.min(...zs, 35) - 14, z1 = Math.max(...zs, -35) + 14, n = list.length ? Math.min(1, Math.max(list.some((q) => ['wire', 'cage', 'metal', 'pendulum'].includes(q.def)) ? 0.62 : 0.46, (x1 - x0) / 118, (z1 - z0) / 66)) : 1, free = 1 - n, cx = free ? Math.max(-60 * free, Math.min(60 * free, (x0 + x1) / 2)) : 0, cz = free ? Math.max(-35 * free, Math.min(35 * free, (z0 + z1) / 2)) : 0;
       // მაღალი საგნის წვერიც უნდა ჩანდეს: თუ არ ეტევა, კამერა უკან იწევს და ოდნავ ზემოთ იყურება
-      const tops = list.filter((q) => q.def === 'wire' || q.def === 'pendulum').map((q) => (q.def === 'wire' ? new THREE.Vector3(q.x, MAG.wire + 1, q.z) : new THREE.Vector3(q.x, Y0 + S.thread + 1, q.z - POLE)));
-      for (let m = n, y = 4; ; m += 0.04, y += 0.8) { this.controls.target.set(cx, y, cz + 2); this.camera.position.set(cx, y + 105 * k * m, cz + 2 + 112 * k * m); this.camera.lookAt(this.controls.target); this.camera.updateMatrixWorld(); if (m > n + 0.5 || tops.every((p) => p.clone().project(this.camera).y < 0.86)) break; }
+      const tops = list.filter((q) => q.def === 'wire' || q.def === 'pendulum' || (q.def === 'cage' && q.lift)).map((q) => (q.def === 'cage' ? new THREE.Vector3(q.x, S.cageH + 25, q.z) : q.def === 'wire' ? new THREE.Vector3(q.x, MAG.wire + 1, q.z) : new THREE.Vector3(q.x, Y0 + S.thread + 1, q.z - POLE)));
+      for (let m = n, y = 4; ; m += 0.04, y += 0.8) { this.controls.target.set(cx, y, cz + 2); this.camera.position.set(cx, y + (this.low ? 92 : 105) * k * m, cz + 2 + (this.low ? 122 : 112) * k * m); this.camera.lookAt(this.controls.target); this.camera.updateMatrixWorld(); if (m > n + 0.5 || tops.every((p) => p.clone().project(this.camera).y < 0.86)) break; }
     }
     this.controls.enableRotate = !top;
     this.controls.mouseButtons.LEFT = top ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; this.controls.touches.ONE = top ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; this.controls.screenSpacePanning = top; this.controls.update();
