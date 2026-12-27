@@ -54,7 +54,7 @@ export function Inspector(p: Props) {
       <p className="row"><Learn id={guides.workshop} text="სახელოსნოს სახელმძღვანელო" /><Learn id={guides.board} text="როგორ მუშაობს დაფა" /></p>
     </section>
   );
-  const { part, level } = p, reading = p.detail?.reading ?? p.reading, D = p.detail, ac = (x?: number, dc = 0) => x !== undefined && x > 1e-6 && x > Math.abs(dc) * 0.02, d = defOf(part.def), pins = d.pins;
+  const { part, level } = p, reading = p.detail?.reading ?? p.reading, D = p.detail, /* გამოთვლის ცდომილება ნანოვოლტზე ნაკლებია და ნულად იწერება */ volts = (v: number) => eng(Math.abs(v) < 1e-9 ? 0 : v, 'V'), ac = (x?: number, dc = 0) => x !== undefined && x > 1e-6 && x > Math.abs(dc) * (p.part!.def === 'microphone' ? 0 : 0.02), d = defOf(part.def), pins = d.pins;
   const params = d.params.filter((q) => visibleAt(q.level, level));
   return (
     <section className="panel">
@@ -64,9 +64,9 @@ export function Inspector(p: Props) {
       <p><Learn id={d.article} /></p>
       <Control part={part} set={p.onControl} />
       {p.running && reading && <dl>
-        {pins.length === 2 && <div><dt>ძაბვა</dt><dd>{eng(reading.v[pins[0].id] - reading.v[pins[1].id], 'V')}</dd></div>}
+        {pins.length === 2 && <div><dt>ძაბვა</dt><dd>{volts(reading.v[pins[0].id] - reading.v[pins[1].id])}</dd></div>}
         {pins.length === 2 && ac(D?.uac, reading.v[pins[0].id] - reading.v[pins[1].id]) && <div><dt>ცვლადი ძაბვა (RMS)</dt><dd>{eng(D!.uac, 'V')}</dd></div>}
-        {pins.length === 2 ? <div><dt>დენი</dt><dd>{eng(Math.abs(reading.i[pins[0].id]), 'A')}</dd></div> : pins.map((q) => <div key={q.id}><dt>{q.label}</dt><dd>{eng(reading.v[q.id], 'V')} · {eng(reading.i[q.id], 'A')}</dd></div>)}
+        {pins.length === 2 ? <div><dt>დენი</dt><dd>{eng(Math.abs(reading.i[pins[0].id]), 'A')}</dd></div> : pins.map((q) => <div key={q.id}><dt>{q.label}{pins.some((o) => o !== q && o.label === q.label) && ` ${q.id}`}</dt><dd>{volts(reading.v[q.id])} · {eng(reading.i[q.id], 'A')}</dd></div>)}
         {pins.length === 2 && ac(D?.iac, reading.i[pins[0].id]) && <div><dt>ცვლადი დენი (RMS)</dt><dd>{eng(D!.iac, 'A')}</dd></div>}
         {part.params.capacity !== undefined && -reading.i['+'] > 1e-6 && <div><dt>მუშაობის დრო დაახლოებით</dt><dd>{lasts(part.params.capacity / -reading.i['+'])}</dd></div>}
         <div><dt>{isSource(part.def) && reading.power < 0 ? 'გასცემს' : 'მოიხმარს'}</dt><dd>{eng(Math.abs(reading.power), 'W')}</dd></div>

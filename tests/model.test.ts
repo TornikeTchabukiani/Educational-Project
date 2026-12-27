@@ -19,7 +19,7 @@ import type { Project } from '../src/model/types';
 import { compare } from '../src/model/check';
 import { connections } from '../src/model/connect';
 import { drawings, withSheet } from '../src/content/schematics';
-import { alignBend, bendIndex, defaultLeads, fits, freeSpot, holeOf, holes, placeAt, rotate, shift, stripHoles } from '../src/model/board';
+import { alignBend, bendIndex, defaultLeads, fits, freeSpot, holeOf, holes, placeAt, seat, shorts, turnOf, twoRow, rotate, shift, stripHoles } from '../src/model/board';
 import { computeAll } from '../src/content/Analysis';
 import { colorCode } from '../src/three/parts';
 import { defOf, isSource, library } from '../src/model/library';
@@ -37,6 +37,11 @@ describe('სამაკეტო დაფა', () => {
     for (const d of library.values()) {
       const p = { ...circuits.ohm, parts: [], jumpers: [] };
       if (d.place.kind === 'leads') { expect(defaultLeads(p)).toEqual({ '+': ['FP1'], '-': ['FN1'] }); continue; }
+      if (twoRow(d)) {
+        // მიკროსქემა დაფის ნებისმიერ ადგილას მიტანისას ღარზე ჯდება და ფეხები ერთმანეთს არ უერთდება
+        for (const at of [[-10, 0], [-12, 14], [20, -13], [36, 3]] as [number, number][]) for (const r of [0, 90, 180, 270]) { const b = seat(d, at, r)!; expect(b, d.id).toBeDefined(); expect(shorts(d, b), d.id).toBe(false); expect(fits(p, d, b), d.id).toBe(true); if (d.place.kind === 'rigid' && d.place.chip) expect(b.OUT[0] + b['V+'][0]).toMatch(/^(e\d+f|f\d+e)/); const n = rotate(d, b)!; expect(n, d.id).toBeDefined(); expect(shorts(d, n)).toBe(false); expect(turnOf(d, n)).not.toBe(turnOf(d, b)); }
+        continue;
+      }
       const board = placeAt(d, holeOf('e10'), 0)!;
       expect(board, d.id).toBeDefined(); expect(fits(p, d, board), d.id).toBe(true);
       expect(shift(d, board, holeOf('e10'), holeOf('e12')), d.id).toBeDefined();

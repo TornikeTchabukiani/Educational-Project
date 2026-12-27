@@ -9,6 +9,7 @@ import { emptyLab, lab } from '../lab/store';
 import type { LabItem, LabProject } from '../lab/types';
 import { labelHeight, LabScene } from '../three/lab';
 import { captionOf, carry, FORCED, forcesOf, layerNames, Param, passMagnet, Slide, speeds, tesla } from './labParts';
+import { usePhone } from './device';
 import { scrollKey } from './LiveBoard';
 import { RigPanel } from './RigPanel';
 import { Microscope } from './Microscope';
@@ -18,7 +19,7 @@ const first = (id: string, s: LiveLabSpec): LabProject => ({ ...emptyLab(), item
 /** სტატიაში ჩასმული ცდა: საგნები მაგიდაზე გადაადგილდება, სრული ცდა კი ღილაკით ლაბორატორიაში იხსნება. */
 export function LiveLab({ id }: { id: LiveLabId }) {
   const spec: LiveLabSpec = labs[id], exp = experiments.find((e) => e.id === spec.experiment)!;
-  const host = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), scene = useRef<LabScene>(undefined), motion = useRef(still()), solved = useRef<Solved>(undefined), forces = useRef(new Map<string, [number, number]>()), dirty = useRef(true), held = useRef<{ id: string; height: number; dx: number; dz: number }>(undefined);
+  const phone = usePhone(), host = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), scene = useRef<LabScene>(undefined), motion = useRef(still()), solved = useRef<Solved>(undefined), forces = useRef(new Map<string, [number, number]>()), dirty = useRef(true), held = useRef<{ id: string; height: number; dx: number; dz: number }>(undefined);
   const project = useRef<LabProject>(undefined), [, tick] = useState(0), [view, setView] = useState<'angle' | 'top'>('angle'), [failed, setFailed] = useState(false), [speed, setSpeed] = useState(20);
   if (!project.current) { project.current = first(id, spec); solved.current = solve(project.current.items); }
   const p = project.current, put = (next: LabProject) => { project.current = next; dirty.current = true; tick((k) => k + 1); };
@@ -82,7 +83,7 @@ export function LiveLab({ id }: { id: LiveLabId }) {
         <div className="under">
           <div className="knobs">{spec.controls.map((c, i) => <div key={i}>{control(c)}</div>)}
             {spec.flags && <div className="labflags">{spec.flags.map((k) => <label key={k}><input type="checkbox" checked={p.layers[k]} onChange={(e) => put({ ...project.current!, layers: { ...project.current!.layers, [k]: e.target.checked } })} />{layerNames.find(([n]) => n === k)![1]}</label>)}</div>}</div>
-          <button className="primary" onClick={go}>გახსენი ლაბორატორიაში</button>
+          {phone ? <p className="fine onlybig">სრული ცდა ლეპტოპზე ან ტაბლეტზე იხსნება.</p> : <button className="primary" onClick={go}>გახსენი ლაბორატორიაში</button>}
         </div>
       </div>
     </section>

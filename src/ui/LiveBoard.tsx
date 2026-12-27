@@ -3,6 +3,7 @@ import { defOf } from '../model/library';
 import type { Meter, Project } from '../model/types';
 import { BoardScene } from '../three/scene';
 import { drawings, withSheet } from '../content/schematics';
+import { usePhone } from './device';
 import { Control } from './Inspector';
 import { Schematic } from './Schematic';
 import { display } from './Instruments';
@@ -20,7 +21,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   const project: Project = { ...initial, parts: initial.parts.map((p) => (p.uuid in control ? { ...p, control: control[p.uuid] } : p)) };
   const key = JSON.stringify(project), stable = useRef({ key, project });
   if (stable.current.key !== key) stable.current = { key, project };
-  const current = stable.current.project;
+  const current = stable.current.project, phone = usePhone();
   const { snap } = useSimulation(current, visible && !failed && !off, 1, scene);
   const set = (id: string, v: number) => setControl((c) => ({ ...c, [id]: v }));
   const latest = useRef(current); latest.current = current;
@@ -54,7 +55,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
       <div className="under">
         <div className="knobs">{children}{controls.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div>
         {meters.map((m, i) => <div className="reads" key={m.uuid}><span>{names[m.mode]}{meters.length > 1 ? ` ${i + 1}` : ''}</span><output className="lcd">{display(m, current, snap)}</output></div>)}
-        <button className="primary" onClick={open}>გახსენი სახელოსნოში</button>
+        {phone ? <p className="fine onlybig">წრედის შეცვლა ლეპტოპზე ან ტაბლეტზე შეგიძლია.</p> : <button className="primary" onClick={open}>გახსენი სახელოსნოში</button>}
       </div>
       {drawings[sheet] && <Schematic project={current} drawing={drawings[sheet]} flip={flip} />}
     </div>

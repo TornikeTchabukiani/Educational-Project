@@ -1,3 +1,4 @@
+import { usePhone } from './device';
 import { chapters, type Chapter, type Page } from '../content/chapters';
 import { guides } from '../content/guides';
 import { mathChapters } from '../content/mathematics';
@@ -14,6 +15,7 @@ const divisions: { href: string; name: string; lead: string; chapters: Chapter[]
 const every: Page[] = divisions.flatMap((d) => d.chapters.flatMap((c) => c.pages));
 
 export function Reference({ id }: { id?: string }) {
+  const phone = usePhone();
   const division = divisions.find((d) => d.chapters.some((c) => c.pages.some((q) => q.id === id)));
   if (division) {
     const { chapters } = division, all = chapters.flatMap((c) => c.pages), n = all.findIndex((e) => e.id === id), page = all[n], k = chapters.findIndex((c) => c.pages.includes(page)), link = (q: Page | undefined, text: string) => q && <a href={`#reference/${q.id}`}><small>{text}</small>{titles[q.id] ?? q.title}</a>;
@@ -29,7 +31,7 @@ export function Reference({ id }: { id?: string }) {
     <div className="catalog">
       <h1>ცნობარი</h1>
       <nav className="divisions" aria-label="განყოფილება">{divisions.map((d) => <a key={d.href} href={d.href} aria-current={d === shown ? 'page' : undefined}>{d.name}</a>)}</nav>
-      <p className="lead">{shown.lead}</p>
+      <p className="lead">{phone ? shown.lead.replace('ერთი ღილაკით სახელოსნოში გადადის, სადაც მის შეცვლას შეძლებ', 'იქვე ირთვება, მის შეცვლას კი ლეპტოპზე ან ტაბლეტზე შეძლებ') : shown.lead}</p>
       {shown.chapters.map((c, k) => { const start = shown.chapters.slice(0, k).reduce((s, x) => s + x.pages.length, 0); return (
         <section key={c.title}><h2>{k + 1}. {c.title}</h2><p className="about">{c.about}</p>
           <ol className="index" style={{ counterReset: `n ${start}` }}>{c.pages.map((e) => <li key={e.id}><a href={`#reference/${e.id}`}>{titles[e.id] ?? e.title}{e.circuit && <small className="tag">წრედი</small>}</a><span>{e.summary}</span></li>)}</ol></section>); })}

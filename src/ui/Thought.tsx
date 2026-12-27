@@ -2,7 +2,9 @@ import { student } from '../bot/student';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 /** ღრუბლის ფორმა: მომრგვალებული მართკუთხედის კიდეს ამობურცული რკალები მიუყვება. კუთხის სიმრგვალე ზომაზე არ არის დამოკიდებული, ამიტომ გრძელი ტექსტიც ყოველთვის ღრუბლის შიგნით რჩება. */
-function cloud(w: number, h: number): string {
+function cloud(width: number, height: number): string {
+  // დამალულ გვერდზე ზომა ნულია და უარყოფითი რადიუსი მთელ ლაბორატორიას გააჩერებდა
+  const w = Math.max(60, width), h = Math.max(40, height);
   const r = Math.min(26, h / 2.4), a = w / 2 - 12, b = h / 2 - 12, c = Math.min(32, a, b), pts: [number, number][] = [], n = 360;
   const sides = [2 * (b - c), (Math.PI / 2) * c, 2 * (a - c), (Math.PI / 2) * c], half = sides.reduce((x, y) => x + y, 0);
   /** კიდის წერტილი მარჯვენა მხრიდან დაწყებული; t იცვლება 0-დან 1-მდე. */

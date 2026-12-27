@@ -62,6 +62,29 @@ export function placeAt(def: ComponentDef, anchor: Hole, rot: number): Part['boa
   return out;
 }
 
+/** ორი სხვადასხვა ფეხი ერთ ზოლში: დაფა მათ შიგნიდან აერთებს და კომპონენტი მოკლედ ირთვება. */
+export function shorts(def: ComponentDef, board: Part['board']): boolean {
+  if (def.place.kind !== 'rigid') return false; const own = new Map<string, string>(), pins = [...Object.entries(board).flatMap(([k, l]) => l.map((h) => [k, h])), ...idlePins(def, board).map((h) => [h, h])];
+  return pins.some(([k, h]) => { const s = stripOf(h), was = own.get(s); own.set(s, k); return was !== undefined && was !== k; });
+}
+/** ფეხები ორ რიგად აქვს: მიკროსქემა, რელე, ჩამრთველი, ღილაკი. */
+export const twoRow = (def: ComponentDef) => def.place.kind === 'rigid' && Object.values(def.place.pins).flat().some(([, z]) => z !== 0);
+export function middle(board: Part['board']): Point { const l = Object.values(board).flat().map(holeOf), x = l.map((h) => h.x), z = l.map((h) => h.z); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...z) + Math.max(...z)) / 2]; }
+/** კომპონენტის შემობრუნების კუთხე იმის მიხედვით, რომელ ხვრელებში დგას. */
+export const turnOf = (def: ComponentDef, board: Part['board']) => { const key = Object.values(board).flat().join(), pin = def.place.kind === 'rigid' ? Object.keys(def.place.pins)[0] : ''; return [0, 90, 180, 270].find((r) => { const b = placeAt(def, holeOf(board[pin][0]), r); return b && Object.keys(board).map((k) => b[k]).flat().join() === key; }) ?? 0; };
+/**
+ * ორრიგიანი კომპონენტის ადგილი: კორპუსის შუა წერტილი კურსორთან ყველაზე ახლოს დგება, ფეხები კი ისეთ
+ * ხვრელებში, რომლებიც ერთმანეთთან შეერთებული არ არის. მიკროსქემა ამიტომ ყოველთვის დაფის შუა ღარზე ჯდება.
+ */
+export function seat(def: ComponentDef, at: Point, rot: number, far = 32): Part['board'] | undefined {
+  for (const r of [rot, rot + 90, rot + 180, rot + 270].map((v) => v % 360)) {
+    let best: Part['board'] | undefined, d = far;
+    for (const h of holes) { if (Math.hypot(h.x - at[0], h.z - at[1]) > far + 25) continue; const b = placeAt(def, h, r); if (!b || shorts(def, b)) continue; const [x, z] = middle(b), k = Math.hypot(x - at[0], z - at[1]); if (k < d - 1e-6) { d = k; best = b; } }
+    if (best) return best;
+  }
+  return undefined;
+}
+
 /** კომპონენტის გადატანა ისე, რომ ფორმა შეინარჩუნოს. */
 export function shift(def: ComponentDef, board: Part['board'], from: Hole, to: Hole): Part['board'] | undefined {
   if (def.place.kind === 'leads') return undefined;
@@ -78,15 +101,18 @@ export function shift(def: ComponentDef, board: Part['board'], from: Hole, to: H
   return out;
 }
 
-export function rotate(def: ComponentDef, board: Part['board']): Part['board'] | undefined {
+/** steps: რამდენი მართი კუთხით; ფეხებიანი კომპონენტი პირველი ფეხის გარშემო ტრიალდება. */
+export function rotate(def: ComponentDef, board: Part['board'], steps = 1): Part['board'] | undefined {
   if (def.place.kind === 'leads') return undefined;
+  // მყარი კორპუსი შუა წერტილის გარშემო ტრიალდება და ადგილზე რჩება
+  if (def.place.kind === 'rigid') return seat(def, middle(board), (turnOf(def, board) + 90) % 360, 6);
   const ids = Object.values(board).flat(), o = holeOf(ids[0]);
   const out: Part['board'] = {};
   for (const [pin, list] of Object.entries(board)) {
     out[pin] = [];
     for (const id of list) {
       const h = holeOf(id);
-      const q = nearestHole(o.x + (h.z - o.z), o.z - (h.x - o.x), def.place.kind === 'rigid' ? 0.3 : 3.2);
+      let [x, z] = [h.x - o.x, h.z - o.z]; for (let i = 0; i < steps; i++) [x, z] = [z, -x]; const q = nearestHole(o.x + x, o.z + z, 3.2);
       if (!q) return undefined;
       out[pin].push(q.id);
     }
@@ -145,7 +171,7 @@ export function alignBend(q: Point, near: Point[]): Point {
 export function fits(p: Project, def: ComponentDef, board: Part['board'], except?: string): boolean {
   const ids = [...Object.values(board).flat(), ...idlePins(def, board)], used = occupied(p, except);
   if (new Set(ids).size !== ids.length || ids.some((h) => used.has(h))) return false;
-  if (def.place.kind !== 'flex') return true;
+  if (def.place.kind !== 'flex') return !shorts(def, board);
   const [a, b] = def.place.pins.map((q) => holeOf(board[q][0]));
   const d = Math.hypot(a.x - b.x, a.z - b.z);
   return d >= def.place.min - 0.1 && d <= def.place.max + 0.1;

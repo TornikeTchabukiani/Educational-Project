@@ -2,7 +2,7 @@ import { newId } from '../model/uuid';
 import { strToU8, zipSync } from 'fflate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toKicad } from '../kicad/export';
-import { alignBend, bendIndex, defaultLeads, fits, freeSpot, HOME, holeOf, nearestHole, newJumper, occupied, placeAt, rotate, shift, wireColors, type Hole } from '../model/board';
+import { alignBend, bendIndex, defaultLeads, fits, freeSpot, HOME, holeOf, nearestHole, newJumper, occupied, middle, placeAt, rotate, seat, shift, turnOf, twoRow, wireColors, type Hole } from '../model/board';
 import { defaults, defOf, eng, isSource, library } from '../model/library';
 import { activeView, onBoard } from '../model/connect';
 import { bounds, flipped, insertInline, layOut, moveItems, removeItems, sheetOf, turned } from '../model/sheet';
@@ -22,7 +22,7 @@ import { GroundArt, MeterArt, PartArt } from './Symbols';
 import { useSimulation } from './useSimulation';
 
 type Drag =
-  | { k: 'move'; id: string; grab: Hole; x: number; y: number; moved: boolean; next?: Part['board'] | Jumper }
+  | { k: 'move'; id: string; grab: { x: number; z: number }; x: number; y: number; moved: boolean; next?: Part['board'] | Jumper }
   | { k: 'leg'; id: string; hole: string; next?: Part['board'] | Jumper }
   /** სადენის მოღუნვა. pin: მოწყობილობის რომელი სადენია; fresh: წერტილი ახლა ემატება. */
   | { k: 'bend'; id: string; pin?: string; index: number; fresh: boolean; x: number; y: number; moved: boolean; done?: Project }
@@ -127,8 +127,7 @@ export function Workshop() {
     if (t.k === 'place' || t.k === 'meter' || t.k === 'ground') return setTool({ ...t, rot: (t.rot + 90) % 360 });
     if (p.source === 'schematic') { if (id) store.edit(moveItems(p, new Set([id]), turned)); return; }
     const q = p.parts.find((x) => x.uuid === id); if (!q || !onBoard(q)) return;
-    let board: Part['board'] | undefined = q.board;
-    for (let i = 0; i < 3; i++) { board = board && rotate(defOf(q.def), board); if (board && fits(p, defOf(q.def), board, id)) return setPart(q.uuid, { board }); }
+    for (let i = 1; i < 4; i++) { const board = rotate(defOf(q.def), q.board, i); if (board && fits(p, defOf(q.def), board, id)) return setPart(q.uuid, { board }); }
     setMessage('ამ ადგილას კომპონენტის შემობრუნება ვერ ხერხდება, რადგან ხვრელები დაკავებულია ან ფეხები ვერ სწვდება.');
   }, [setPart]);
 
@@ -136,7 +135,7 @@ export function Workshop() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, select, textarea')) return;
+      if ((e.target as HTMLElement).closest('input:not([type=range]), select, textarea')) return;
       const ctrl = e.ctrlKey || e.metaKey, code = e.code;
       if (ctrl && code === 'KeyZ' && !live.current.running) { e.preventDefault(); if (e.shiftKey) store.redo(); else store.undo(); }
       else if (ctrl && code === 'KeyY' && !live.current.running) { e.preventDefault(); store.redo(); }
@@ -154,11 +153,11 @@ export function Workshop() {
   /** ყველა მოქმედება დაფაზე: განთავსება, გადატანა, სადენი, შუპები, ჩამრთველები. */
   useEffect(() => {
     const el = host.current!, S = () => scene.current;
-    const candidate = (def: string, h: Hole, rot: number) => { const d = defOf(def), board = placeAt(d, h, rot), p = live.current.project; return board && { board, ok: fits(p, d, board) }; };
+    const candidate = (def: string, h: Hole | undefined, at: Point | undefined, rot: number) => { const d = defOf(def), board = twoRow(d) ? at && Math.abs(at[0]) < 45 && Math.abs(at[1]) < 32 ? seat(d, at, rot) : undefined : h && placeAt(d, h, rot), p = live.current.project; return board && { board, ok: fits(p, d, board) }; };
     const place = (x: number, y: number) => {
       const t = live.current.tool; if (t.k !== 'place') return false;
       if (isSource(t.def)) { addSource.current(t.def, t.id); return true; }
-      const h = S()?.holeAt(x, y, 4), c = h && candidate(t.def, h, t.rot);
+      const c = candidate(t.def, S()?.holeAt(x, y, 4), S()?.pointAt(x, y), t.rot);
       if (!c?.ok) { setMessage('კომპონენტი აქ არ ეტევა. თავისუფალი ხვრელები აირჩიეთ.'); return false; }
       const p = store.get().project, d = defOf(t.def), uuid = t.id ?? newId();
       if (t.id) store.edit({ ...p, parts: p.parts.map((q) => (q.uuid === t.id ? { ...q, board: c.board } : q)) });
@@ -245,8 +244,8 @@ export function Workshop() {
         return;
       }
       const ids = Object.values(q!.board).flat();
-      const near = s.holeAt(e.clientX, e.clientY, 30), grab = near && ids.map(holeOf).sort((a, b) => Math.hypot(a.x - near.x, a.z - near.z) - Math.hypot(b.x - near.x, b.z - near.z))[0];
-      if (grab) drag.current = { k: 'move', id, grab: near!, x: e.clientX, y: e.clientY, moved: false };
+      const at = s.pointAt(e.clientX, e.clientY);
+      if (at && ids.length) drag.current = { k: 'move', id, grab: { x: at[0], z: at[1] }, x: e.clientX, y: e.clientY, moved: false };
     };
     const label0 = () => { tip.current!.hidden = true; };
     const hover = (e: PointerEvent) => {
@@ -274,20 +273,22 @@ export function Workshop() {
       if (d && d.k !== 'palette') {
         if (d.k === 'move' && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
         const q = p.parts.find((z) => z.uuid === d.id), j = p.jumpers.find((z) => z.uuid === d.id);
-        const to = hole ?? s.holeAt(e.clientX, e.clientY, 4); if (!to) return;
+        // გადატანისას მანძილი კურსორის გზით ითვლება და არა უახლოესი ხვრელებით, ამიტომ კომპონენტი ზუსტად იქ ჯდება, სადაც მიიტანეს
+        const free2 = d.k === 'move' ? s.pointAt(e.clientX, e.clientY) : undefined, base = d.k === 'move' && q && holeOf(Object.values(q.board).flat()[0]), rows = free2 && q && twoRow(defOf(q.def)) ? free2 : undefined;
+        const to = rows ? holeOf('e1') : base && free2 ? nearestHole(base.x + free2[0] - d.grab.x, base.z + free2[1] - d.grab.z, 4) : hole ?? s.holeAt(e.clientX, e.clientY, 4); if (!to) return;
         if (d.k === 'move') d.moved = true;
         if (q) {
-          const def = defOf(q.def), board = d.k === 'move' ? shift(def, q.board, d.grab, to) : Object.fromEntries(Object.entries(q.board).map(([k, v]) => [k, v.map((h) => (h === d.hole ? to.id : h))]));
+          const def = defOf(q.def), board = rows && d.k === 'move' ? (([x, z]) => seat(def, [x + rows[0] - d.grab.x, z + rows[1] - d.grab.z], turnOf(def, q.board)))(middle(q.board)) : base ? shift(def, q.board, base, to) : Object.fromEntries(Object.entries(q.board).map(([k, v]) => [k, v.map((h) => (d.k === 'leg' && h === d.hole ? to.id : h))]));
           const ok = !!board && fits(p, def, board, d.id); d.next = ok ? board : undefined;
           if (board && new Set(Object.values(board).flat()).size > 1) s.ghost({ ...q, board }, ok);
         } else if (j) {
-          const move = (h: string) => { const a = holeOf(h); return d.k === 'move' ? nearestHole(a.x + to.x - d.grab.x, a.z + to.z - d.grab.z)?.id : h === d.hole ? to.id : h; };
+          const move = (h: string) => { return d.k === 'leg' && h === d.hole ? to.id : h; };
           const from = move(j.from), end = move(j.to), ok = !!from && !!end && from !== end && free(from, j.uuid) && free(end, j.uuid);
           d.next = ok ? { ...j, from: from!, to: end! } : undefined;
           if (from && end && from !== end) s.ghost({ ...j, from, to: end }, ok);
         }
       } else if (t.k === 'place' && !isSource(t.def)) {
-        const c = hole && candidate(t.def, hole, t.rot);
+        const c = candidate(t.def, hole, over ? s.pointAt(e.clientX, e.clientY) : undefined, t.rot);
         if (c) s.ghost({ uuid: 'ghost', ref: '', def: t.def, params: defaults(defOf(t.def)), board: c.board }, c.ok); else s.ghost();
       } else if (t.k === 'wire' && t.from) {
         const at = s.pointAt(e.clientX, e.clientY), last = t.via.at(-1) ?? flat(t.from);
@@ -397,7 +398,7 @@ export function Workshop() {
     : snap && snap.pace < 0.8 ? `ეს სიხშირე რეალურ დროში ვერ ითვლება. სიმულაცია დაახლოებით ${Math.max(2, Math.round(1 / Math.max(snap.pace, 0.001)))}-ჯერ უფრო ნელა მიმდინარეობს. შენელებული სიჩქარე აირჩიეთ.` : '';
   const guide = tool.k === 'trace' ? '' : tool.k === 'ground' ? 'იმ წერტილს დააჭირეთ, რომლის პოტენციალიც 0 V უნდა იყოს.' : tool.k === 'label' ? 'იმ სადენს ან ფეხს დააჭირეთ, რომელსაც სახელს არქმევთ. ერთნაირი სახელის მქონე წერტილები ერთმანეთთან შეერთებულია.' : tool.k === 'meter' ? 'სქემაზე მულტიმეტრის ადგილი მიუთითეთ. შემობრუნებისთვის R გამოიყენეთ.'
     : drawing && tool.k === 'place' ? 'სქემაზე კომპონენტის ადგილი მიუთითეთ. R კომპონენტს აბრუნებს, M სარკისებურად აბრუნებს, Esc კი მოქმედებას აუქმებს.' : drawing && tool.k === 'wire' ? 'ჯერ სადენის დასაწყისი მიუთითეთ, შემდეგ მოღუნვის ადგილები, ბოლოს კი ფეხი ან სადენი. Enter სადენს ასრულებს.' : drawing && tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.' : `დააჭირეთ სადენს, რომელსაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`)
-    : tool.k === 'place' ? 'ის ხვრელი აირჩიეთ, სადაც პირველი ფეხი უნდა ჩაჯდეს. R კომპონენტს აბრუნებს, Esc კი მოქმედებას აუქმებს.' : tool.k === 'wire' ? (tool.from ? `სადენი ${tool.from} ხვრელიდან იწყება. მეორე ხვრელი აირჩიეთ. თუ დაფის გარეთ ან Shift-ით დააჭერთ, სადენი იმ ადგილას მოიღუნება.` : 'ის ხვრელი აირჩიეთ, საიდანაც სადენი უნდა დაიწყოს.')
+    : tool.k === 'place' && twoRow(defOf(tool.def)) ? 'კომპონენტი დაფაზე მიიტანეთ და დააჭირეთ: ფეხები უახლოეს თავისუფალ რიგებში თავისით ჩაჯდება. R კომპონენტს აბრუნებს, Esc კი მოქმედებას აუქმებს.' : tool.k === 'place' ? 'ის ხვრელი აირჩიეთ, სადაც პირველი ფეხი უნდა ჩაჯდეს. R კომპონენტს აბრუნებს, Esc კი მოქმედებას აუქმებს.' : tool.k === 'wire' ? (tool.from ? `სადენი ${tool.from} ხვრელიდან იწყება. მეორე ხვრელი აირჩიეთ. თუ დაფის გარეთ ან Shift-ით დააჭერთ, სადენი იმ ადგილას მოიღუნება.` : 'ის ხვრელი აირჩიეთ, საიდანაც სადენი უნდა დაიწყოს.')
     : tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.' : `დააჭირეთ ხვრელს, სადაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`) : '';
 
   return (

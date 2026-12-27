@@ -16,7 +16,7 @@ const quick: Record<string, number[]> = {
 };
 
 export function ParamField({ def, value, set, presets, slider }: { def: ParamDef; value: number; set: (v: number) => void; presets?: boolean; slider?: boolean }) {
-  const show = (v: number) => eng(v, def.unit).trim();
+  const show = (v: number) => (def.unit ? eng(v, def.unit).trim() : String(Number(v.toPrecision(6))));
   const [text, setText] = useState(show(value)), [error, setError] = useState('');
   useEffect(() => { setText(show(value)); setError(''); }, [value]);
   if (def.options) return <label className="field"><span>{def.label}</span><select value={value} onChange={(e) => set(+e.target.value)}>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
@@ -29,7 +29,7 @@ export function ParamField({ def, value, set, presets, slider }: { def: ParamDef
   const list = presets ? quick[def.key]?.filter((v) => v >= def.min && v <= def.max) : undefined;
   return (
     <div className="field">
-      <label><span>{def.label}</span><input value={text} inputMode="text" aria-invalid={!!error} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} /></label>
+      <label><span>{def.label}</span><input value={text} inputMode="text" aria-invalid={!!error} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { /* ველიდან გასვლის შემდეგ კლავიშები R, W და Delete ისევ დაფას ემსახურება */ if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
       {slider && <input type="range" aria-label={def.label} {...(def.min > 0 && def.max / def.min > 1e4 ? { min: Math.log10(def.min), max: Math.log10(def.max), step: 0.01, value: Math.log10(value), onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(Math.min(def.max, Math.max(def.min, Number((10 ** +e.target.value).toPrecision(2))))) } : { min: def.min, max: def.max, step: (def.max - def.min) / 300, value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(Number((+e.target.value).toPrecision(3))) })} />}
       {list && <div className="chips">{list.map((v) => <button key={v} type="button" aria-pressed={v === value} onClick={() => set(v)}>{show(v)}</button>)}</div>}
       {error && <p className="warn" role="alert">{error}</p>}
