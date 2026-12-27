@@ -51,7 +51,7 @@ const workSum = (p: Params): Result => {
   return { chart: { series: [{ name: `შეკრება, ${p.n} მონაკვეთი`, x: x.map((r) => r * 100), y: y.map((v) => v * 1e3), color: SIM }, { name: 'ფორმულა', x: fine.map((r) => r * 100), y: fine.map((r) => exact(r) * 1e3), color: FORMULA, dashed: true }], xLabel: 'მანძილი, cm', yLabel: 'მუშაობა, mJ', format: (v) => eng(v / 1e3, 'J'), xFormat: (v) => `${v.toFixed(1)} cm` },
     rows: [['შეკრებით მიღებული მუშაობა', eng(A, 'J')], ['ფორმულით მიღებული მუშაობა', eng(T, 'J')], ['სხვაობა', percent(Math.abs((A - T) / T) * 100)]] };
 };
-const WorkAnalysis = () => <Analysis title="ანალიზი: გამოვთვალოთ მუშაობა მცირე ნაბიჯებით" intro="გზა მცირე მონაკვეთებად არის დაყოფილი. თითოეულზე ძალა უცვლელად ითვლება და შესრულებული მუშაობები იკრიბება. გაზარდე მონაკვეთების რაოდენობა და დარწმუნდი, რომ ჯამი ფორმულით მიღებულ შედეგს უახლოვდება." params={[P('q1', 'მუხტი q₁', 'C', 1e-6, 1e-9, 1e-3), P('q2', 'მუხტი q₂', 'C', 1e-6, 1e-9, 1e-3), P('a', 'საწყისი მანძილი', 'm', 0.05, 1e-3, 10), P('b', 'საბოლოო მანძილი', 'm', 0.3, 2e-3, 100), { ...P('n', 'მონაკვეთები', '', 4, 1, 100), options: [1, 2, 4, 10, 30, 100].map((v) => ({ value: v, label: String(v) })) }]} compute={workSum} />;
+const WorkAnalysis = () => <Analysis title="ანალიზი: გამოვთვალოთ მუშაობა მცირე ნაბიჯებით" intro="გზა მცირე მონაკვეთებად არის დაყოფილი. თითოეულზე ძალა უცვლელად ითვლება და შესრულებული მუშაობები იკრიბება. მონაკვეთების რაოდენობა გაზარდე და დარწმუნდი, რომ ჯამი ფორმულით მიღებულ შედეგს უახლოვდება." params={[P('q1', 'მუხტი q₁', 'C', 1e-6, 1e-9, 1e-3), P('q2', 'მუხტი q₂', 'C', 1e-6, 1e-9, 1e-3), P('a', 'საწყისი მანძილი', 'm', 0.05, 1e-3, 10), P('b', 'საბოლოო მანძილი', 'm', 0.3, 2e-3, 100), { ...P('n', 'მონაკვეთები', '', 4, 1, 100), options: [1, 2, 4, 10, 30, 100].map((v) => ({ value: v, label: String(v) })) }]} compute={workSum} />;
 const phiCurve = (p: Params): Result => {
   const x = steps(p.r / 4, p.r * 4, 160), u = (r: number) => (K * p.q) / r, e = (r: number) => (K * p.q) / (r * r), u0 = u(p.r / 4), e0 = e(p.r / 4);
   return { chart: { series: [{ name: 'პოტენციალი', x: x.map((r) => r * 100), y: x.map((r) => (u(r) / u0) * 100), color: SIM }, { name: 'დაძაბულობა', x: x.map((r) => r * 100), y: x.map((r) => (e(r) / e0) * 100), color: FORMULA }], xLabel: 'მანძილი, cm', yLabel: 'საწყისი მნიშვნელობის %', yMin: 0, yMax: 105, format: (v) => `${v.toFixed(1)}%`, xFormat: (v) => `${v.toFixed(1)} cm` },
@@ -63,7 +63,7 @@ const twoSources = (p: Params): Result => {
   return { chart: { series: [{ name: 'I₁', x, y: x.map((e) => mA(at(e).i1)), color: FORMULA }, { name: 'I₂', x, y: x.map((e) => mA(at(e).i2)), color: '#7a3f98' }, { name: 'I₃', x, y: x.map((e) => mA(at(e).i3)), color: SIM }], xLabel: 'მეორე წყაროს ძაბვა, V', yLabel: 'დენი, mA', format: (v) => eng(v / 1e3, 'A'), xFormat: (v) => eng(v, 'V') },
     rows: [['I₁', eng(here.i1, 'A')], ['I₂', eng(here.i2, 'A')], ['I₃ = I₁ + I₂', eng(here.i3, 'A')], ['კვანძის ძაბვა', eng(here.u, 'V')], ['მეორე წყაროს დენი ნულია, თუ მისი ძაბვაა', eng(zero, 'V')]] };
 };
-const KirchhoffAnalysis = () => <Analysis title="ანალიზი: რომელი წყარო კვებავს დატვირთვას?" intro="გაზარდე მეორე წყაროს ძაბვა. სანამ ის კვანძის ძაბვაზე ნაკლებია, I₂ უარყოფითია და მეორე წყარო ენერგიას იღებს. შემდეგ ის თავად იწყებს დატვირთვის კვებას, პირველი წყაროს დენი კი მცირდება." params={[P('e1', 'პირველი წყარო', 'V', 5, 0, 100), P('e2', 'მეორე წყარო', 'V', 3, 0, 100), P('r1', 'R₁', 'Ω', 1000, 0.01, 1e7), P('r2', 'R₂', 'Ω', 1000, 0.01, 1e7), P('r3', 'R₃', 'Ω', 2000, 0.01, 1e7)]} compute={twoSources} />;
+const KirchhoffAnalysis = () => <Analysis title="ანალიზი: რომელი წყარო კვებავს დატვირთვას?" intro="მეორე წყაროს ძაბვა გაზარდე. სანამ ის კვანძის ძაბვაზე ნაკლებია, I₂ უარყოფითია და მეორე წყარო ენერგიას იღებს. შემდეგ დატვირთვის კვებას ის თავად იწყებს, პირველი წყაროს დენი კი მცირდება." params={[P('e1', 'პირველი წყარო', 'V', 5, 0, 100), P('e2', 'მეორე წყარო', 'V', 3, 0, 100), P('r1', 'R₁', 'Ω', 1000, 0.01, 1e7), P('r2', 'R₂', 'Ω', 1000, 0.01, 1e7), P('r3', 'R₃', 'Ω', 2000, 0.01, 1e7)]} compute={twoSources} />;
 
 const E = 1.602176634e-19, K = 8.9875517923e9;
 const coulomb = (p: Params): Result => {
@@ -71,7 +71,7 @@ const coulomb = (p: Params): Result => {
   return { chart: { series: [{ name: 'ძალა', x: x.map((v) => v * 100), y: x.map(f), color: SIM }], xLabel: 'მანძილი, cm', yLabel: 'ძალა, N', format: (v) => eng(v, 'N'), xFormat: (v) => `${v.toFixed(1)} cm` },
     rows: [[`ძალა ${eng(p.r, 'm')} მანძილზე`, eng(f(p.r), 'N')], ['ძალა ორჯერ მეტ მანძილზე', `${eng(f(2 * p.r), 'N')} (ოთხჯერ ნაკლები)`], ['ელექტრონების რიცხვი q₁ მუხტში', power(p.q1 / E)]] };
 };
-export const CoulombAnalysis = () => <Analysis title="ანალიზი: როგორ იცვლება ძალა მანძილის მიხედვით?" intro="შეცვალე მუხტები ან მანძილი და დააკვირდი მრუდს. ვინაიდან ფორმულის მნიშვნელში მანძილის კვადრატია, მანძილის შემცირებისას ძალა ძალიან სწრაფად იზრდება." params={[P('q1', 'მუხტი q₁', 'C', 1e-6, 1e-9, 1e-3), P('q2', 'მუხტი q₂', 'C', 1e-6, 1e-9, 1e-3), P('r', 'მანძილი r', 'm', 0.1, 1e-3, 10)]} compute={coulomb} />;
+export const CoulombAnalysis = () => <Analysis title="ანალიზი: როგორ იცვლება ძალა მანძილის მიხედვით?" intro="მუხტები ან მანძილი შეცვალე და მრუდს დააკვირდი. ვინაიდან ფორმულის მნიშვნელში მანძილის კვადრატია, მანძილის შემცირებისას ძალა ძალიან სწრაფად იზრდება." params={[P('q1', 'მუხტი q₁', 'C', 1e-6, 1e-9, 1e-3), P('q2', 'მუხტი q₂', 'C', 1e-6, 1e-9, 1e-3), P('r', 'მანძილი r', 'm', 0.1, 1e-3, 10)]} compute={coulomb} />;
 
 const battery = (p: Params): Result => {
   const x = steps(p.i / 5, p.i * 3, 150), hours = (i: number) => p.q / i;
@@ -79,7 +79,7 @@ const battery = (p: Params): Result => {
   return { chart: { series: [{ name: 'მუშაობის დრო', x: x.map(mA), y: x.map(hours), color: SIM }], xLabel: 'დენი, mA', yLabel: 'დრო, საათი', format: (v) => `${v.toFixed(1)} სთ`, xFormat: (v) => `${v.toFixed(0)} mA` },
     rows: [['ბატარეა იმუშავებს', text], ['სულ გაივლის მუხტი', eng(p.q * 3600, 'C')], ['შენახული ენერგია', eng(p.q * 3600 * p.u, 'J')]] };
 };
-export const BatteryAnalysis = () => <Analysis title="ანალიზი: რამდენ ხანს იმუშავებს ბატარეა?" intro="ტევადობა გვიჩვენებს, სულ რა მუხტის გაცემა შეუძლია ბატარეას. რაც მეტია დატვირთვის დენი, მით უფრო სწრაფად იცლება ის. გამოთვლა იდეალურ შემთხვევას შეესაბამება, რადგან დიდი დენის დროს რეალური ბატარეის ტევადობა მცირდება." params={[P('q', 'ტევადობა', 'Ah', 2, 0.01, 200), P('i', 'დენი', 'A', 0.1, 1e-4, 50), P('u', 'ძაბვა', 'V', 3.7, 1, 48)]} compute={battery} />;
+export const BatteryAnalysis = () => <Analysis title="ანალიზი: რამდენ ხანს იმუშავებს ბატარეა?" intro="ტევადობა გვიჩვენებს, ბატარეას სულ რა მუხტის გაცემა შეუძლია. რაც მეტია დატვირთვის დენი, მით უფრო სწრაფად იცლება. გამოთვლა იდეალურ შემთხვევას შეესაბამება, რადგან დიდი დენის დროს რეალური ბატარეის ტევადობა მცირდება." params={[P('q', 'ტევადობა', 'Ah', 2, 0.01, 200), P('i', 'დენი', 'A', 0.1, 1e-4, 50), P('u', 'ძაბვა', 'V', 3.7, 1, 48)]} compute={battery} />;
 
 const N = 8.5e28;
 const drift = (p: Params): Result => {
@@ -87,7 +87,7 @@ const drift = (p: Params): Result => {
   return { chart: { series: [{ name: 'სიჩქარე', x, y: x.map(v), color: SIM }], xLabel: 'დენი, A', yLabel: 'ელექტრონების მიმართული სიჩქარე, mm/s', format: (q) => `${q.toPrecision(3)} mm/s`, xFormat: (q) => `${q.toFixed(2)} A` },
     rows: [['მიმართული სიჩქარე', `${v(p.i).toPrecision(3)} mm/s`], ['1 მეტრს ელექტრონი გაივლის', t > 5400 ? `${(t / 3600).toFixed(1)} საათში` : `${(t / 60).toFixed(0)} წუთში`], ['წამში განივ კვეთში გადის', `${power(p.i / E)} ელექტრონი`]] };
 };
-export const DriftAnalysis = () => <Analysis title="ანალიზი: რა სიჩქარით მოძრაობს ელექტრონი?" intro="სპილენძში თავისუფალი ელექტრონების რაოდენობა იმდენად დიდია, რომ დიდი დენის შესაქმნელადაც მათი ძალიან მცირე მიმართული სიჩქარეა საკმარისი. შეცვალე დენი და განივი კვეთი და შეადარე შედეგები." params={[P('i', 'დენი', 'A', 1, 1e-3, 100), P('s', 'განივი კვეთი', 'mm²', 1, 0.01, 100)]} compute={drift} />;
+export const DriftAnalysis = () => <Analysis title="ანალიზი: რა სიჩქარით მოძრაობს ელექტრონი?" intro="სპილენძში თავისუფალი ელექტრონების რაოდენობა იმდენად დიდია, რომ დიდი დენის შესაქმნელადაც მათი ძალიან მცირე მიმართული სიჩქარეა საკმარისი. დენი და განივი კვეთი შეცვალე და შედეგები შეადარე." params={[P('i', 'დენი', 'A', 1, 1e-3, 100), P('s', 'განივი კვეთი', 'mm²', 1, 0.01, 100)]} compute={drift} />;
 
 export const materials = [
   { value: 0, label: 'ვერცხლი', rho: 1.59e-8 }, { value: 1, label: 'სპილენძი', rho: 1.68e-8 }, { value: 2, label: 'ოქრო', rho: 2.44e-8 }, { value: 3, label: 'ალუმინი', rho: 2.65e-8 },
@@ -98,7 +98,7 @@ const resistance = (p: Params): Result => {
   return { chart: { series: [{ name: m.label, x, y: x.map((l) => r(l, m.rho)), color: SIM }, ...(p.m === 1 ? [] : [{ name: 'სპილენძი', x, y: x.map((l) => r(l, materials[1].rho)), color: FORMULA, dashed: true }])], xLabel: 'სიგრძე, m', yLabel: 'წინაღობა, Ω', format: (v) => eng(v, 'Ω'), xFormat: (v) => `${v.toFixed(1)} m` },
     rows: [['სადენის წინაღობა', eng(r(p.l, m.rho), 'Ω')], ['ძაბვის ვარდნა 1 A დენზე', eng(r(p.l, m.rho), 'V')], ['კუთრი წინაღობა 20 °C-ზე', `${(m.rho * 1e8).toFixed(2)} · 10⁻⁸ Ω·m`]] };
 };
-export const WireAnalysis = () => <Analysis title="ანალიზი: რისი ტოლია სადენის წინაღობა?" intro="აირჩიე მასალა და შეცვალე სადენის სიგრძე და განივი კვეთი. სიგრძის გაზრდისას წინაღობა იზრდება, განივი კვეთის გაზრდისას კი მცირდება." params={[{ ...P('m', 'მასალა', '', 1, 0, 6), options: materials }, P('l', 'სიგრძე', 'm', 10, 0.01, 10000), P('s', 'განივი კვეთი', 'mm²', 0.5, 0.001, 500)]} compute={resistance} />;
+export const WireAnalysis = () => <Analysis title="ანალიზი: რისი ტოლია სადენის წინაღობა?" intro="მასალა აირჩიე და სადენის სიგრძე და განივი კვეთი შეცვალე. სიგრძის გაზრდისას წინაღობა იზრდება, განივი კვეთის გაზრდისას კი მცირდება." params={[{ ...P('m', 'მასალა', '', 1, 0, 6), options: materials }, P('l', 'სიგრძე', 'm', 10, 0.01, 10000), P('s', 'განივი კვეთი', 'mm²', 0.5, 0.001, 500)]} compute={resistance} />;
 
 const ohm = (p: Params): Result => {
   const x = steps(0, 12, 24), sim = x.map((u) => solveDC(vary({ ...circuits.ohm, jumpers: [...circuits.ohm.jumpers, { uuid: 'close', from: 'b10', to: 'FN10', color: '#000000' }] }, { V1: { voltage: u, current: 3 }, R1: { resistance: p.r } })).part('R1').i['1']), f = x.map((u) => u / p.r);
@@ -106,7 +106,7 @@ const ohm = (p: Params): Result => {
   return { chart: { series: [{ name: 'სიმულაცია', x, y: sim.map(mA), color: SIM }, { name: 'ფორმულა U/R', x, y: f.map(mA), color: FORMULA, dashed: true }], xLabel: 'ძაბვა, V', yLabel: 'დენი, mA', format: (v) => eng(v / 1e3, 'A'), xFormat: (v) => `${v.toFixed(1)} V` },
     rows: [['უდიდესი სხვაობა', percent(worst(sim, f))], ['დენი 5 V-ზე', eng(5 / p.r, 'A')], ['0.25 W რეზისტორი უძლებს', `${eng(lim, 'V')}-მდე`]] };
 };
-export const OhmAnalysis = () => <Analysis title="ანალიზი: როგორ არის დამოკიდებული დენი ძაბვაზე?" intro="ერთი და იგივე წრედი ორჯერ არის გამოთვლილი, სიმულაციით და ომის კანონით. თუ ორი შედეგი ერთმანეთს ემთხვევა, წერტილები წრფეზე განლაგდება. რაც მეტია წინაღობა, მით უფრო დამრეცია ეს წრფე." params={[P('r', 'წინაღობა', 'Ω', 1000, 10, 1e6)]} compute={ohm} />;
+export const OhmAnalysis = () => <Analysis title="ანალიზი: როგორ არის დამოკიდებული დენი ძაბვაზე?" intro="ერთი და იგივე წრედი ორჯერ, სიმულაციით და ომის კანონით არის გამოთვლილი. თუ ორი შედეგი ერთმანეთს ემთხვევა, წერტილები წრფეზე განლაგდება. რაც მეტია წინაღობა, მით უფრო დამრეცია ეს წრფე." params={[P('r', 'წინაღობა', 'Ω', 1000, 10, 1e6)]} compute={ohm} />;
 
 const led = (p: Params): Result => {
   const c = ledColors[p.color], x = steps(100, 1000, 45), at = (r: number) => solveDC(vary(circuits.led, { V1: { voltage: p.u, current: 3 }, R1: { resistance: r }, D1: { color: p.color } })).part('D1');
@@ -133,7 +133,7 @@ const charge = (p: Params, opens = false): Result => {
     rows: [['დროის მუდმივა τ = RC', eng(tau, 's')], ['უდიდესი სხვაობა ფორმულასთან', percent(worst(y, f))], ...(opens ? [['0.65 V-ს მიაღწევს', k > 0 ? eng(t[k], 's') : 'ვერ აღწევს'], ['იგივე ფორმულით', p.u > 0.65 ? eng(rcTimeTo(p.u, p.r, p.c, 0.65), 's') : '–']] as [string, string][] : [['99%-მდე დამუხტვა, 5τ', eng(5 * tau, 's')], ['დენი ჩართვის მომენტში', eng(p.u / p.r, 'A')], ['მუხტი ბოლოს, q = CU', eng(p.c * p.u, 'C')]] as [string, string][])] };
 };
 const delay = (p: Params) => charge(p, true);
-const DelayAnalysis = () => <Analysis title="ანალიზი: როგორ იმუხტება კონდენსატორი?" intro="ამ გრაფიკზე მხოლოდ რეზისტორი და კონდენსატორია გათვალისწინებული, ტრანზისტორის გარეშე. შეცვალე წინაღობა ან ტევადობა და დააკვირდი, რა დროში აღწევს ძაბვა ტრანზისტორის გახსნის ზღვარს." params={[P('u', 'ძაბვა', 'V', 5, 1, 30), P('r', 'წინაღობა', 'Ω', 47000, 10, 1e7), P('c', 'ტევადობა', 'F', 1e-4, 1e-9, 0.1)]} compute={delay} />;
+const DelayAnalysis = () => <Analysis title="ანალიზი: როგორ იმუხტება კონდენსატორი?" intro="ამ გრაფიკზე ტრანზისტორის გარეშე მხოლოდ რეზისტორი და კონდენსატორია გათვალისწინებული. შეცვალე წინაღობა ან ტევადობა და დააკვირდი, ძაბვა ტრანზისტორის გახსნის ზღვარს რა დროში აღწევს." params={[P('u', 'ძაბვა', 'V', 5, 1, 30), P('r', 'წინაღობა', 'Ω', 47000, 10, 1e7), P('c', 'ტევადობა', 'F', 1e-4, 1e-9, 0.1)]} compute={delay} />;
 
 const night = (p: Params): Result => {
   const x = steps(1, 400, 80), at = (lux: number) => solveDC(vary(circuits.night, { R2: { resistance: p.r2 } }, { R3: Math.log10(lux) })), sim = x.map((l) => at(l).part('D1').i.A), base = x.map((l) => { const q = at(l).part('Q1'); return q.v.B - q.v.E; });
@@ -173,7 +173,7 @@ const series = (p: Params): Result => {
   return { chart: { series: (['R1', 'R2', 'R3'] as const).map((r, i) => ({ name: `ძაბვა ${r}-ზე`, x, y: all.map((s) => drop(s, r)), color: [SIM, FORMULA, '#2463b5'][i] })), xLabel: 'R3, Ω', yLabel: 'ძაბვა, V', format: (v) => eng(v, 'V'), xFormat: (v) => eng(v, 'Ω') },
     rows: [['საერთო წინაღობა', eng(p.r1 + p.r2 + p.r3, 'Ω')], ['დენი, ყველგან ერთი', eng(here.part('R1').i['1'], 'A')], ['ძაბვები', us.map((v) => eng(v, 'V')).join(' + ')], ['მათი ჯამი', eng(us[0] + us[1] + us[2], 'V')]] };
 };
-const SeriesAnalysis = () => <Analysis title="ანალიზი: როგორ ნაწილდება ძაბვა რეზისტორებს შორის?" intro="გაზარდე მესამე რეზისტორის წინაღობა. მასზე ძაბვის ვარდნა იზრდება, დანარჩენ რეზისტორებზე კი მცირდება, თუმცა მათი ჯამი ყოველთვის კვების ძაბვის ტოლია." params={[P('u', 'კვების ძაბვა', 'V', 6, 0.5, 30), P('r1', 'R1', 'Ω', 1000, 10, 1e6), P('r2', 'R2', 'Ω', 2000, 10, 1e6), P('r3', 'R3', 'Ω', 3000, 10, 1e6)]} compute={series} />;
+const SeriesAnalysis = () => <Analysis title="ანალიზი: როგორ ნაწილდება ძაბვა რეზისტორებს შორის?" intro="მესამე რეზისტორის წინაღობა გაზარდე. მასზე ძაბვის ვარდნა იზრდება, დანარჩენ რეზისტორებზე კი მცირდება, თუმცა მათი ჯამი ყოველთვის კვების ძაბვის ტოლია." params={[P('u', 'კვების ძაბვა', 'V', 6, 0.5, 30), P('r1', 'R1', 'Ω', 1000, 10, 1e6), P('r2', 'R2', 'Ω', 2000, 10, 1e6), P('r3', 'R3', 'Ω', 3000, 10, 1e6)]} compute={series} />;
 
 const parallel = (p: Params): Result => {
   const x = steps(p.r2 / 20, p.r2 * 4, 80), f = (r2: number) => 1 / (1 / p.r1 + 1 / r2), i1 = p.u / p.r1, i2 = p.u / p.r2;
@@ -205,7 +205,7 @@ const plates = (p: Params): Result => {
     rows: [['ტევადობა', eng(c(p.d), 'F')], [`მუხტი ${eng(p.u, 'V')} ძაბვაზე`, eng(c(p.d) * p.u, 'C')], ['ტევადობა ორჯერ მეტ მანძილზე', eng(c(2 * p.d), 'F')]] };
 };
 const PlatesAnalysis = () => <Analysis title="ანალიზი: რაზეა დამოკიდებული ტევადობა?" intro="ფირფიტების ფართობის გაზრდისას ტევადობა იზრდება, მათ შორის მანძილის გაზრდისას კი მცირდება. სწორედ ამიტომ კონდენსატორში ფირფიტებს თხელ ზოლებად ახვევენ. დიელექტრიკის მონაცემები მიახლოებითია." params={[{ ...P('k', 'დიელექტრიკი', '', 0, 0, 4), options: dielectrics }, { ...P('s', 'ფართობი, cm²', '', 100, 0.1, 1e4) }, { ...P('d', 'მანძილი, mm', '', 1, 0.001, 100) }, P('u', 'ძაბვა', 'V', 10, 0.1, 1000)]} compute={plates} />;
-const ChargeAnalysis = () => <Analysis title="ანალიზი: რა სიჩქარით იმუხტება კონდენსატორი?" intro="ერთი და იგივე წრედი ორჯერ არის გამოთვლილი, სიმულაციით და ფორმულით. τ დროში კონდენსატორი დაახლოებით 63%-მდე იმუხტება, 5τ დროში კი თითქმის სრულად." params={[P('u', 'ძაბვა', 'V', 5, 1, 30), P('r', 'წინაღობა', 'Ω', 47000, 10, 1e7), P('c', 'ტევადობა', 'F', 1e-4, 1e-9, 0.1)]} compute={rc} />;
+const ChargeAnalysis = () => <Analysis title="ანალიზი: რა სიჩქარით იმუხტება კონდენსატორი?" intro="ერთი და იგივე წრედი ორჯერ, სიმულაციით და ფორმულით არის გამოთვლილი. τ დროში კონდენსატორი დაახლოებით 63%-მდე იმუხტება, 5τ დროში კი თითქმის სრულად." params={[P('u', 'ძაბვა', 'V', 5, 1, 30), P('r', 'წინაღობა', 'Ω', 47000, 10, 1e7), P('c', 'ტევადობა', 'F', 1e-4, 1e-9, 0.1)]} compute={rc} />;
 const capjoin = (p: Params): Result => {
   const x = steps(p.c2 / 40, p.c2 * 3, 80), ser = (c: number) => (p.c1 * c) / (p.c1 + c), q = ser(p.c2) * p.u;
   return { chart: { series: [{ name: 'პარალელურად', x: x.map((v) => v * 1e6), y: x.map((v) => (p.c1 + v) * 1e6), color: SIM }, { name: 'მიმდევრობით', x: x.map((v) => v * 1e6), y: x.map((v) => ser(v) * 1e6), color: FORMULA }], xLabel: 'C2, µF', yLabel: 'საერთო ტევადობა, µF', format: (v) => eng(v / 1e6, 'F'), xFormat: (v) => eng(v / 1e6, 'F') },
@@ -218,7 +218,7 @@ const wireField = (p: Params): Result => {
   return { chart: { series: [{ name: 'მაგნიტური ინდუქცია', x, y: x.map((q) => b(q) * 1e6), color: SIM }], xLabel: 'მანძილი სადენიდან, cm', yLabel: 'B, µT', format: (v) => eng(v / 1e6, 'T'), xFormat: (v) => `${v.toPrecision(3)} cm`, mark: { y: 50, text: 'დედამიწის ველი, დაახლოებით 50 µT' } },
     rows: [['ინდუქცია ამ მანძილზე', eng(b(p.r), 'T')], ['დედამიწის ველთან შედარებით', `${Number(((b(p.r) / 5e-5) * 100).toPrecision(2))}%`]] };
 };
-const FieldAnalysis = () => <Analysis title="ანალიზი: რამდენად ძლიერია სწორი სადენის ველი?" intro="სადენის მაგნიტური ველი დენის პროპორციულია და მანძილის ზრდასთან ერთად სუსტდება. შეადარე ის დედამიწის ველს, რომელიც კომპასის ისარს აბრუნებს." params={[P('i', 'დენი', 'A', 5, 0.001, 1000), { ...P('r', 'მანძილი, cm', '', 2, 0.1, 100) }]} compute={wireField} />;
+const FieldAnalysis = () => <Analysis title="ანალიზი: რამდენად ძლიერია სწორი სადენის ველი?" intro="სადენის მაგნიტური ველი დენის პროპორციულია და მანძილის ზრდასთან ერთად სუსტდება. ის დედამიწის ველს შეადარე, რომელიც კომპასის ისარს აბრუნებს." params={[P('i', 'დენი', 'A', 5, 0.001, 1000), { ...P('r', 'მანძილი, cm', '', 2, 0.1, 100) }]} compute={wireField} />;
 
 const coil = (p: Params): Result => {
   const l = (MU0 * p.mu * p.n ** 2 * Math.PI * (p.d * 0.01) ** 2) / 4 / (p.l * 0.01), tau = l / p.r, h = tau / 200, c = new Circuit(), t = [0], y = [0];
@@ -247,7 +247,7 @@ const acWave = (p: Params): Result => {
   return { chart: { series: [{ name: 'ძაბვა', x: x.map((t) => t * unit), y, color: SIM }], xLabel: `დრო, ${unit === 1e6 ? 'µs' : unit === 1e3 ? 'ms' : 's'}`, yLabel: 'ძაბვა, V', yMin: -p.a * 1.15, yMax: p.a * 1.15, format: (v) => eng(v, 'V'), xFormat: (v) => eng(v / unit, 's'), mark: { y: rms, text: 'მოქმედი მნიშვნელობა' } },
     rows: [['პერიოდი T = 1/f', eng(T, 's')], ['ამპლიტუდა', eng(p.a, 'V')], ['მოქმედი მნიშვნელობა (RMS)', eng(rms, 'V')], ['საშუალო მნიშვნელობა', '0 V']] };
 };
-const AcAnalysis = () => <Analysis title="ანალიზი: როგორ უკავშირდება ერთმანეთს სიხშირე, პერიოდი და მოქმედი მნიშვნელობა?" intro="შეცვალე სიხშირე და დააკვირდი პერიოდს. ერთნაირი ამპლიტუდის დროს სხვადასხვა ფორმის ძაბვას განსხვავებული მოქმედი მნიშვნელობა აქვს." params={[{ ...P('shape', 'ფორმა', '', 0, 0, 2), options: shapes }, P('f', 'სიხშირე', 'Hz', 50, 0.01, 1e6), P('a', 'ამპლიტუდა', 'V', 5, 0.01, 400)]} compute={acWave} />;
+const AcAnalysis = () => <Analysis title="ანალიზი: როგორ უკავშირდება ერთმანეთს სიხშირე, პერიოდი და მოქმედი მნიშვნელობა?" intro="სიხშირე შეცვალე და პერიოდს დააკვირდი. ერთნაირი ამპლიტუდის დროს სხვადასხვა ფორმის ძაბვას განსხვავებული მოქმედი მნიშვნელობა აქვს." params={[{ ...P('shape', 'ფორმა', '', 0, 0, 2), options: shapes }, P('f', 'სიხშირე', 'Hz', 50, 0.01, 1e6), P('a', 'ამპლიტუდა', 'V', 5, 0.01, 400)]} compute={acWave} />;
 
 const filter = (p: Params): Result => {
   const fc = 1 / (2 * Math.PI * p.r * p.c), n = 25, x = Array.from({ length: n }, (_, i) => fc * 10 ** ((i / (n - 1)) * 4 - 2)), low = p.type === 0;
@@ -363,7 +363,7 @@ const pwmWave = (p: Params): Result => {
   return { chart: { series: [{ name: 'PWM სიგნალი', x: x.map((t) => t * unit), y: x.map((t) => (((t % T) + T) % T < on ? p.u : 0)), color: FORMULA }, { name: 'ფილტრის გამოსავალი', x: x.map((t) => t * unit), y: x.map(at), color: SIM }], xLabel: `დრო, ${unit === 1e6 ? 'µs' : unit === 1e3 ? 'ms' : 's'}`, yLabel: 'ძაბვა, V', yMin: 0, yMax: p.u * 1.1, format: (v) => eng(v, 'V'), xFormat: (v) => eng(v / unit, 's') },
     rows: [['იმპულსის ხანგრძლივობა', eng(on, 's')], ['საშუალო ძაბვა D · U', eng((p.d / 100) * p.u, 'V')], ['პულსაცია', eng(hi - lo, 'V')], ['დროის მუდმივა RC', eng(tau, 's')]] };
 };
-const PwmAnalysis = () => <Analysis title="ანალიზი: როგორ იქცევა იმპულსები მუდმივ ძაბვად?" intro="საშუალო ძაბვას მხოლოდ შევსების კოეფიციენტი განსაზღვრავს. პულსაცია კი მით ნაკლებია, რაც მეტია სიხშირე და ფილტრის დროის მუდმივა. სცადე სიხშირის ათჯერ გაზრდა." params={[P('u', 'იმპულსის ძაბვა', 'V', 5, 0.1, 400), P('d', 'შევსება, %', '', 30, 1, 99), P('f', 'სიხშირე', 'Hz', 1000, 0.01, 1e7), P('r', 'რეზისტორი', 'Ω', 1000, 0.1, 1e7), P('c', 'კონდენსატორი', 'F', 1e-6, 1e-12, 1)]} compute={pwmWave} />;
+const PwmAnalysis = () => <Analysis title="ანალიზი: როგორ იქცევა იმპულსები მუდმივ ძაბვად?" intro="საშუალო ძაბვას მხოლოდ შევსების კოეფიციენტი განსაზღვრავს. პულსაცია კი მით ნაკლებია, რაც მეტია სიხშირე და ფილტრის დროის მუდმივა. სიხშირის ათჯერ გაზრდა სცადე." params={[P('u', 'იმპულსის ძაბვა', 'V', 5, 0.1, 400), P('d', 'შევსება, %', '', 30, 1, 99), P('f', 'სიხშირე', 'Hz', 1000, 0.01, 1e7), P('r', 'რეზისტორი', 'Ω', 1000, 0.1, 1e7), P('c', 'კონდენსატორი', 'F', 1e-6, 1e-12, 1)]} compute={pwmWave} />;
 
 const boardLoss = (p: Params): Result => {
   const wire = (0.0175 * p.l) / (Math.PI * 0.3 ** 2), R = p.n * p.rc + wire, x = steps(0, Math.max(1, p.i * 2), 60);

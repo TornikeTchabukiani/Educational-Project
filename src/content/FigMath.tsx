@@ -25,7 +25,7 @@ export const FractionAdd = fig({
     if (v.s) { bar(176, m, Math.min(A, m), '#f0b46c'); for (let i = 0; i < C && A + i < m; i++) p.rect(150 + ((A + i) * 360) / m, 176, 360 / m, 44, '#8fb8e6', ink.soft, 0, 1); const s = A + C, g = gcd(s, m); p.text('ჯამი', 90, 198, { bold: true, color: ink.text, size: 18 }); p.text(`${a}/${b} + ${c}/${d} = ${A}/${m} + ${C}/${m} = ${s}/${m}${g > 1 ? ` = ${s / g}/${m / g}` : ''}`, 320, 252, { bold: true, color: ink.text, size: 18 }); if (s > m) p.text(`ჯამი ერთზე მეტია და ზოლში სრულად ვერ ეტევა`, 320, 278, { size: 14 }); }
     else p.text('ნაწილების ზომა განსხვავებულია, ამიტომ მათ პირდაპირ ვერ შევკრებთ', 320, 205, { size: 16 });
   },
-  note: 'წილადების შესაკრებად ორივე ზოლი ტოლ ნაწილებად უნდა დავყოთ. აირჩიე „საერთო მნიშვნელი“ და დააკვირდი: შეფერადებული ფართობი არ იცვლება, იცვლება მხოლოდ დანაყოფების რაოდენობა.',
+  note: 'წილადების შესაკრებად ორივე ზოლი ტოლ ნაწილებად უნდა დავყოთ. აირჩიე „საერთო მნიშვნელი“ და დააკვირდი: შეფერადებული ფართობი არ იცვლება, მხოლოდ დანაყოფების რაოდენობა იცვლება.',
 });
 export const Proportions = fig({
   h: 330, still: true, label: 'პირდაპირი და უკუპროპორციულობის გრაფიკი', knobs: [{ key: 'k', label: 'დამოკიდებულება', min: 0, max: 1, def: 0, options: ['პირდაპირი', 'უკუ'] }, { key: 'x', label: 'x', min: 1, max: 6, step: 0.5, def: 2 }],
@@ -54,7 +54,7 @@ export const RootSquare = fig({
     const lo = Math.floor(a + 1e-9), exact = Math.abs(a - Math.round(a)) < 1e-9; p.text(`S = ${v.S}`, 470, 56, { bold: true, color: '#a35f17', size: 22 }); p.text(`√${v.S} ${exact ? '=' : '≈'} ${exact ? Math.round(a) : a.toFixed(3)}`, 470, 100, { bold: true, color: ink.text, size: 24 });
     if (exact) p.text(`რადგან ${lo} · ${lo} = ${v.S}`, 470, 142, { size: 17 }); else { p.text(`${lo}² = ${lo * lo}, ${lo + 1}² = ${(lo + 1) ** 2}`, 470, 142, { size: 17 }); p.text(`ფესვი ${lo}-სა და ${lo + 1}-ს შორის არის`, 470, 168, { size: 15 }); } p.line(340, 220, 600, 220, { color: ink.soft }); for (let i = 0; i <= 10; i++) { p.line(340 + i * 26, 214, 340 + i * 26, 226, { color: ink.soft }); if (i % 2 === 0) p.text(String(i), 340 + i * 26, 242, { size: 13 }); } p.ball(340 + a * 26, 220, 7, ink.green); p.text('ფესვის ადგილი რიცხვით ღერძზე', 470, 270, { size: 14 });
   },
-  note: 'შეარჩიე ფართობი, რომლის ფესვიც მთელი რიცხვია: 1, 4, 9, 16 და ა.შ. დანარჩენ შემთხვევებში გვერდი ორ მთელ რიცხვს შორის არის. ფართობის ოთხჯერ გაზრდისას გვერდი მხოლოდ ორჯერ იზრდება.',
+  note: 'ფართობი შეარჩიე, რომლის ფესვიც მთელი რიცხვია: 1, 4, 9, 16 და ა.შ. დანარჩენ შემთხვევებში გვერდი ორ მთელ რიცხვს შორის არის. ფართობის ოთხჯერ გაზრდისას გვერდი მხოლოდ ორჯერ იზრდება.',
 });
 const steps = [['3x + 2 = 11', 3, 2, 11, 0], ['3x = 9', 3, 0, 9, 0], ['x = 3', 1, 0, 3, 0]] as const;
 export const Balance = fig({
@@ -82,7 +82,7 @@ export const Parabola = fig({
     const { X, Y } = grid(p, [40, 28, 380, 310], [-5, -9, 5, 9], [1, 3]), r = roots2(1, v.b, v.c); line(p, (x) => x * x + v.b * x + v.c, X, Y, -5, 5, -9, 9, ink.green); r.x.forEach((x) => p.ball(X(x), Y(0), 7.5, ink.orange)); const s = (k: number, t: string) => (k ? ` ${k < 0 ? '−' : '+'} ${Math.abs(k) === 1 && t ? '' : Math.abs(k)}${t}` : '');
     p.rect(414, 40, 214, 236, '#fff', ink.line, 8); p.text(`x²${s(v.b, 'x')}${s(v.c, '')} = 0`, 521, 72, { bold: true, color: ink.green, size: 18 }); p.text(`D = b² − 4c = ${minus(r.D)}`, 521, 116, { size: 16.5, color: ink.text }); p.text(r.D > 0 ? 'ორი ამონახსნი' : r.D === 0 ? 'ერთი ამონახსნი' : 'ამონახსნი არ არის', 521, 152, { bold: true, color: r.D < 0 ? ink.plus : ink.text, size: 16 }); r.x.forEach((x, i) => p.text(`x${r.x.length > 1 ? '₁₂'[i] : ''} ${Math.abs(x * 100 - Math.round(x * 100)) < 1e-9 ? '=' : '≈'} ${minus(Number(x.toFixed(2)))}`, 521, 192 + i * 32, { bold: true, color: '#a35f17', size: 19 }));
   },
-  note: 'განტოლების ამონახსნები ის წერტილებია, სადაც პარაბოლა ჰორიზონტალურ ღერძს კვეთს. შეცვალე c და იპოვე მნიშვნელობა, რომლის დროსაც ორი წერტილი ერთმანეთს ემთხვევა.',
+  note: 'განტოლების ამონახსნები ის წერტილებია, სადაც პარაბოლა ჰორიზონტალურ ღერძს კვეთს. c შეცვალე და მნიშვნელობა იპოვე, რომლის დროსაც ორი წერტილი ერთმანეთს ემთხვევა.',
 });
 
 /* ---------- გეომეტრია და ტრიგონომეტრია ---------- */
@@ -92,7 +92,7 @@ export const Radian = fig({
     const cx = 170, cy = 165, R = 115, a = (v.a * Math.PI) / 180; p.ring(cx, cy, R, R, { color: ink.line, w: 2.5 }); p.line(cx, cy, cx + R, cy, { color: ink.minus, w: 4 }); p.line(cx, cy, cx + R * Math.cos(a), cy - R * Math.sin(a), { color: ink.text, w: 3 }); if (v.a) { p.ring(cx, cy, R, R, { color: ink.orange, w: 6 }, -a, 0); p.ring(cx, cy, 30, 30, { color: ink.green, w: 3 }, -a, 0); } p.ball(cx, cy, 5, ink.text); p.text('r', cx + R / 2, cy + 17, { bold: true, color: ink.minus, size: 17 });
     p.text(`${v.a}°`, 480, 60, { bold: true, color: ink.green, size: 26 }); p.text(`${a.toFixed(2)} რადიანი`, 480, 98, { bold: true, color: ink.text, size: 21 }); p.text(`= ${(v.a / 180).toFixed(3).replace(/\.?0+$/, '')} · π`, 480, 128, { size: 17 }); p.text('რამდენი რადიუსი ეტევა რკალზე?', 480, 180, { size: 14.5 }); for (let i = 0; i < 7; i++) { const w = Math.max(0, Math.min(1, a - i)); p.rect(364 + i * 34, 200, 32, 18, '#fff', ink.line, 2, 1.4); if (w > 0.01) p.rect(364 + i * 34, 200, 32 * w, 18, ink.orange, undefined, 2); } p.text(`${a.toFixed(2)}`, 480, 244, { bold: true, color: '#a35f17', size: 19 });
   },
-  note: 'რადიანი გვიჩვენებს, რამდენჯერ აღემატება რკალის სიგრძე რადიუსს. დააყენე 57° და დაინახავ, რომ რკალის სიგრძე თითქმის ზუსტად რადიუსის ტოლია. სრულ წრეწირზე დაახლოებით 6.28 რადიუსი ეტევა.',
+  note: 'რადიანი გვიჩვენებს, რკალის სიგრძე რადიუსს რამდენჯერ აღემატება. 57° დააყენე და დაინახავ, რომ რკალის სიგრძე თითქმის ზუსტად რადიუსის ტოლია. სრულ წრეწირზე დაახლოებით 6.28 რადიუსი ეტევა.',
 });
 export const Shadow = fig({
   h: 310, still: true, label: 'ხის სიმაღლის გაზომვა ჩრდილით', knobs: [{ key: 'a', label: 'მზის სიმაღლე ჰორიზონტიდან', min: 25, max: 65, step: 1, def: 40, show: (v) => `${v}°` }],
@@ -110,7 +110,7 @@ export const PythagorasSquares = fig({
     p.text(`${v.a * v.a}`, ox - a / 2, oy - a / 2, { bold: true, color: '#a35f17', size: 19 }); p.text(`${v.b * v.b}`, ox + b / 2, oy + b / 2, { bold: true, color: ink.minus, size: 19 }); const c2 = v.a ** 2 + v.b ** 2, c = Math.sqrt(c2); p.text(`${c2}`, (A[0] + C[0]) / 2, (A[1] + C[1]) / 2, { bold: true, color: ink.green, size: 19 });
     p.text(`${v.a}² + ${v.b}² = ${v.a ** 2} + ${v.b ** 2} = ${c2}`, 505, 252, { bold: true, color: ink.text, size: 17 }); p.text(`c = √${c2} ${Number.isInteger(c) ? '=' : '≈'} ${Number(c.toFixed(2))}`, 505, 286, { bold: true, color: ink.green, size: 20 });
   },
-  note: 'რიცხვები კვადრატების ფართობებია. შეარჩიე კათეტები 3 და 4: ჰიპოტენუზა მთელი რიცხვი, 5 იქნება. სცადე სხვა წყვილებიც და შეამოწმე, რომ ფართობების ჯამი ყოველთვის ემთხვევა ერთმანეთს.',
+  note: 'რიცხვები კვადრატების ფართობებია. შეარჩიე კათეტები 3 და 4: ჰიპოტენუზა მთელი რიცხვი, 5 იქნება. სცადე სხვა წყვილებიც და შეამოწმე, რომ ფართობების ჯამი ერთმანეთს ყოველთვის ემთხვევა.',
 });
 export const CircleSlices = fig({
   h: 330, still: true, label: 'წრის ნაჭრებისგან აგებული ფიგურა მართკუთხედს უახლოვდება', knobs: [{ key: 'n', label: 'ნაჭრების რაოდენობა', min: 6, max: 48, step: 2, def: 8 }],
@@ -128,7 +128,7 @@ export const TrigTriangle = fig({
     p.text('ჰიპოტენუზა 1', s > 0.55 ? x0 + R * c + 62 : x0 + (R * c) / 2 - 20 * s - 12, s > 0.55 ? y0 - R * s - 12 : y0 - (R * s) / 2 - 22 * c - 6, { size: 14, color: ink.text, bold: true }); p.text('cos α', x0 + (R * c) / 2, y0 + 20, { bold: true, color: ink.minus, size: 16 }); if (s > 0.12) p.text('sin α', Math.max(x + 30, x0 + R * Math.sqrt(1 - (s * s) / 4) + 30), y0 - (R * s) / 2, { bold: true, color: '#a35f17', size: 16 });
     const row = (Y: number, n: string, val: string, k: number, col: string) => { p.text(n, 398, Y, { bold: true, color: col, size: 17 }); p.rect(436, Y - 9, 110, 18, '#eef2f0', ink.line, 4); if (k > 0.005) p.rect(436, Y - 9, 110 * Math.min(1, k), 18, col, undefined, 4); p.text(val, 590, Y, { bold: true, color: ink.text, size: 17 }); }; row(70, 'sin', s.toFixed(3), s, ink.orange); row(116, 'cos', c.toFixed(3), c, ink.minus); row(162, 'tg', Math.tan(a).toFixed(3), Math.tan(a) / 4, ink.purple); p.text(`sin² + cos² = ${(s * s).toFixed(3)} + ${(c * c).toFixed(3)} = 1`, 486, 214, { size: 14.5 }); p.text(`α = ${v.a}°`, 486, 30, { bold: true, color: ink.green, size: 19 });
   },
-  note: 'ჰიპოტენუზის სიგრძე ერთის ტოლია, ამიტომ ლურჯი კათეტი კოსინუსია, ნარინჯისფერი კი სინუსი. კუთხის გაზრდისას სინუსი იზრდება, კოსინუსი კი მცირდება. იპოვე კუთხე, რომლის დროსაც ისინი ტოლია.',
+  note: 'ჰიპოტენუზის სიგრძე ერთის ტოლია, ამიტომ ლურჯი კათეტი კოსინუსია, ნარინჯისფერი კი სინუსი. კუთხის გაზრდისას სინუსი იზრდება, კოსინუსი კი მცირდება. კუთხე იპოვე, რომლის დროსაც ისინი ტოლია.',
 });
 export const VectorAdd = fig({
   h: 330, still: true, label: 'ორი ვექტორის შეკრება', knobs: [{ key: 'a', label: 'ვექტორებს შორის კუთხე', min: 0, max: 180, step: 5, def: 90, show: (v) => `${v}°` }, { key: 'b', label: 'მეორე ვექტორის სიგრძე', min: 1, max: 5, step: 1, def: 3 }],
@@ -188,5 +188,5 @@ export const DiceRun = fig({
     const n = S.n; p.line(40, 262, 430, 262, { color: ink.soft }); const Y = (q: number) => 262 - q * 480; p.line(40, Y(1 / 6), 430, Y(1 / 6), { color: ink.plus, dash: [6, 5] }); p.text('1/6', 448, Y(1 / 6), { bold: true, color: ink.plus, size: 15 }); S.c.forEach((c, i) => { const q = n ? c / n : 0, x = 52 + i * 63; p.rect(x, Math.max(24, Y(q)), 44, 262 - Math.max(24, Y(q)), i === S.last ? ink.orange : '#8fb8e6', undefined, 3); p.text(String(i + 1), x + 22, 280, { bold: true, color: ink.text, size: 16 }); });
     p.rect(490, 40, 74, 74, '#fff', ink.text, 12, 3); const f = (S.last ?? 0) + 1, dot = (a: number, b: number) => p.ball(527 + a * 20, 77 + b * 20, 6.5, ink.text); if (f % 2) dot(0, 0); if (f > 1) { dot(-1, -1); dot(1, 1); } if (f > 3) { dot(1, -1); dot(-1, 1); } if (f === 6) { dot(-1, 0); dot(1, 0); } p.text('გაგორებები', 527, 152, { size: 15 }); p.text(n.toLocaleString('en').replace(/,/g, ' '), 527, 180, { bold: true, color: ink.text, size: 22 }); p.text('უდიდესი გადახრა', 527, 222, { size: 14 }); p.text(n ? `${(Math.max(...S.c.map((c) => Math.abs(c / n - 1 / 6))) * 100).toFixed(1)}%` : '', 527, 250, { bold: true, color: ink.green, size: 20 });
   },
-  note: 'სვეტის სიმაღლე გვიჩვენებს, გაგორებების რა ნაწილში მოვიდა თითოეული რიცხვი. თავდაპირველად სვეტები ძლიერ განსხვავდება, გაგორებების რაოდენობის ზრდასთან ერთად კი ყველა 1/6-ს უახლოვდება.',
+  note: 'სვეტის სიმაღლე გვიჩვენებს, თითოეული რიცხვი გაგორებების რა ნაწილში მოვიდა. თავდაპირველად სვეტები ძლიერ განსხვავდება, გაგორებების რაოდენობის ზრდასთან ერთად კი ყველა 1/6-ს უახლოვდება.',
 });

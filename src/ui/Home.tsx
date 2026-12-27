@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { usePhone } from './device';
+import { LabDoor, WorkshopDoor } from './Doors';
 
 /** სახელოსნოს ოთახი, რომელიც კარს მიღმა ჩანს: მაგიდა სამაკეტო დაფით, ოსცილოსკოპი და ნათურა. */
 const WorkshopRoom = () => (
@@ -25,17 +26,26 @@ const LabRoom = () => (
   </svg>
 );
 
+/** სათაურის ქვეშ მდგომი წინადადება იმ ნივთს აღწერს, რომელსაც კურსორით ან კლავიატურით ვუახლოვდებით. */
+const welcome = 'აქ წრედს თავად ააწყობთ, ცდას ჩაატარებთ და გაიგებთ, სამყარო როგორ მუშაობს.';
+const hints = {
+  workshop: 'წრედი სამაკეტო დაფაზე ააწყვეთ, ჩართეთ და ხელსაწყოებით გაზომეთ.',
+  lab: 'ვირტუალურ მაგიდაზე ის ცდები ჩაატარეთ, რომლებიც ფიზიკის კანონებს გვიჩვენებს.',
+  reference: 'ფიზიკის, ელექტრონიკისა და მათემატიკის სტატიები მარტივიდან რთულისკენ წაიკითხეთ.',
+  map: 'აირჩიეთ, რისი გაკეთება გინდათ, და რუკა შესაბამის გზას გაჩვენებთ.',
+};
+type Tell = (to: keyof typeof hints) => { onPointerEnter: (e: PointerEvent) => void; onPointerLeave: () => void; onFocus: (e: FocusEvent) => void; onBlur: () => void };
+
 /** კარი: შეხებისას შეიღება, დაჭერისას ბოლომდე იხსნება და შესაბამის განყოფილებაში შევდივართ. */
-function Door({ to, side, name, text, room, enter, open }: { to: string; side: 'left' | 'right'; name: string; text: ReactNode; room: ReactNode; enter: (e: MouseEvent<HTMLAnchorElement>, to: string) => void; open: boolean }) {
+function Door({ to, side, badge, tell, room, leaf, enter, open }: { to: keyof typeof hints; side: 'left' | 'right'; badge?: ReactNode; tell: Tell; room: ReactNode; leaf: ReactNode; enter: (e: MouseEvent<HTMLAnchorElement>, to: string) => void; open: boolean }) {
   return (
-    <a className="door" data-side={side} data-open={open || undefined} href={`#${to}`} onClick={(e) => enter(e, to)}>
-      <b className="doorname">{name}</b>
+    <a className="door" data-side={side} data-open={open || undefined} href={`#${to}`} onClick={(e) => enter(e, to)} {...tell(to)}>
       <span className="portal">
         <span className="room">{room}</span>
-        <span className="leaf" aria-hidden="true"><i className="pane">{to === 'lab' && <><i /><i /><i /><i /></>}</i><i className="panel" /><i className="knob" /></span>
+        <span className="leaf">{leaf}<i /><i /><i /></span>
       </span>
       <span className="spill" aria-hidden="true" />
-      <span className="doortext">{text}</span>
+      {badge && <span className="doortext">{badge}</span>}
     </a>
   );
 }
@@ -44,27 +54,28 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** საწყისი გვერდი დერეფანია: ორი კარი, მაგიდაზე დადებული წიგნი და კედელზე ჩამოკიდებული რუკა. */
 export function Home() {
-  const phone = usePhone(), hall = useRef<HTMLDivElement>(null), [going, setGoing] = useState(''), timer = useRef(0); useEffect(() => () => clearTimeout(timer.current), []);
+  const phone = usePhone(), hall = useRef<HTMLDivElement>(null), [going, setGoing] = useState(''), [hint, setHint] = useState<keyof typeof hints>(), timer = useRef(0); useEffect(() => () => clearTimeout(timer.current), []);
   const enter = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
     if (going) { e.preventDefault(); return; } if (e.metaKey || e.ctrlKey || e.shiftKey || reduced() || (phone && to !== 'reference')) return; e.preventDefault();
     const h = hall.current!, a = h.getBoundingClientRect(), b = (e.currentTarget.querySelector('.portal,.book') ?? e.currentTarget).getBoundingClientRect(); h.style.transformOrigin = `${b.left + b.width / 2 - a.left}px ${b.top + b.height * 0.55 - a.top}px`;
     setGoing(to); timer.current = window.setTimeout(() => { location.hash = to; }, 1050);
   };
+  // თითით შეხებისას გვერდი მაშინვე იცვლება, ამიტომ წინადადებას მხოლოდ მაუსი და კლავიატურა ცვლის
+  const tell: Tell = (to) => ({ onPointerEnter: (e) => { if (e.pointerType === 'mouse') setHint(to); }, onPointerLeave: () => setHint(undefined), onFocus: (e) => { if (e.currentTarget.matches(':focus-visible')) setHint(to); }, onBlur: () => setHint(undefined) });
   const big = <em>ლეპტოპზე ან ტაბლეტზე</em>;
   return (
     <div className="hallbox">
       <div className="hall" ref={hall} data-going={going || undefined}>
-        <div className="halltop"><h1>გონიერი</h1><p>ააწყვეთ, გაზომეთ და თავად აღმოაჩინეთ, როგორ მუშაობს სამყარო.</p></div>
-        <Door to="workshop" side="left" name="ელექტრული წრედების სახელოსნო" text={phone ? big : 'წრედი სამაკეტო დაფაზე ააწყვეთ, ჩართეთ და გაზომეთ.'} room={<WorkshopRoom />} enter={enter} open={going === 'workshop'} />
+        <div className="halltop"><h1>გონიერი</h1><p key={hint} data-hint={hint}>{hint ? hints[hint] : welcome}</p></div>
+        <Door to="workshop" side="left"  badge={phone && big} tell={tell} room={<WorkshopRoom />} leaf={<WorkshopDoor />} enter={enter} open={going === 'workshop'} />
         <div className="middle">
-          <a className="wallmap" href="#map"><svg viewBox="0 0 220 140" aria-hidden="true"><path d="M4 10l53-6 53 8 53-8 53 6v122l-53-6-53 8-53-8-53 6z" fill="#f6ebcf" stroke="#c9b27c" strokeWidth="2" /><path d="M57 4v122M110 12v122M163 4v122" stroke="#dcc894" strokeWidth="2" /><path d="M30 112C40 70 66 96 82 66S130 40 142 74s34 22 46-32" fill="none" stroke="#b3231f" strokeWidth="4" strokeDasharray="9 8" strokeLinecap="round" /><circle cx="30" cy="113" r="7" fill="#0b6b4f" /><path d="M181 32l14 14M195 32l-14 14" stroke="#b3231f" strokeWidth="5" strokeLinecap="round" /><path d="M66 38l10-16 10 16z" fill="#7fa58f" /><circle cx="132" cy="106" r="11" fill="none" stroke="#8a6d3b" strokeWidth="2.5" /><path d="M132 97l4 9-4 9-4-9z" fill="#8a6d3b" /></svg><b>საიტის რუკა</b><span>საიდან დავიწყოთ?</span></a>
-          <a className="lectern" href="#reference" data-open={going === 'reference' || undefined} onClick={(e) => enter(e, 'reference')}>
+          <a className="wallmap" href="#map" {...tell('map')}><svg viewBox="0 0 220 140" aria-hidden="true"><path d="M4 10l53-6 53 8 53-8 53 6v122l-53-6-53 8-53-8-53 6z" fill="#f6ebcf" stroke="#c9b27c" strokeWidth="2" /><path d="M57 4v122M110 12v122M163 4v122" stroke="#dcc894" strokeWidth="2" /><path d="M30 112C40 70 66 96 82 66S130 40 142 74s34 22 46-32" fill="none" stroke="#b3231f" strokeWidth="4" strokeDasharray="9 8" strokeLinecap="round" /><circle cx="30" cy="113" r="7" fill="#0b6b4f" /><path d="M181 32l14 14M195 32l-14 14" stroke="#b3231f" strokeWidth="5" strokeLinecap="round" /><path d="M66 38l10-16 10 16z" fill="#7fa58f" /><circle cx="132" cy="106" r="11" fill="none" stroke="#8a6d3b" strokeWidth="2.5" /><path d="M132 97l4 9-4 9-4-9z" fill="#8a6d3b" /></svg><b>საიტის რუკა</b><span>საიდან დავიწყოთ?</span></a>
+          <a className="lectern" href="#reference" data-open={going === 'reference' || undefined} onClick={(e) => enter(e, 'reference')} {...tell('reference')}>
             <span className="book" aria-hidden="true"><i className="back" /><i className="sheets"><span className="page">{lines.map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}<svg viewBox="0 0 100 44"><path d="M4 22h20l4-9 7 18 7-18 7 18 7-18 4 9h36" fill="none" stroke="#17231f" strokeWidth="2.5" strokeLinejoin="round" /></svg></span></i><i className="cover"><span>ცნობარი</span><svg viewBox="0 0 100 100"><g fill="none" stroke="#f1d58a" strokeWidth="3.5"><circle cx="50" cy="50" r="7" fill="#f1d58a" /><ellipse cx="50" cy="50" rx="42" ry="16" /><ellipse cx="50" cy="50" rx="42" ry="16" transform="rotate(60 50 50)" /><ellipse cx="50" cy="50" rx="42" ry="16" transform="rotate(-60 50 50)" /></g></svg><small>გონიერი</small></i></span>
             <span className="desk" aria-hidden="true" />
-            <span className="doortext"><b>ცნობარი.</b> ფიზიკის, ელექტრონიკისა და მათემატიკის სტატიები მარტივიდან რთულისკენ.</span>
           </a>
         </div>
-        <Door to="lab" side="right" name="ფიზიკის ლაბორატორია" text={phone ? big : 'ვირტუალურ მაგიდაზე ფიზიკის ცდები ჩაატარეთ.'} room={<LabRoom />} enter={enter} open={going === 'lab'} />
+        <Door to="lab" side="right"  badge={phone && big} tell={tell} room={<LabRoom />} leaf={<LabDoor />} enter={enter} open={going === 'lab'} />
       </div>
     </div>
   );

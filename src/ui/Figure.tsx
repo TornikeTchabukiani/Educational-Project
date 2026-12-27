@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { arrows } from '../content/Formula';
 
 export const ink = { text: '#17231f', soft: '#4f5f59', line: '#cdd6d2', plus: '#c62f2f', minus: '#2463b5', green: '#0b6b4f', orange: '#d9822b', metal: '#f3e3d2', copper: '#c98f5a', pale: '#e0ece7', yellow: '#f2c230', purple: '#7a3f98', grey: '#9aa8a2' };
 interface Style { color?: string; w?: number; dash?: number[]; alpha?: number }
@@ -23,7 +24,10 @@ export class Pen {
     const L = Math.hypot(x2 - x1, y2 - y1); if (L < 3) return; const a = Math.atan2(y2 - y1, x2 - x1), size = Math.min(L * 0.7, 7 + (s.w ?? 3) * 1.8);
     this.line(x1, y1, x2 - Math.cos(a) * size * 0.8, y2 - Math.sin(a) * size * 0.8, { w: 3, ...s }); this.head(x2, y2, a, s, size);
   }
-  text(t: string, x: number, y: number, { size = 17, color = ink.soft, align = 'center' as CanvasTextAlign, bold = false } = {}) { const c = this.c; c.globalAlpha = 1; c.fillStyle = color; c.font = `${bold ? 700 : 450} ${size}px "Noto Sans Georgian Variable", "Segoe UI", Sylfaen, sans-serif`; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y); }
+  text(t: string, x: number, y: number, { size = 17, color = ink.soft, align = 'center' as CanvasTextAlign, bold = false } = {}) { const c = this.c; c.globalAlpha = 1; c.fillStyle = color; c.font = `${bold ? 700 : 450} ${size}px "Noto Sans Georgian Variable", "Segoe UI", Sylfaen, sans-serif`; c.textAlign = align; c.textBaseline = 'middle'; if (!t.includes('\u20d7')) { c.fillText(t, x, y); return; }
+    // ვექტორის აღნიშვნა: U+20D7-ის ადგილას წინა ასოს თავზე ისარს ვხატავთ, რადგან შრიფტებში ეს ნიშანი ხშირად არ არის
+    const parts = t.split('\u20d7'), clean = parts.join(''), w = c.measureText(clean).width, x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2; c.fillText(clean, x, y); c.strokeStyle = color; c.lineWidth = Math.max(1.3, size / 12); c.setLineDash([]); c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+    let sofar = ''; for (const part of parts.slice(0, -1)) { sofar += part; const b = x0 + c.measureText(sofar).width + 1, a = b - c.measureText(sofar.slice(-1)).width, h = y - size * 0.7, k = size * 0.14; c.moveTo(a, h); c.lineTo(b + 1, h); c.moveTo(b + 1 - k, h - k); c.lineTo(b + 1, h); c.lineTo(b + 1 - k, h + k); } c.stroke(); }
   rect(x: number, y: number, w: number, h: number, fill?: string, stroke?: string, r = 6, lw = 2) { const c = this.c; c.globalAlpha = 1; c.setLineDash([]); c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); } }
   ball(x: number, y: number, r: number, color: string, sign = '', alpha = 1) { const c = this.c; c.globalAlpha = alpha; c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); if (sign) { c.globalAlpha = alpha; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.4, r * 0.24); c.setLineDash([]); c.beginPath(); c.moveTo(x - r * 0.5, y); c.lineTo(x + r * 0.5, y); if (sign === '+') { c.moveTo(x, y - r * 0.5); c.lineTo(x, y + r * 0.5); } c.stroke(); } c.globalAlpha = 1; }
   electron(x: number, y: number, r = 6) { this.ball(x, y, r, ink.minus, '-'); }
@@ -81,7 +85,7 @@ export function Figure({ h, label, knobs = [], draw, note, link, still }: Scene)
           : <label key={k.key} className="field range"><span>{k.label} <b>{k.show ? k.show(v[k.key]) : v[k.key]}</b></span><input type="range" min={k.min} max={k.max} step={k.step ?? (k.max - k.min) / 100} value={v[k.key]} onChange={(e) => put(k.key, +e.target.value)} /></label>)}
         {!still && <button className="play" onClick={() => setRun(!run)}>{run ? '❚❚ გაჩერება' : '▶ გაშვება'}</button>}
       </div>}
-      {text && <figcaption>{text}</figcaption>}
+      {text && <figcaption>{typeof text === 'string' ? arrows(text) : text}</figcaption>}
     </figure>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { arrows } from '../content/Formula';
 import { labs, type LabControl, type LiveLabId, type LiveLabSpec } from '../content/labs';
 import { beam, beamPath, dropCharge, dropSpeed } from '../lab/devices';
 import { experiments, open } from '../lab/experiments';
@@ -69,21 +70,21 @@ export function LiveLab({ id }: { id: LiveLabId }) {
     if (c.k === 'beam') { const b = beam(q), closed = beamPath(q).closed; return <dl className="labreads"><div><dt>ინდუქცია B</dt><dd>{tesla(b.b)}</dd></div><div><dt>წრის რადიუსი</dt><dd>{closed ? `${b.r.toFixed(1)} cm` : 'კონა მინას ეჯახება'}</dd></div></dl>; }
     if (c.k === 'pass') { const o = m.coils[q.uuid], magnet = p.items.find((k) => k.def === 'magnet')!; return <><div className="field"><span>მაგნიტის სიჩქარე, cm/s</span><div className="chips">{speeds.map((v) => <button key={v} aria-pressed={v === speed} onClick={() => setSpeed(v)}>{v}</button>)}</div></div><button className="wide" disabled={!!o?.run} onClick={() => change(passMagnet(p.items, q, magnet, speed, m))}>მაგნიტის გატარება</button><dl className="labreads"><div><dt>უდიდესი ძაბვა</dt><dd>{(Math.abs(o?.peak ?? 0) * 1000).toFixed(0)} mV</dd></div></dl></>; }
     const o = m.oil[q.uuid], d = o?.drops.find((k) => k.id === o.chosen), u = param(q, 'volt'), v0 = d ? -dropSpeed(d, 0) : 0, v = d ? dropSpeed(d, u) : 0, calm = !!d && u > 0 && Math.abs(v) < 0.025 * v0, volt = (n: number) => edit(q, { p: { ...q.p, volt: Math.max(0, Math.min(600, n)) } }), e19 = calm ? dropCharge(v0, u).q * 1e19 : 0;
-    return <div className="labdrop"><Microscope motion={motion} id={q.uuid} volt={u} pick={(n) => { o.chosen = n; tick((k) => k + 1); }} /><div><Slide name="ფირფიტების ძაბვა" unit=" V" min={0} max={600} step={1} value={u} set={volt} /><div className="chips">{[-5, -1, 1, 5].map((k) => <button key={k} onClick={() => volt(u + k)}>{k > 0 ? '+' : '−'}{Math.abs(k)} V</button>)}</div><p className="fine" role="status">{!d ? 'წვეთი აირჩიე: დააჭირე მას.' : calm ? `წვეთი გაჩერდა. მისი მუხტია ${e19.toFixed(1)}·10⁻¹⁹ C, ანუ დაახლოებით ${Math.round(e19 / 1.602)} e.` : v > 0 ? 'წვეთი ადის, ძაბვა ზედმეტია.' : 'წვეთი ეშვება, ძაბვა არ ჰყოფნის.'}</p></div></div>;
+    return <div className="labdrop"><Microscope motion={motion} id={q.uuid} volt={u} pick={(n) => { o.chosen = n; tick((k) => k + 1); }} /><div><Slide name="ფირფიტების ძაბვა" unit=" V" min={0} max={600} step={1} value={u} set={volt} /><div className="chips">{[-5, -1, 1, 5].map((k) => <button key={k} onClick={() => volt(u + k)}>{k > 0 ? '+' : '−'}{Math.abs(k)} V</button>)}</div><p className="fine" role="status">{!d ? 'წვეთი აირჩიე: მას დააჭირე.' : calm ? `წვეთი გაჩერდა. მისი მუხტია ${e19.toFixed(1)}·10⁻¹⁹ C, ანუ დაახლოებით ${Math.round(e19 / 1.602)} e.` : v > 0 ? 'წვეთი ადის, ძაბვა ზედმეტია.' : 'წვეთი ეშვება, ძაბვა არ ჰყოფნის.'}</p></div></div>;
   };
   return (
     <section className="livelab">
-      <h3>{exp.title}</h3><p>{spec.text}</p>
+      <h3>{exp.title}</h3><p>{arrows(spec.text)}</p>
       <div className="liveboard">
         <div className="stage" ref={host}>
-          <div className="labtags" ref={tags}>{p.items.map((q) => { const t = captionOf(q, p, solved.current!, motion.current, forces.current); return t && <span key={q.uuid} data-id={q.uuid} className={FORCED.has(q.def) && q.def !== 'electroscope' && Math.abs(q.q) >= 0.05 ? (q.q > 0 ? 'pos' : 'neg') : ''}>{t}</span>; })}</div>
+          <div className="labtags" ref={tags}>{p.items.map((q) => { const t = captionOf(q, p, solved.current!, motion.current, forces.current); return t && <span key={q.uuid} data-id={q.uuid} className={FORCED.has(q.def) && q.def !== 'electroscope' && Math.abs(q.q) >= 0.05 ? (q.q > 0 ? 'pos' : 'neg') : ''}>{arrows(t)}</span>; })}</div>
           {failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა.</p>}
           <div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button><button onClick={again}>თავიდან</button></div>
         </div>
         <div className="under">
           <div className="knobs">{spec.controls.map((c, i) => <div key={i}>{control(c)}</div>)}
             {spec.flags && <div className="labflags">{spec.flags.map((k) => <label key={k}><input type="checkbox" checked={p.layers[k]} onChange={(e) => put({ ...project.current!, layers: { ...project.current!.layers, [k]: e.target.checked } })} />{layerNames.find(([n]) => n === k)![1]}</label>)}</div>}</div>
-          {phone ? <p className="fine onlybig">სრული ცდა ლეპტოპზე ან ტაბლეტზე იხსნება.</p> : <button className="primary" onClick={go}>გახსენი ლაბორატორიაში</button>}
+          {phone ? <p className="fine onlybig">სრული ცდა ლეპტოპზე ან ტაბლეტზე იხსნება.</p> : <button className="primary" onClick={go}>ლაბორატორიაში გახსნა</button>}
         </div>
       </div>
     </section>

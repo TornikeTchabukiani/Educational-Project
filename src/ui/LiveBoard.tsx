@@ -55,7 +55,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
       <div className="under">
         <div className="knobs">{children}{controls.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div>
         {meters.map((m, i) => <div className="reads" key={m.uuid}><span>{names[m.mode]}{meters.length > 1 ? ` ${i + 1}` : ''}</span><output className="lcd">{display(m, current, snap)}</output></div>)}
-        {phone ? <p className="fine onlybig">წრედის შეცვლა ლეპტოპზე ან ტაბლეტზე შეგიძლია.</p> : <button className="primary" onClick={open}>გახსენი სახელოსნოში</button>}
+        {phone ? <p className="fine onlybig">წრედის შეცვლა ლეპტოპზე ან ტაბლეტზე შეგიძლია.</p> : <button className="primary" onClick={open}>სახელოსნოში გახსნა</button>}
       </div>
       {drawings[sheet] && <Schematic project={current} drawing={drawings[sheet]} flip={flip} />}
     </div>

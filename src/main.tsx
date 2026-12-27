@@ -14,13 +14,13 @@ import { scrollKey } from './ui/LiveBoard';
 import { Workshop } from './ui/Workshop';
 
 /** მენიუ: სრული სახელი და მოკლე, ვიწრო ეკრანისთვის. */
-const pages = { workshop: ['ელექტრული წრედების სახელოსნო', 'სახელოსნო'], lab: ['ფიზიკის ლაბორატორია', 'ლაბორატორია'], reference: ['ცნობარი', 'ცნობარი'], about: ['საიტის შესახებ', 'შესახებ'] } as const;
-type Page = keyof typeof pages | 'home' | 'map';
-function route(): [Page, string | undefined] { const [p, id] = location.hash.slice(1).split('/'); return [p in pages || p === 'map' ? (p as Page) : 'home', id]; }
+const pages = { workshop: ['ელექტრული წრედების სახელოსნო', 'სახელოსნო'], lab: ['ფიზიკის ლაბორატორია', 'ლაბორატორია'], reference: ['ცნობარი', 'ცნობარი'], map: ['საიტის რუკა', 'რუკა'], about: ['საიტის შესახებ', 'შესახებ'] } as const;
+type Page = keyof typeof pages | 'home';
+function route(): [Page, string | undefined] { const [p, id] = location.hash.slice(1).split('/'); return [p in pages ? (p as Page) : 'home', id]; }
 
 function App() {
   const [[page, id], go] = useState(route), phone = usePhone();
-  useEffect(() => { document.title = page === 'home' ? 'გონიერი' : page === 'map' ? 'საიტის რუკა · გონიერი' : `${pages[page][0]} · გონიერი`; }, [page]);
+  useEffect(() => { document.title = page === 'home' ? 'გონიერი' : `${pages[page][0]} · გონიერი`; }, [page]);
   useEffect(() => { const f = () => {
       const next = route(); go(next);
       // სახელოსნოდან დაბრუნებისას სტატია იმავე ადგილას იხსნება

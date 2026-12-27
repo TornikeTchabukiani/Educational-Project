@@ -104,7 +104,7 @@ export const rigs: Record<RigDef, Rig> = {
       const R = radii[p('r')], k = 400, before = Math.round(s.a * k); s.a = Math.min(1, s.a + dt * 0.22); for (let i = before; i < Math.round(s.a * k); i++) { const f = ((i + 0.5) / k) * 2 * Math.PI, [bx, by] = pairB(p('i1'), p('i2'), R * Math.cos(f), R * Math.sin(f)); s.sum += (-bx * Math.sin(f) + by * Math.cos(f)) * ((2 * Math.PI * R) / 100 / k); }
       if (s.a >= 1) { s.run = 0; s.done++; s.r = p('r'); s.in = p('i1'); s.out = p('i2'); s.shapes |= 1 << (p('r') + (p('i2') ? 3 : 0)); } return true;
     },
-    caption: (_, s) => (s.a ? `ΣB·Δl/μ₀ = ${n(s.sum / 1.2566, 1)} A` : undefined),
+    caption: (_, s) => (s.a ? `ΣB⃗·Δl⃗/μ₀ = ${n(s.sum / 1.2566, 1)} A` : undefined),
     reads: (p, s) => { const R = radii[p('r')], f = s.a * 2 * Math.PI, [bx, by] = pairB(p('i1'), p('i2'), R * Math.cos(f), R * Math.sin(f)); return [['ველი სენსორთან', `${n(Math.hypot(bx, by), 0)} µT`], ['გავლილი გზა', `${n(s.a * 100, 0)}%`], ['ჯამი ΣB·Δl', `${n(s.sum, 1)} µT·m`], ['ჯამი, გაყოფილი μ₀-ზე', `${n(s.sum / 1.2566, 1)} A`]]; },
     acts: [{ text: (_, s) => (s.run ? 'სენსორი გზაზე მოძრაობს' : 'წრის შემოვლა'), off: (_, s) => !!s.run, run: (_, s) => { s.a = 0; s.sum = 0; s.run = 1; } }],
   },
