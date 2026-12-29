@@ -74,5 +74,17 @@ export const labs = {
     items: [{ def: 'wims', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
   carpet: { experiment: 'carpet', article: 'safety', text: 'ხუთკუნჭულა ხალიჩაზე გაატარე და სახელურზე შეახებინე. შემდეგ დამამიწებელი სამაჯური გაუკეთე და იგივე გაიმეორე.',
     items: [{ def: 'carpet', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  domains: { experiment: 'domains', article: 'ferro', text: 'კოჭის დენი ნელა გაზარდე და დააკვირდი, როგორ იძვრის დომენების საზღვრები. შემდეგ დენი გამორთე და რბილი რკინა ფოლადს შეადარე.',
+    items: [{ def: 'domains', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  lenz: { experiment: 'lenz', article: 'induction', text: 'მაგნიტი ჯერ შეკრულ რგოლს მიუახლოვე და დააშორე, შემდეგ კი გაჭრილს. დააკვირდი, როდის ჩნდება დენი და საით მოძრაობს რგოლი.',
+    items: [{ def: 'lenz', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  rails: { experiment: 'rails', article: 'motional', text: 'ღერო სხვადასხვა სიჩქარით გასწიე და ძაბვა შეადარე. შემდეგ წრედი შეკარი, ღეროს უბიძგე და ნახე, რა მანძილს გაივლის.',
+    items: [{ def: 'rails', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  brake: { experiment: 'brake', article: 'eddy', text: 'დისკო დაატრიალე და ელექტრომაგნიტის დენი გაზარდე. შემდეგ დისკო დაჭრილით შეცვალე და იგივე გაიმეორე.',
+    items: [{ def: 'brake', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  stator: { experiment: 'stator', article: 'threephase', text: 'დენი ჩართე და მწვანე ისარს დააკვირდი: ეს სამი კოჭის საერთო ველია. ფაზების რიგი შეცვალე, შემდეგ კი მხოლოდ ერთი ფაზა დატოვე.',
+    items: [{ def: 'stator', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  earth: { experiment: 'earth', article: 'earthfield', text: 'კოჭა ისრის პარალელურად მოაბრუნე, დენი თანდათან გაზარდე და გადახრის კუთხე გაზომე. შემდეგ ადგილი შეცვალე.',
+    items: [{ def: 'earth', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
 } satisfies Record<string, LiveLabSpec>;
 export type LiveLabId = keyof typeof labs;

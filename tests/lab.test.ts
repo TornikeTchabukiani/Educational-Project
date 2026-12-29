@@ -179,5 +179,19 @@ describe('დამოუკიდებელი ხელსაწყოებ
     const s = walk({ steps: 10 }); act('carpet', 1, s); run('carpet', { steps: 10 }, 5, s); expect(s.last).toBeGreaterThan(8); expect(s.u).toBe(0); expect(s.phase).toBe(0);
     const z = { ...R.rigs.carpet.init, phase: 1 }, g = R.paramOf(R.rigs.carpet, { p: { steps: 2, strap: 1 } } as any); let last = true; while (z.phase) last = R.rigs.carpet.step(g, z, 0.05); expect(last, 'ბოლო კადრი უნდა დაიხატოს').toBe(true);
   });
+  it('დომენები: რბილი რკინა თითქმის სრულად განმაგნიტდება, ფოლადი კი არა', () => {
+    const cycle = (core: number, list: number[]) => { const s: R.RigState = { ...R.rigs.domains.init, core }; for (const current of list) run('domains', { core, current }, 0.5, s); return s.m; }; expect(cycle(0, [3])).toBeGreaterThan(0.99); expect(Math.abs(cycle(0, [3, 0]))).toBeLessThan(0.1); expect(cycle(1, [3, 0])).toBeGreaterThan(0.8); expect(Math.abs(cycle(1, [3, 0, -1]))).toBeLessThan(0.05); expect(cycle(1, [3, 0, -3])).toBeLessThan(-0.95); expect(R.fluxB(1, 3, 0)).toBeCloseTo(2.1, 1);
+  });
+  it('ლიანდაგი: U = Bℓv, შეკრულ წრედში კი ღერო მუხრუჭდება', () => {
+    const s = run('rails', { v: 30, b: 300 }, 3, { ...R.rigs.rails.init, run: 1, v: 0.3 }); expect(s.peak).toBeCloseTo(0.3 * 0.08 * 0.3 * 1000, 5); const free = run('rails', { b: 500, shut: 0 }, 5, { ...R.rigs.rails.init, run: 2, v: 0.5 }), shut = run('rails', { b: 500, shut: 1 }, 5, { ...R.rigs.rails.init, run: 2, v: 0.5 }); expect(free.reach).toBe(1); const tau = (R.RAIL.m * R.RAIL.r) / (0.5 * R.RAIL.l) ** 2; expect(shut.reach * R.RAIL.way).toBeCloseTo(0.5 / (1 / tau + 0.15), 2);
+  });
+  it('გრიგალური მუხრუჭი დენის კვადრატის პროპორციულია', () => { const half = (i: number, disk = 0) => run('brake', { i, disk }, 60, { ...R.rigs.brake.init, i, disk, w: R.DISK.f, on: 1 }).half, rate = (i: number) => Math.LN2 / half(i) - 1 / R.DISK.drag; expect(rate(4) / rate(2)).toBeCloseTo(4, 0); expect(half(3, 1)).toBeGreaterThan(8 * half(3)); });
+  it('სამფაზა ველი ბრუნავს, ერთი ფაზა კი უძრავ როტორს ვერ ძრავს', () => {
+    const go = (p: Record<string, number>, t = 12, more = {}) => run('stator', { rotor: 1, ...p }, t, { ...R.rigs.stator.init, on: 1, kind: 1, ...more }); const free = go({}).w, load = go({ load: 30 }).w; expect(free).toBeGreaterThan(0.99); expect(load).toBeLessThan(free); expect(load).toBeGreaterThan(0.93); expect(go({ swap: 1 }).w).toBeLessThan(-0.99); expect(go({ phases: 1 }).w).toBe(0); expect(go({ phases: 1 }, 12, { w: 0.5 }).w).toBeGreaterThan(0.9); expect(Math.abs(run('stator', { swap: 1 }, 3, { ...R.rigs.stator.init, on: 1, kind: 0 }).w + 1)).toBeLessThan(0.01);
+  });
+  it('კომპასი დედამიწის ველს ზომავს', () => { expect(R.coilB(100)).toBeCloseTo(31.4, 1); const s = run('earth', { turn: 0, i: 80 }, 12); expect(R.coilB(80) / Math.tan(s.th)).toBeCloseTo(24, 1); expect(run('earth', { turn: 40, i: 0 }, 12).th).toBeCloseTo(0, 3); });
+  it('ლენცის რგოლი მაგნიტს გაურბის და მიჰყვება, გაჭრილი კი უძრავია', () => {
+    const go = (p: Record<string, number>, s: R.RigState, d: number) => { s.go = d; return run('lenz', p, 4, s); }; for (const pole of [0, 1]) { const s = go({ pole }, { ...R.rigs.lenz.init }, 1), away = s.phi; expect(away).toBeGreaterThan(0.3); expect(go({ pole }, s, -1).phi).toBeLessThan(away); } expect(go({ ring: 1 }, { ...R.rigs.lenz.init, ring: 1 }, 1).phi).toBe(0);
+  });
   it('წინაღობის, ჰოლის ძაბვისა და ლიმონის რიცხვები სწორია', () => { expect(R.wireR(3, 1, 0.3, 20)).toBeCloseTo(15.56, 1); expect(R.wireR(0, 1, 1, 200) / R.wireR(0, 1, 1, 20)).toBeCloseTo(1.702, 2); expect(R.hallU(0, 20, 300)).toBeCloseTo(-0.03745, 4); const c = (n: number) => R.cell(R.paramOf(R.rigs.lemon, { p: { a: 1, b: 3, count: n, load: 1 } })); expect(c(1).i).toBe(0); expect(c(2).i).toBeGreaterThan(2e-5); expect(c(3).i).toBeGreaterThan(c(2).i * 2); });
 });

@@ -7,6 +7,7 @@ import { devices } from '../src/content/Devices';
 import { guides } from '../src/content/guides';
 import { mathChapters } from '../src/content/mathematics';
 import { titles } from '../src/content/titles';
+import { acpower, biot, earthfield, eddy, motional, motors, threephase } from '../src/content/Induced';
 import { machines, points, safety } from '../src/content/Static';
 import { coulomb, field, gauss, levels, potential, work } from '../src/content/Fields';
 import { digital } from '../src/content/Digital';
@@ -120,7 +121,7 @@ describe('წყაროები, მოღუნული სადენე�
     const order = chapters.flatMap((c) => c.pages.map((q) => q.id)), at = (id: string) => order.indexOf(id);
     expect(new Set(order).size).toBe(order.length);
     for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
-    for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, points, machines, safety, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...digital, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
+    for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, points, machines, safety, biot, earthfield, motional, eddy, threephase, motors, acpower, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...digital, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
     for (const [key, p] of Object.entries(circuits)) { const id = key === 'potseries' ? 'series' : key; expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
     expect(chapters.map((c) => c.title)).toEqual(['ელექტრული მოვლენები: ელემენტარული მუხტიდან ელექტრულ წრედამდე', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები', 'ციფრული ელექტრონიკა', 'ხელსაწყოები და სიმულაცია']);
   });

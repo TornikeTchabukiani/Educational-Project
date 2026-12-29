@@ -1,5 +1,5 @@
 import { materials } from './devices';
-import { metals, wide } from './rigs';
+import { irons, metals, places, wide } from './rigs';
 import type { Row, RowKind } from './types';
 
 interface Axis { name: string; label: string; f: (v: number[]) => number; /** ამ ღერძზე ნულზე გამავალ წრფეს ვცდით. */ line?: boolean }
@@ -23,6 +23,11 @@ export const kinds: Record<RowKind, Kind> = {
   gapu: { name: 'გარღვევა', cols: ['d, cm', 'U, kV', 'W, mJ'], x: [{ name: 'd', label: 'd, cm', f: (v) => v[0], line: true }], y: [{ name: 'U', label: 'U, kV', f: (v) => v[1] }], meaning: (s) => `წრფის დახრილობა საშუალო ველია, რომელზეც ჰაერი ირღვევა: E ≈ ${(s / 10).toFixed(1)} MV/m.` },
   jar: { name: 'ნაპერწკლის ენერგია', cols: ['U, kV', 'W, mJ', 'C, pF'], x: [{ name: 'U²', label: 'U², kV²', f: (v) => v[0] ** 2, line: true }, { name: 'U', label: 'U, kV', f: (v) => v[0] }], y: [{ name: 'W', label: 'W, mJ', f: (v) => v[1] }], group: (v) => v[2], groupName: (g) => `C = ${g} pF`, meaning: (s, x) => (x === 'U²' ? `ენერგია ძაბვის კვადრატის პროპორციულია. დახრილობა C/2-ია, საიდანაც C ≈ ${(s * 2000).toFixed(0)} pF.` : undefined) },
   walk: { name: 'ხალიჩა', cols: ['ნაბიჯი', 'U, kV', 'ჰაერი'], x: [{ name: 'n', label: 'ნაბიჯების რაოდენობა', f: (v) => v[0] }], y: [{ name: 'U', label: 'U, kV', f: (v) => v[1] }], group: (v) => v[2], groupName: walkName, cell: (v, k) => (k === 2 ? walkName(v) : String(v)) },
+  bh: { name: 'დამაგნიტების მარყუჟი', cols: ['H, kA/m', 'B, T', 'გულარი'], x: [{ name: 'H', label: 'H, kA/m', f: (v) => v[0] }], y: [{ name: 'B', label: 'B, T', f: (v) => v[1] }], group: (v) => v[2], groupName: (g) => irons[g]?.name ?? '', cell: (v, k) => (k === 2 ? (irons[v]?.name ?? '') : String(v)) },
+  rail: { name: 'ღერო ლიანდაგზე', cols: ['v, cm/s', 'U, mV', 'B, mT'], x: [{ name: 'v', label: 'v, cm/s', f: (v) => v[0], line: true }], y: [{ name: 'U', label: 'U, mV', f: (v) => v[1] }], group: (v) => v[2], groupName: (g) => `${g} mT`, meaning: (s, _, g) => `ძაბვა სიჩქარის პროპორციულია. დახრილობა Bℓ-ს უდრის, საიდანაც ℓ ≈ ${((s * 1e4) / g).toFixed(1)} cm.` },
+  brake: { name: 'მუხრუჭი', cols: ['I, A', 't½, s', 'დისკო'], x: [{ name: 'I²', label: 'I², A²', f: (v) => v[0] ** 2 }, { name: 'I', label: 'I, A', f: (v) => v[0] }], y: [{ name: '1/t½', label: '1/t½, 1/s', f: (v) => 1 / v[1] }, { name: 't½', label: 't½, s', f: (v) => v[1] }], group: (v) => v[2], groupName: (g) => (g ? 'დაჭრილი' : 'მთლიანი'), cell: (v, k) => (k === 2 ? (v ? 'დაჭრილი' : 'მთლიანი') : String(v)) },
+  slip: { name: 'ძრავის სრიალი', cols: ['დატვირთვა, %', 's, %', 'f, Hz'], x: [{ name: 'M', label: 'დატვირთვა, %', f: (v) => v[0] }], y: [{ name: 's', label: 'სრიალი, %', f: (v) => v[1] }, { name: 'n', label: 'როტორი, ბრუნი/წთ', f: (v) => (1 - v[1] / 100) * v[2] * 60 }], group: (v) => v[2], groupName: (g) => `${g} Hz` },
+  earth: { name: 'დედამიწის ველი', cols: ['Bკ, µT', 'tg θ', 'ადგილი'], x: [{ name: 'Bკ', label: 'კოჭის ველი, µT', f: (v) => v[0], line: true }], y: [{ name: 'tg θ', label: 'tg θ', f: (v) => v[1] }], group: (v) => v[2], groupName: (g) => places[g]?.name ?? '', cell: (v, k) => (k === 2 ? (places[v]?.name ?? '') : String(v)), meaning: (s) => `tg θ = Bკ/Bდ, ამიტომ დახრილობა 1/Bდ-ს უდრის: დედამიწის ველის ჰორიზონტალური მდგენელი Bდ ≈ ${(1 / s).toFixed(1)} µT.` },
   millikan: { name: 'ზეთის წვეთები', cols: ['U, V', 'v, µm/s', 'q, 10⁻¹⁹ C'], x: [], y: [{ name: 'q', label: 'q, 10⁻¹⁹ C', f: (v) => v[2] }] },
   pipe: { name: 'მაგნიტი მილში', cols: ['კედელი, mm', 't, s', 'მილი'], x: [{ name: 'd', label: 'კედლის სისქე, mm', f: (v) => v[0], line: true }], y: [{ name: 't', label: 't, s', f: (v) => v[1] }], group: (v) => v[2], groupName: pipeName, cell: (v, k) => (k === 2 ? pipeName(v) : String(v)), meaning: () => 'ვარდნის დრო კედლის სისქის პროპორციულია.' },
 };
