@@ -121,7 +121,7 @@ describe('წყაროები, მოღუნული სადენე�
     for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
     for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...digital, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
     for (const [key, p] of Object.entries(circuits)) { const id = key === 'potseries' ? 'series' : key; expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
-    expect(chapters.map((c) => c.title)).toEqual(['ელექტრული მოვლენები: მუხტიდან ელექტრულ წრედამდე', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები', 'ციფრული ელექტრონიკა', 'ხელსაწყოები და სიმულაცია']);
+    expect(chapters.map((c) => c.title)).toEqual(['ელექტრული მოვლენები: ელემენტარული მუხტიდან ელექტრულ წრედამდე', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები', 'ციფრული ელექტრონიკა', 'ხელსაწყოები და სიმულაცია']);
   });
   it('ყოველ კომპონენტსა და ხელსაწყოს მუშაობის პრინციპის სტატია აქვს', () => {
     const ids = new Set(chapters.flatMap((c) => c.pages.map((q) => q.id)));
