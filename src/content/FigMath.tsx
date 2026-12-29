@@ -5,9 +5,9 @@ type P2 = [number, number];
 const TAU = 2 * Math.PI, sig = (v: number, n = 3) => String(Number(v.toPrecision(n))).replace('-', '−'), minus = (s: string | number) => String(s).replace('-', '−');
 export const sup = (n: number) => String(n).replace('-', '⁻').replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]);
 export const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
-const line = (p: Pen, f: (x: number) => number, X: (x: number) => number, Y: (y: number) => number, x0: number, x1: number, y0: number, y1: number, color: string, w = 3) => { let run: P2[] = []; for (let i = 0; i <= 240; i++) { const x = x0 + ((x1 - x0) * i) / 240, y = f(x); if (y >= y0 && y <= y1) run.push([X(x), Y(y)]); else { p.curve(run, { color, w }); run = []; } } p.curve(run, { color, w }); };
+export const line = (p: Pen, f: (x: number) => number, X: (x: number) => number, Y: (y: number) => number, x0: number, x1: number, y0: number, y1: number, color: string, w = 3) => { let run: P2[] = []; for (let i = 0; i <= 240; i++) { const x = x0 + ((x1 - x0) * i) / 240, y = f(x); if (y >= y0 && y <= y1) run.push([X(x), Y(y)]); else { p.curve(run, { color, w }); run = []; } } p.curve(run, { color, w }); };
 /** საკოორდინატო ბადე; აბრუნებს გადამყვანებს. */
-const grid = (p: Pen, b: [number, number, number, number], r: [number, number, number, number], step: [number, number], names: [string, string] = ['x', 'y']) => {
+export const grid = (p: Pen, b: [number, number, number, number], r: [number, number, number, number], step: [number, number], names: [string, string] = ['x', 'y']) => {
   const [x0, y0, x1, y1] = b, [a, c, d, e] = r, X = (v: number) => x0 + ((v - a) / (d - a)) * (x1 - x0), Y = (v: number) => y1 - ((v - c) / (e - c)) * (y1 - y0);
   for (let v = Math.ceil(a / step[0]) * step[0]; v <= d + 1e-9; v += step[0]) { p.line(X(v), y0, X(v), y1, { color: ink.line, w: 1 }); if (Math.abs(v) > 1e-9) p.text(minus(Number(v.toFixed(2))), X(v), Y(Math.max(0, c)) + 13, { size: 12.5 }); }
   for (let v = Math.ceil(c / step[1]) * step[1]; v <= e + 1e-9; v += step[1]) { p.line(x0, Y(v), x1, Y(v), { color: ink.line, w: 1 }); if (Math.abs(v) > 1e-9) p.text(minus(Number(v.toFixed(2))), X(Math.max(0, a)) - 8, Y(v), { size: 12.5, align: 'right' }); }

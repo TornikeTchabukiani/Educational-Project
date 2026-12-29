@@ -5,6 +5,7 @@ import { algebra } from './MathAlgebra';
 import { chance } from './MathChance';
 import { functions } from './MathFunctions';
 import { geometry } from './MathGeometry';
+import { higher, products } from './MathHigher';
 import { mathOf } from './maths';
 import { titles } from './titles';
 
@@ -19,7 +20,8 @@ const page = (e: Entry): Page => ({ ...e, view: <Article key={e.id} entry={{ ...
 /** სასკოლო მათემატიკა, რომელიც ფიზიკის სტატიებს სჭირდება. თანმიმდევრობის წესი იგივეა, რაც `chapters`-ში. */
 export const mathChapters: Chapter[] = [
   { title: 'რიცხვები და განტოლებები', about: 'წილადი, პროპორცია, ხარისხი და ფესვი. შემდეგ განტოლებები, რომლებითაც ფორმულიდან ნებისმიერ სიდიდეს გამოვსახავთ.', pages: algebra.map(page) },
-  { title: 'გეომეტრია და ტრიგონომეტრია', about: 'კუთხე, სამკუთხედი, ფართობი და მოცულობა. შემდეგ სინუსი, კოსინუსი და ვექტორი, რომლებიც ველების აღსაწერად გვჭირდება.', pages: geometry.map(page) },
+  { title: 'გეომეტრია და ტრიგონომეტრია', about: 'კუთხე, სამკუთხედი, ფართობი და მოცულობა. შემდეგ სინუსი, კოსინუსი, ვექტორი და ვექტორების ნამრავლი, რომლებიც ველების აღსაწერად გვჭირდება.', pages: [...geometry, ...products].map(page) },
   { title: 'ფუნქციები და გრაფიკები', about: 'წრფე, სინუსოიდა, ექსპონენტა და ლოგარითმი: ოთხი ფუნქცია, რომლებითაც თითქმის ყველა წრედის ქცევა აღიწერება.', pages: functions.map(page) },
+  { title: 'ცვლილება და ბრუნვა', about: 'წარმოებული და კომპლექსური რიცხვი. ფიზიკის სტატიები მათ გარეშეც გასაგებია, თუმცა სიღრმისეულ განხილვებს სწორედ ისინი ამარტივებს.', pages: higher.map(page) },
   { title: 'კომბინატორიკა და ალბათობა', about: 'ვარიანტების დათვლა და შემთხვევითი მოვლენები, რომლებსაც ელექტრონების სამყაროშიც ვხვდებით.', pages: chance.map(page) },
 ];
