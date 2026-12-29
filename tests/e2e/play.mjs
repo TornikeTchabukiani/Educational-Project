@@ -73,7 +73,7 @@ async function play(e) {
     async remove(o) { await pick(o); await button('წაშლა'); picked = ''; },
     async choose(o) { await pick(o); const scope = pg.locator('.labscope'), line = card.locator('[role=status]'); for (let i = 0; i < 80 && (await line.innerText()).includes('აირჩიეთ'); i++) { const r = await scope.boundingBox(); await pg.mouse.click(r.x + r.width * (0.1 + 0.8 * Math.random()), r.y + r.height * (0.15 + 0.7 * Math.random())); } },
     async droplet(o) { await pick(o); const line = card.locator('[role=status]'); await act.choose(o); let lo = 0, hi = 600; for (let i = 0; i < 12; i++) { const m = Math.round((lo + hi) / 2); await slide('ფირფიტების ძაბვა', m); const t = await line.innerText(); if (t.includes('გაჩერდა')) break; if (t.includes('ეშვება')) lo = m; else hi = m; } const w = card.getByRole('button', { name: 'ჩაწერა', exact: true }); if (await w.isEnabled()) await w.click(); await sleep(200); },
-    async wait(o) { await sleep(Math.min(20000, o.time * (o.until ? 300 : 1000))); },
+    async wait(o) { await sleep(o.until ? Math.min(90000, o.time * 2500 + 1000) : Math.min(30000, o.time * 1000)); },
   };
   const names = (await load('/src/ui/labParts.tsx')).layerNames;
   await pg.goto(`${page0}#lab`); await sleep(900); await pg.locator('.labbar .labrow button').last().click(); await pg.locator('.labcard', { has: pg.getByText(e.title, { exact: true }) }).click(); await sleep(900);

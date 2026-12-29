@@ -160,5 +160,14 @@ describe('სენსორები და ხმა', () => {
   it('ფოტოდენი განათების პროპორციულია', () => { const i = (e: number) => last(on(circuits.photodiode, { D1: e }), 0.3)[0]; expect(i(3)).toBeCloseTo(7e-5, 7); expect(i(3) / i(2)).toBeCloseTo(10, 1); });
   it('მიკროფონის სიგნალი 20 dB-ზე ათჯერ იზრდება', () => { const u = (d: number) => last(on(circuits.microphone, { MK1: d }))[1]; expect(u(94) / u(74)).toBeCloseTo(10, 0); expect(u(94)).toBeGreaterThan(0.007); expect(u(94)).toBeLessThan(0.01); });
   it('დინამიკზე გენერატორის ძაბვის მხოლოდ ნაწილი მოდის', () => { const [i, u] = last(circuits.speaker); expect(i).toBeCloseTo(5 / Math.SQRT2 / 58, 3); expect(u).toBeCloseTo(i * 8, 2); });
+  it('ნათურა ნომინალურ რეჟიმში 0.3 A-ს მოიხმარს, ნახევარ ძაბვაზე კი ნახევარზე მეტს', () => { const at = (voltage: number, t = 1) => last({ ...circuits.lamp, parts: circuits.lamp.parts.map((q) => (q.def === 'supply' ? { ...q, params: { ...q.params, voltage } } : q)) }, t)[0]; expect(at(6)).toBeCloseTo(0.3 * (6 - 0.03) / 6, 2); expect(at(3) / at(6)).toBeGreaterThan(0.62); expect(at(3) / at(6)).toBeLessThan(0.75); });
+  it('ცივი ნათურა ჩართვისას ათჯერ მეტ დენს მოიხმარს, ორმაგ ძაბვაზე კი იწვება', () => {
+    const p = (voltage: number): Project => ({ ...circuits.lamp, parts: circuits.lamp.parts.map((q) => (q.def === 'supply' ? { ...q, params: { voltage, current: 10 } } : q)) }), id = circuits.lamp.parts[1].uuid, s = new Simulation(p(6)); s.tick(1e-6); const first = Math.abs(s.readings.get(id)!.i['1']); for (let k = 0; k < 2000; k++) s.tick(1e-3); expect(first / Math.abs(s.readings.get(id)!.i['1'])).toBeGreaterThan(9); expect(s.isBroken(id)).toBe(false); expect(s.circuit.heat(`${id}:0`)).toBeGreaterThan(2300);
+    const hot = new Simulation(p(12)); for (let k = 0; k < 6000; k++) hot.tick(1e-3); expect(hot.isBroken(id)).toBe(true);
+  });
+  it('ნათურის გახურება SPICE-ის გამოთვლას ემთხვევა', async () => {
+    const els = [el({ k: 'V', a: 'a', b: 'b', v: 6, r: 1 }, { a: 'x', b: '0' }, 'v'), el({ k: 'F', a: 'a', b: 'b', u: 6, i: 0.3, ta: 300 }, { a: 'x', b: '0' }, 'f')], r = await spice(els, ['.tran 0.1m 0.2 0 0.1m uic']), u = r.v('x'), c = new Circuit(); c.setElements(els); let k = 0, worst = 0;
+    for (let i = 0; i < 2000; i++) { c.step(1e-4); while (k < r.time.length - 1 && r.time[k] < c.time) k++; if (i > 5) worst = Math.max(worst, Math.abs(c.voltage('x') - u[k])); } expect(worst).toBeLessThan(0.06);
+  });
   it('დარლინგტონის წყვილი მიკროამპერებით მილიამპერებს მართავს', () => { const [b, c] = last(on(circuits.darlington, { SW1: 1 }), 0.3); expect(c / b).toBeGreaterThan(1500); });
 });

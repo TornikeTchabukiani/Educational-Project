@@ -2,7 +2,7 @@ import type { LabParam } from './items';
 import type { LabItem, Row } from './types';
 
 /* დამოუკიდებელი ხელსაწყოები: თითოეულს თავისი პარამეტრები, მდგომარეობა და ჩვენება აქვს და მაგიდის სხვა საგნებთან არ ურთიერთქმედებს. */
-export type RigDef = 'frame' | 'trafo' | 'emagnet' | 'supercon' | 'loop' | 'hallplate' | 'gas' | 'hertz' | 'reel' | 'lemon' | 'vdg' | 'wims' | 'carpet' | 'domains' | 'rails' | 'brake' | 'stator' | 'earth' | 'lenz';
+export type RigDef = 'frame' | 'trafo' | 'emagnet' | 'supercon' | 'loop' | 'hallplate' | 'gas' | 'hertz' | 'reel' | 'lemon' | 'vdg' | 'wims' | 'carpet' | 'domains' | 'rails' | 'brake' | 'stator' | 'earth' | 'lenz' | 'bath' | 'accu' | 'tube' | 'valve' | 'cryo' | 'couple' | 'piezo' | 'filament';
 export interface RigState { [k: string]: number }
 type P = (key: string) => number;
 export interface Act { text: (p: P, s: RigState) => string; off?: (p: P, s: RigState) => boolean; /** აბრუნებს პარამეტრებს, რომლებიც უნდა შეიცვალოს. */ run: (p: P, s: RigState) => Record<string, number> | void }
@@ -80,7 +80,126 @@ export const needleAt = (mA: number, turn: number, place: number) => { const a =
 /** ლენცის რგოლები: ღერძიდან რგოლამდე და მაგნიტის საწყისი მანძილი, cm. */
 export const LENZ = { arm: 8, far: 13, near: 1 };
 
+/* ---- დენი სხვადასხვა გარემოში ---- */
+const FARADAY = 96485;
+/** ელექტროლიტები: ლითონის მოლური მასა g/mol-ში და იონის მუხტი. ბოლო, გამოხდილი წყალი, დენს თითქმის არ ატარებს. */
+export const salts = [{ name: 'სპილენძის სულფატი', short: 'სპილენძი', M: 63.55, z: 2, water: '#1f7fd0', film: '#e08a56' }, { name: 'ვერცხლის ნიტრატი', short: 'ვერცხლი', M: 107.87, z: 1, water: '#dfe9ec', film: '#dfe3e6' }, { name: 'გამოხდილი წყალი', short: 'წყალი', M: 0, z: 1, water: '#d3e6ec', film: '#e08a56' }];
+/** გამოყოფილი ლითონის მასა, g; q კულონებში. */
+export const deposit = (salt: number, q: number) => (salts[salt].M * q) / (salts[salt].z * FARADAY);
+export const BATH = { fast: 60, top: 3600 };
+/** ტყვიის ელემენტი: ტევადობა mAh-ში, შიდა წინაღობა Ω-ში, დატენვის ეფექტიანობა, ნათურის წინაღობა. */
+export const ACCU = { cap: 500, r: 0.08, keep: 0.9, lamp: 3.7, fast: 400 };
+export const accuE = (soc: number) => 1.96 + 0.16 * soc - 0.22 * Math.exp(-soc / 0.03);
+/** პაშენის კანონის მუდმივები: A 1/(Pa·m)-ში, B V/(Pa·m)-ში. */
+export const gasTube = [{ name: 'ჰაერი', A: 11.25, B: 273.8, glow: '#ff3f8a', dark: '#5a6cff' }, { name: 'ნეონი', A: 3, B: 75, glow: '#ff4a1c', dark: '#ff9a3a' }, { name: 'არგონი', A: 9, B: 135, glow: '#8f5bff', dark: '#58a6ff' }];
+export const pressures = [1, 2, 5, 10, 20, 50, 100, 200], gaps = [5, 10, 20];
+/** გარღვევის ძაბვა, V; pd Pa·m-ში. კათოდის მეორეული ემისიის კოეფიციენტი 0.01-ია. ძალიან მცირე pd-ზე განმუხტვა ვერ ინთება. */
+export const paschen = (g: number, pd: number) => { const k = Math.log(gasTube[g].A * pd) - Math.log(Math.log(1 + 1 / 0.01)); return k > 0.02 ? (gasTube[g].B * pd) / k : Infinity; };
+export const TUBE_TOP = 3000;
+/** კათოდის ტემპერატურები, K. პირველი ცივი კათოდია. */
+export const heats = [293, 1900, 2000, 2100, 2200];
+/** რიჩარდსონის დენი, mA: ვოლფრამი, W = 4.5 eV, ზედაპირი 0.5 cm². */
+export const emission = (T: number) => 0.5 * 60 * T * T * Math.exp(-4.5 / (8.617e-5 * T)) * 1000;
+/** ლენგმიურის კანონის კოეფიციენტი, mA/V^1.5. */
+export const PERV = 0.01;
+export const valveI = (u: number, T: number) => { const top = emission(T); if (top < 1e-9) return 0; if (u <= 0) return Math.min(top, 0.02) * Math.exp(u / 0.35); const c = 0.02 + PERV * u ** 1.5; return 1 / (c ** -6 + top ** -6) ** (1 / 6); };
+/** ნიმუშის წინაღობა, mΩ. YBCO: წრფივი ნაწილი და გადასვლა TC-სთან. სპილენძი: ცხრილის მნიშვნელობები. */
+export const samples = ['YBCO კერამიკა', 'სპილენძის მავთული'];
+const cuT = [[77, 0.2], [100, 0.35], [150, 0.7], [200, 1.05], [250, 1.39], [300, 1.72]];
+export const sampleR = (k: number, T: number) => { if (k === 0) return (8 + 0.173 * T) / (1 + Math.exp(-(T - TC) / 0.45)); const i = Math.max(0, Math.min(cuT.length - 2, cuT.findIndex((c) => c[0] > T) - 1)), [a, b] = [cuT[i], cuT[i + 1]]; return (60 * (a[1] + ((T - a[0]) / (b[0] - a[0])) * (b[1] - a[1]))) / 1.72; };
+/** ორი მიმყვანი სადენისა და კონტაქტის წინაღობა, mΩ. */
+export const LEADS = 850;
+/** ლითონების წყვილები: E = aT + bT², µV, T ცელსიუსებში. */
+export const pairs = [{ name: 'სპილენძი და კონსტანტანი', a: 38.7, b: 0.041, color: '#c8794a' }, { name: 'რკინა და კონსტანტანი', a: 50.4, b: 0.023, color: '#6b6f73' }, { name: 'კონსტანტანი და კონსტანტანი', a: 0, b: 0, color: '#c9ccc8' }];
+export const seebeck = (k: number, hot: number, cold: number) => (pairs[k].a * (hot - cold) + pairs[k].b * (hot ** 2 - cold ** 2)) / 1000;
+/** პიეზოკერამიკა: d₃₃ pC/N-ში (რიცხობრივად pm/V-იც არის), ტევადობა nF-ში, ვოლტმეტრის წინაღობა GΩ-ში. */
+export const PZT = { d: 300, c: 0.7, r: 10 };
+/** ვარვარა ნათურა: ნომინალური ძაბვა და დენი, ძაფის სამუშაო და გადაწვის ტემპერატურა. */
+export const LAMP = { u: 6, i: 0.3, T: 2400, burn: 2950, cold: 295 };
+export const lampR = (T: number) => (LAMP.u / LAMP.i) * (T / LAMP.T) ** 1.2;
+/** ძაფის დამყარებული ტემპერატურა: მიღებულ სიმძლავრეს ის გამოსხივებით გასცემს. */
+export const lampT = (u: number) => { let a: number = LAMP.cold, b = 5000; for (let i = 0; i < 40; i++) { const T = (a + b) / 2; if ((u * u) / lampR(T) > (LAMP.u * LAMP.i * (T ** 4 - LAMP.cold ** 4)) / LAMP.T ** 4) a = T; else b = T; } return (a + b) / 2; };
+/** რას აჩვენებს ხელსაწყო: ორი კონტაქტით გაზომვისას სადენების წინაღობაც შედის. */
+export const cryoR = (p: P, s: RigState) => sampleR(p('k'), s.T) + (p('w') === 2 ? LEADS : 0);
+const clock = (t: number) => `${Math.floor(t / 60)} წთ ${n(Math.floor(t % 60), 0)} წმ`;
+
 export const rigs: Record<RigDef, Rig> = {
+  bath: {
+    size: 19, tall: 17, look: [7, 20, 60], init: { t: 0, q: 0, on: 0, salt: 0, i: 1, m: 0 },
+    params: [pick('salt', 'აბაზანაში ასხია', salts.map((x, i) => [i, x.name] as [number, string])), { key: 'i', name: 'დენი', unit: ' A', min: 0.5, max: 3, step: 0.5, def: 1, digits: 1 }],
+    step: (p, s, dt) => { if (s.salt !== p('salt') || s.i !== p('i')) Object.assign(s, { salt: p('salt'), i: p('i'), t: 0, q: 0, on: 0, m: 0 }); if (!s.on) return false; const h = Math.min(dt * BATH.fast, BATH.top - s.t); s.t += h; s.q += (s.salt === 2 ? 0 : s.i) * h; s.m = deposit(s.salt, s.q); if (s.t >= BATH.top) s.on = 0; return true; },
+    caption: (p, s) => (p('salt') === 2 ? 'I = 0 A' : `m = ${n(s.m, 2)} g`),
+    reads: (p, s) => [['დენი', p('salt') === 2 ? 'თითქმის არ გადის' : s.on ? `${n(p('i'), 1)} A` : 'გამორთულია'], ['გავლილი დრო', clock(s.t)], ['გავლილი მუხტი', `${n(s.q, 0)} C`], ['კათოდზე დაემატა', `${n(s.m, 3)} g`], ['ანოდს მოაკლდა', `${n(s.m, 3)} g`], ['ცდა', `${BATH.fast}-ჯერ აჩქარებულია`]],
+    acts: [{ text: (_, s) => (s.on ? 'დენის გამორთვა' : 'დენის ჩართვა'), off: (_, s) => s.t >= BATH.top, run: (_, s) => { s.on = s.on ? 0 : 1; } }, { text: () => 'ახალი ფირფიტების ჩადება', off: (_, s) => !s.t, run: (_, s) => { Object.assign(s, { t: 0, q: 0, on: 0, m: 0 }); } }],
+    row: (p, s) => (!s.on && s.q > 0 ? { kind: 'bath', values: [Math.round(s.q), Number(s.m.toFixed(3)), p('salt')] } : undefined),
+  },
+  accu: {
+    size: 19, tall: 17, look: [7, 22, 60], init: { soc: 0, in: 0, out: 0, wi: 0, wo: 0, u: 1.74, cur: 0, mode: 0, full: 0, dead: 0, t: 0 },
+    params: [pick('mode', 'გადამრთველი', [[0, 'გახსნილი'], [1, 'დამტენზე'], [2, 'ნათურაზე']]), { key: 'i', name: 'დატენვის დენი', unit: ' A', min: 0.2, max: 1, step: 0.2, def: 0.6, digits: 1 }],
+    step: (p, s, dt) => {
+      const mode = p('mode'); if (s.mode !== mode) { if (mode === 1 && s.out > 0) Object.assign(s, { in: 0, out: 0, wi: 0, wo: 0 }); s.mode = mode; s.full = 0; s.dead = 0; } let left = Math.min(dt, 0.1) * ACCU.fast, busy = false;
+      while (left > 1e-9) { const h = Math.min(4, left), e = accuE(s.soc); left -= h; s.cur = 0; if (mode === 1 && !s.full) { s.cur = p('i'); s.u = e + 0.12 + s.cur * ACCU.r + 0.35 / (1 + Math.exp((0.93 - s.soc) / 0.02)); const q = (s.cur * h) / 3.6; s.in += q; s.wi += q * s.u; s.soc = Math.min(1, s.soc + (q * ACCU.keep) / ACCU.cap); if (s.soc >= 1) s.full = 1; busy = true; } else if (mode === 2 && !s.dead) { s.cur = -e / (ACCU.r + ACCU.lamp); s.u = -s.cur * ACCU.lamp; const q = (-s.cur * h) / 3.6; s.out += q; s.wo += q * s.u; s.soc = Math.max(0, s.soc - q / ACCU.cap); if (s.soc <= 0) s.dead = 1; busy = true; } else { s.u = e; if (mode === 2) s.u = 0; } s.t += h; }
+      if (!busy) s.cur = 0; return busy;
+    },
+    caption: (_, s) => `U = ${n(s.u, 2)} V`,
+    reads: (_, s) => [['ძაბვა', `${n(s.u, 2)} V`], ['დენი', Math.abs(s.cur) < 1e-3 ? 'არ გადის' : `${n(Math.abs(s.cur), 2)} A, ${s.cur > 0 ? 'იტენება' : 'იცლება'}`], ['დამუხტულობა', `${n(s.soc * 100, 0)}%`], ['მიღებული', `${n(s.in, 0)} mAh, ${n(s.wi, 0)} mWh`], ['დაბრუნებული', `${n(s.out, 0)} mAh, ${n(s.wo, 0)} mWh`], ...(s.out > 0 && s.in > 0 && s.dead ? [['ენერგიის მ.ქ.კ.', `${n((100 * s.wo) / s.wi, 0)}%`] as [string, string]] : []), ['ცდა', `${ACCU.fast}-ჯერ აჩქარებულია`]],
+    row: (_, s) => (s.dead && s.in > 20 ? { kind: 'accu', values: [Math.round(s.in), Math.round(s.out), Math.round((100 * s.wo) / s.wi)] } : undefined),
+  },
+  tube: {
+    size: 21, tall: 16, look: [8, 14, 62], init: { u: 0, run: 0, lit: 0, ub: 0, key: -1, tries: 0, t: 0, fail: 0 },
+    params: [pick('gas', 'აირი მილში', gasTube.map((x, i) => [i, x.name] as [number, string])), pick('p', 'წნევა', pressures.map((x, i) => [i, `${x} Pa`] as [number, string]), 4), pick('d', 'მანძილი ელექტროდებს შორის', gaps.map((x, i) => [i, `${x} cm`] as [number, string]), 2)],
+    step: (p, s, dt) => { const key = p('gas') * 100 + p('p') * 10 + p('d'); if (s.key !== key) Object.assign(s, { key, u: 0, run: 0, lit: 0, ub: 0, fail: 0 }); s.t += dt; if (s.run) { const top = paschen(p('gas'), (pressures[p('p')] * gaps[p('d')]) / 100); s.u += Math.min(dt, 0.1) * 700; if (s.u >= top) { s.ub = top; s.u = top; s.lit = 1; s.run = 0; s.tries++; } else if (s.u >= TUBE_TOP) { s.u = TUBE_TOP; s.run = 0; s.fail = 1; } return true; } return !!s.lit; },
+    caption: (_, s) => (s.lit ? `U = ${n(s.ub, 0)} V` : `U = ${n(s.u, 0)} V`),
+    reads: (p, s) => [['ძაბვა ელექტროდებზე', `${n(s.u, 0)} V`], ['მდგომარეობა', s.lit ? 'აირი ატარებს და ანათებს' : s.fail ? '3 kV-ზეც არ აინთო' : 'აირი იზოლატორია'], ['გარღვევის ძაბვა', s.ub ? `${n(s.ub, 0)} V` : '–'], ['p·d', `${n((pressures[p('p')] * gaps[p('d')]) / 100, 2)} Pa·m`]],
+    acts: [{ text: (_, s) => (s.lit || s.fail ? 'თავიდან' : 'ძაბვის აწევა ნულიდან'), off: (_, s) => !!s.run, run: (_, s) => { const again = s.lit || s.fail; Object.assign(s, { u: 0, lit: 0, ub: 0, fail: 0, run: again ? 0 : 1 }); } }],
+    row: (p, s) => (s.lit ? { kind: 'paschen', values: [Number(((pressures[p('p')] * gaps[p('d')]) / 100).toFixed(2)), Math.round(s.ub), p('gas')] } : undefined),
+  },
+  valve: {
+    size: 16, tall: 20, look: [9, 13, 54], init: { t: 0, T: 293 },
+    params: [pick('heat', 'კათოდის ტემპერატურა', heats.map((x, i) => [i, i ? `${x} K` : 'ცივი'] as [number, string])), { key: 'u', name: 'ანოდის ძაბვა', unit: ' V', min: -40, max: 120, step: 5, def: 0, sign: true }],
+    step: (p, s, dt) => { const goal = heats[p('heat')]; s.t += dt; s.T += (goal - s.T) * (1 - Math.exp(-dt * 3)); if (Math.abs(goal - s.T) < 2) s.T = goal; return s.T !== goal || p('heat') > 0; },
+    caption: (p, s) => `I = ${n(valveI(p('u'), s.T), 2)} mA`,
+    reads: (p, s) => [['კათოდი', `${n(s.T, 0)} K`], ['ანოდის დენი', `${n(valveI(p('u'), s.T), 2)} mA`], ['კათოდი წამში გამოასხივებს', emission(s.T) < 1e-6 ? 'ელექტრონები არ გამოდის' : `${n(emission(s.T) / 1.602e-1, 1)}·10¹⁵ ელექტრონს`], ['რა ზღუდავს დენს', p('u') <= 0 || emission(s.T) < 1e-6 ? '–' : PERV * p('u') ** 1.5 < emission(s.T) ? 'ელექტრონების ღრუბელი' : 'კათოდის ტემპერატურა']],
+    row: (p, s) => (p('heat') > 0 && s.T === heats[p('heat')] && p('u') >= 0 ? { kind: 'valve', values: [p('u'), Number(valveI(p('u'), s.T).toFixed(2)), s.T] } : undefined),
+  },
+  cryo: {
+    size: 19, tall: 26, look: [12, 17, 74], init: { T: 295, cool: 0, k: 0, low: 295, drops: 0, seen: 0 },
+    params: [pick('k', 'ნიმუში', samples.map((x, i) => [i, x] as [number, string])), pick('w', 'როგორ ვზომავთ', [[2, 'ორი კონტაქტით'], [4, 'ოთხი კონტაქტით']], 4)],
+    step: (p, s, dt) => { if (s.k !== p('k')) Object.assign(s, { k: p('k'), T: 295, cool: 0, low: 295 }); const was = s.T, goal = s.cool ? 77.4 : 295, near = s.k === 0 && Math.abs(s.T - TC) < 6 ? 0.35 : 1; let left = Math.min(dt, 0.1); while (left > 1e-9) { const h = Math.min(0.02, left); left -= h; const v = Math.max(1.2, Math.abs(goal - s.T) * 0.13) * near * h; s.T = Math.abs(goal - s.T) <= v ? goal : s.T + Math.sign(goal - s.T) * v; } s.low = Math.min(s.low, s.T); if (s.k === 0 && was >= TC && s.T < TC) s.drops++; return s.T !== was; },
+    caption: (p, s) => `R = ${n(cryoR(p, s), 2)} mΩ`,
+    reads: (p, s) => [['ტემპერატურა', `${n(s.T, 1)} K (${n(s.T - 273.15, 0)} °C)`], ['წინაღობა', `${n(cryoR(p, s), 2)} mΩ`], ['ნიმუში', s.k === 0 && s.T < TC - 2 ? 'ზეგამტარია' : 'ჩვეულებრივი გამტარია'], ['გაზომვა', p('w') === 4 ? 'დენს და ძაბვას ცალკე წყვილები ემსახურება' : 'სადენების წინაღობაც ემატება']],
+    acts: [{ text: (_, s) => (s.cool ? 'ნიმუშის ამოწევა და გათბობა' : 'ნიმუშის ჩაშვება აზოტში'), run: (_, s) => { s.cool = s.cool ? 0 : 1; } }],
+    row: (p, s) => (p('w') === 4 ? { kind: 'cryo', values: [Number(s.T.toFixed(1)), Number(sampleR(p('k'), s.T).toFixed(2)), p('k')] } : undefined),
+  },
+  couple: {
+    size: 19, tall: 18, look: [8, 17, 60], init: { T: 20 },
+    params: [pick('k', 'მავთულები', pairs.map((x, i) => [i, x.name] as [number, string])), { key: 'hot', name: 'ცხელი წყლის ტემპერატურა', unit: ' °C', min: 20, max: 100, step: 10, def: 20 }, pick('cold', 'ცივი ჭურჭელი', [[0, 'ყინულიანი წყალი, 0 °C'], [1, 'ოთახის წყალი, 20 °C']])],
+    step: (p, s, dt) => { const d = p('hot') - s.T, v = 12 * Math.min(dt, 0.1); if (Math.abs(d) <= v) { const was = s.T; s.T = p('hot'); return was !== s.T; } s.T += Math.sign(d) * v; return true; },
+    caption: (p, s) => `U = ${n(seebeck(p('k'), s.T, p('cold') * 20), 2)} mV`,
+    reads: (p, s) => [['ცხელი შენადუღი', `${n(s.T, 0)} °C`], ['ცივი შენადუღი', `${p('cold') * 20} °C`], ['ტემპერატურათა სხვაობა', `${n(s.T - p('cold') * 20, 0)} K`], ['ძაბვა', `${n(seebeck(p('k'), s.T, p('cold') * 20), 2)} mV`]],
+    row: (p, s) => (s.T === p('hot') ? { kind: 'couple', values: [s.T - p('cold') * 20, Number(seebeck(p('k'), s.T, p('cold') * 20).toFixed(2)), p('k') + 10 * p('cold')] } : undefined),
+  },
+  piezo: {
+    size: 16, tall: 21, look: [9, 15, 54], init: { f: 0, q: 0, u: 0, peak: 0, at: 0, down: 0, back: 0, mode: 0, goal: 0, dry: 0 },
+    params: [pick('mode', 'რას ვცდით', [[0, 'ძალა ქმნის ძაბვას'], [1, 'ძაბვა ცვლის ზომას']]), { key: 'f', name: 'ძალა', unit: ' N', min: 50, max: 500, step: 50, def: 200, when: (p) => p('mode') === 0 }, { key: 'u', name: 'ძაბვა კრისტალზე', unit: ' V', min: -1000, max: 1000, step: 100, def: 0, sign: true, when: (p) => p('mode') === 1 }],
+    step: (p, s, dt) => {
+      if (s.mode !== p('mode')) Object.assign(s, { mode: p('mode'), f: 0, q: 0, u: 0, peak: 0, down: 0, back: 0, dry: 0 }); if (s.mode) { s.u = p('u'); return false; } const goal = s.down ? s.goal : 0; let left = Math.min(dt, 0.1);
+      while (left > 1e-9) { const h = Math.min(0.005, left); left -= h; const d = goal - s.f, v = 6000 * h, step = Math.abs(d) <= v ? d : Math.sign(d) * v; s.f += step; s.q += (step * PZT.d) / 1000; s.q *= Math.exp(-h / (PZT.r * PZT.c)); s.u = s.q / PZT.c; if (step > 0 && s.u > s.peak) { s.peak = s.u; s.at = s.goal; } if (step < 0) s.back = Math.min(s.back, s.u); } if (s.down && s.f === goal && Math.abs(s.u) < 0.12 * s.peak) s.dry = 1; return s.f !== goal || Math.abs(s.u) > 0.3;
+    },
+    caption: (_, s) => (s.mode ? `Δh = ${n(PZT.d * s.u / 1000, 0)} nm` : `U = ${n(s.u, 0)} V`),
+    reads: (_, s) => (s.mode ? [['ძაბვა', `${n(s.u, 0)} V`], ['სიმაღლის ცვლილება', `${n((PZT.d * s.u) / 1000, 0)} nm`], ['ნახატზე', 'ცვლილება მილიონჯერ არის გადიდებული']] : [['ძალა', `${n(s.f, 0)} N`], ['მუხტი ელექტროდზე', `${n(s.q, 0)} nC`], ['ძაბვა', `${n(s.u, 0)} V`], ['უდიდესი ძაბვა დაჭერისას', s.peak ? `${n(s.peak, 0)} V` : '–']]),
+    acts: [{ text: (_, s) => (s.down ? 'წნეხის მოშვება' : 'წნეხის დაჭერა'), off: (p) => p('mode') === 1, run: (p, s) => { if (!s.down) Object.assign(s, { peak: 0, back: 0, dry: 0, q: 0, goal: p('f') }); s.down = s.down ? 0 : 1; } }],
+    row: (p, s) => (!s.mode && s.down && s.peak && s.f === p('f') && s.at === p('f') ? { kind: 'piezo', values: [s.at, Math.round(s.peak), 0] } : undefined),
+  },
+  filament: {
+    size: 15, tall: 16, look: [7, 15, 48], init: { T: 295, burnt: 0, inrush: 0, i: 0, part: 0, was: 0, on: 0 },
+    params: [pick('part', 'ვაზნაში ჩართულია', [[0, 'ვარვარა ნათურა, 6 V'], [1, 'რეზისტორი, 20 Ω']]), { key: 'u', name: 'ძაბვა', unit: ' V', min: 0, max: 12, step: 0.5, def: 0, digits: 1 }],
+    step: (p, s, dt) => { if (s.part !== p('part')) Object.assign(s, { part: p('part'), T: LAMP.cold, inrush: 0 }); const u = p('u'); if (s.part) { s.T = LAMP.cold; s.i = u / 20; s.was = u; return false; } if (s.burnt) { s.i = 0; s.T += (LAMP.cold - s.T) * (1 - Math.exp(-dt * 6)); return s.T > LAMP.cold + 3; } if (u !== s.was) { s.inrush = Math.max(u / lampR(s.T), 0); s.was = u; } const goal = lampT(u), from = s.T; s.T += (goal - s.T) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - s.T) < 6) s.T = goal; s.i = u / lampR(s.T); if (s.T > LAMP.burn) { s.burnt = 1; s.i = 0; } return /* ბოლო კადრიც უნდა დაიხატოს */ s.T !== from; },
+    caption: (_, s) => (s.burnt && !s.part ? 'ძაფი გადაიწვა' : `I = ${n(s.i * 1000, 0)} mA`),
+    reads: (p, s) => [['დენი', `${n(s.i * 1000, 0)} mA`], ['წინაღობა', s.part ? '20.0 Ω' : s.burnt ? 'წრედი გაწყვეტილია' : `${n(lampR(s.T), 1)} Ω`], ['სიმძლავრე', `${n(p('u') * s.i, 2)} W`], ...(s.part ? [] : [['ძაფის ტემპერატურა', `${n(s.T, 0)} K`], ['დენი ჩართვის წამს', s.inrush ? `${n(s.inrush, 2)} A` : '–']] as [string, string][])],
+    acts: [{ text: () => 'ცივ ნათურაზე 6 V-ის უცებ მიწოდება', off: (p, s) => !!s.burnt || p('part') === 1, run: (_, s) => { Object.assign(s, { T: LAMP.cold, was: 0, inrush: 0 }); return { u: 6 }; } }, { text: () => 'ახალი ნათურის ჩახრახნა', off: (_, s) => !s.burnt, run: (_, s) => { Object.assign(s, { burnt: 0, T: LAMP.cold, i: 0, was: 0, inrush: 0 }); return { u: 0 }; } }],
+    row: (p, s) => (p('u') > 0 && !(s.burnt && !s.part) && (s.part || Math.abs(s.T - lampT(p('u'))) < 0.01) ? { kind: 'lampiv', values: [p('u'), Math.round(s.i * 1000), p('part')] } : undefined),
+  },
   domains: {
     size: 17, tall: 25, look: [4, 14, 60], init: { m: 0, seen: 0, core: 0, clicks: 0 },
     params: [pick('core', 'გულარი', [[0, 'რბილი რკინა'], [1, 'ფოლადი']]), { key: 'current', name: 'კოჭის დენი', unit: ' A', min: -3, max: 3, step: 0.1, def: 0, digits: 1, sign: true }],

@@ -31,7 +31,7 @@ async function both(p: Project, id: string) {
 
 describe('SPICE-ის მხარდაჭერა', () => {
   it.each([...library.keys()])('%s: ორივე ძრავა ერთსა და იმავე პასუხს იძლევა', async (id) => { await both(rig(id), id); });
-  it.each(['resistor', 'diode', 'led', 'npn', 'pnp', 'nmos', 'njfet', 'zener', 'photodiode', 'thermistor', 'inductor', 'cell-aa', 'cell-liion', 'microphone'])('%s: სიცივესა და სიცხეშიც', async (id) => { for (const temp of [-20, 85]) await both(rig(id, warm({ temp })), id); });
+  it.each(['resistor', 'diode', 'led', 'npn', 'pnp', 'nmos', 'njfet', 'zener', 'photodiode', 'thermistor', 'lamp', 'inductor', 'cell-aa', 'cell-liion', 'microphone'])('%s: სიცივესა და სიცხეშიც', async (id) => { for (const temp of [-20, 85]) await both(rig(id, warm({ temp })), id); });
 });
 
 describe('რეალური პირობები', () => {

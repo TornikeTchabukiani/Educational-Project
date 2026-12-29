@@ -1,4 +1,5 @@
 import { spiceAmp, spiceWave, termsOf } from '../engine/build';
+import { spiceFilament } from '../engine/filament';
 import { spiceLogic } from '../model/logic';
 import { elementsIn, ideal, type Spread } from '../model/real';
 import { connections, type Connections } from '../model/connect';
@@ -57,6 +58,7 @@ export function netlist(p: Project, o: NetlistOptions): { text: string; con: Con
     elementsIn(part, cond, { spread: o.spread }).forEach((e, j) => {
       const name = named(e.k, ref, j), n = e.k === 'G' ? [] : termsOf(e).map(([, t]) => term(t)), tail = `${ref}_s${j}`, rs = `RS_${ref}_${j}`, md = `${name}_mod`;
       if (e.k === 'R') lines.push(`${name} ${n.join(' ')} ${sv(e.r)}`);
+      if (e.k === 'F') lines.push(...spiceFilament(`${ref}_${j}`, n[0], n[1], e));
       if (e.k === 'V') lines.push(`${name} ${tail} ${n[1]} DC ${sv(e.v)}${e.wave ? ` AC 1 ${spiceWave(e.v, e.wave)}` : ''}`, `${rs} ${n[0]} ${tail} ${sv(e.r)}`);
       if (e.k === 'C') lines.push(`${name} ${n[0]} ${tail} ${sv(e.c)}`, `${rs} ${tail} ${n[1]} ${sv(e.esr)}`);
       if (e.k === 'L') lines.push(`${name} ${n[0]} ${tail} ${sv(e.l)}`, `${rs} ${tail} ${n[1]} ${sv(e.dcr)}`);

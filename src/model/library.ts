@@ -204,6 +204,20 @@ const defs: ComponentDef[] = [
     elements: (p, c) => [{ k: 'R', a: '1', b: '2', r: p.r10 * (10 ** c / 10) ** -p.gamma }],
   },
   {
+    id: 'lamp', article: 'lamp', name: 'ვარვარა ნათურა', refPrefix: 'LA', group: 'პასიური',
+    description: {
+      child: 'ნათურაში დენი წვრილ ძაფს ისე ახურებს, რომ ის ანათებს.',
+      hobby: 'E10 ვაზნის ნათურა 6 V-ზე და 0.3 A-ზეა გათვლილი. ცივი ძაფის წინაღობა ათჯერ ნაკლებია, ამიტომ ჩართვის წამს დენი დიდია.',
+      pro: 'R = Rₙ(T/2400 K)^1.2. ძაფი ენერგიას გამოსხივებით გასცემს, მისი თბური დროის მუდმივა კი დაახლოებით 50 ms-ია.',
+    },
+    params: [P('voltage', 'ნომინალური ძაბვა', 'V', 6, 1, 24, 'child'), P('current', 'ნომინალური დენი', 'A', 0.3, 0.01, 2, 'child')],
+    pins: two(['1', '1'], ['2', '2'], 2.54), graphics: [{ t: 'circle', c: [0, 0], r: 2.54 }, { t: 'poly', pts: [[-1.796, 1.796], [1.796, -1.796]] }, { t: 'poly', pts: [[-1.796, -1.796], [1.796, 1.796]] }],
+    footprint: HEADER, trust: 'typical', source: 'ტიპური E10 ნათურა, 6 V, 0.3 A',
+    place: { kind: 'flex', pins: ['1', '2'], span: 4 * G, min: 3.9 * G, max: 14 * G },
+    limits: [heat((p) => p.voltage * p.current, 1.9, 2.5, 'ძაბვა ნომინალურამდე შეამცირეთ ან მეტ ძაბვაზე გათვლილი ნათურა აირჩიეთ.')], valueText: (p) => `${tight(p.voltage, 'V')} ${tight(p.current, 'A')}`,
+    elements: (p, _, t) => [{ k: 'F', a: '1', b: '2', u: p.voltage, i: p.current, ta: t + 273.15 }],
+  },
+  {
     id: 'thermistor', article: 'thermistor', name: 'თერმისტორი', refPrefix: 'TH', group: 'პასიური',
     description: {
       child: 'თერმისტორი ტემპერატურაზე რეაგირებს: რაც უფრო თბილა, ის დენს მით უკეთ ატარებს.',

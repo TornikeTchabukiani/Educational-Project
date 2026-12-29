@@ -21,6 +21,7 @@ const sw = (ref: string, c: number): Row => [ref, 'switch', { 1: `f${c}`, 2: `e$
 
 export const circuits = {
   ohm: make(1, 'ომის კანონი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }]], [['FP5', 'a5', RED]], [['A', 'b10', 'FN10']]),
+  lamp: make(70, 'ვარვარა ნათურა', [['V1', 'supply', { '+': 'FP1', '-': 'FN1' }, { voltage: 6, current: 1 }], ['LA1', 'lamp', { 1: 'c9', 2: 'c14' }]], [['FP5', 'a5', RED], ['a14', 'FN13', BLACK]], [['A', 'b5', 'b9'], ['V', 'a9', 'b14']]),
   led: make(2, 'შუქდიოდი რეზისტორით', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 330 }], ['D1', 'led', { A: 'e10', K: 'e11' }]], [['FP5', 'a5', RED], ['FN10', 'a11', BLACK]]),
   divider: make(3, 'ძაბვის გამყოფი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }], ['R2', 'resistor', { 1: 'd10', 2: 'd15' }, { resistance: 2000 }]], [['FP5', 'a5', RED], ['FN13', 'a15', BLACK]], [['V', 'a10', 'FN10']]),
   delay: make(4, 'შუქდიოდი დაყოვნებით', [

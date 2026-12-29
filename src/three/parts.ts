@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { waveAt } from '../engine/circuit';
 import { holeOf, HOME } from '../model/board';
 import { eng, isSource, ledColors, defOf } from '../model/library';
+import { socket } from './media';
 import type { Jumper, Part, Point } from '../model/types';
 
 /** დაფის სისქე; ყველა ზომა მილიმეტრებშია. */
@@ -57,9 +58,9 @@ function orient(o: THREE.Object3D, d: V3, pose: Pose) {
   return { along, n };
 }
 /** კორპუსი ორი ფეხით. rise: სიმაღლე დაფიდან, foot: ფეხებს შორის ნახევარი მანძილი, r: კორპუსის რადიუსი. */
-function radial(a: V3, b: V3, body: THREE.Object3D, pose: Pose, { rise, foot = 1.27, r, kink = false }: { rise: number; foot?: number; r: number; kink?: boolean }) {
+function radial(a: V3, b: V3, body: THREE.Object3D, pose: Pose, { rise, foot = 1.27, r, kink = false, off = 3.4 }: { rise: number; foot?: number; r: number; kink?: boolean; /** ზედხედში კორპუსის დაშორება ფეხებიდან. */ off?: number }) {
   const g = new THREE.Group(), c = a.clone().lerp(b, 0.5), { along, n } = orient(body, b.clone().sub(a), pose);
-  const base = pose === 'top' ? up(c, r * 0.9).addScaledVector(n, 3.4) : up(c, rise);
+  const base = pose === 'top' ? up(c, r * 0.9).addScaledVector(n, off) : up(c, rise);
   body.position.copy(base);
   const m = lead(), q = (hole: V3, s: number) => {
     const end = base.clone().addScaledVector(along, s * foot), pts = [under(hole), up(hole, 0.8)];
@@ -173,6 +174,11 @@ function speaker(a: V3, b: V3, pose: Pose) {
   for (const q of [basket, cone]) (q.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   magnet.position.y = -1.5; cap.position.y = 0.6; body.add(magnet, basket, cone, cap);
   return radial(a, b, body, pose, { rise: 8, foot: 5, r: 3 });
+}
+/** E10 ნათურა ვაზნაში; media.ts-ის ზომები სანტიმეტრებშია, აქ კი მილიმეტრებში გვჭირდება. */
+function filament(a: V3, b: V3, pose: Pose) {
+  const body = new THREE.Group(), l = socket(body, 0, 0, 0, 3.4, false), g = radial(a, b, body, pose, { rise: 2.4, foot: 5.2, r: 2.6, off: 7.5 });
+  g.userData.glow = (x: number) => l.set(x); return g;
 }
 /** TO-92: ბრტყელი მხარე, წარწერით, დამკვირვებლისკენაა, როცა პირველი ფეხი მარცხნივაა. */
 function to92(first: V3, mid: V3, last: V3, name: string, pose: Pose) {
@@ -403,6 +409,7 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true): THREE.Gr
       case 'potentiometer': return pot(h('1'), h('W'), h('2'));
       case 'photoresistor': return photo(h('1'), h('2'), pose);
       case 'thermistor': return thermistor(h('1'), h('2'), pose);
+      case 'lamp': return filament(h('1'), h('2'), pose);
       case 'speaker': return speaker(h('1'), h('2'), pose);
       case 'microphone': return microphone(h('+'), h('-'), pose);
       case 'photodiode': return photodiode(h('A'), h('K'), pose);
@@ -459,11 +466,12 @@ export function char(o: THREE.Object3D) {
 }
 
 /** მონიშვნა: კომპონენტის გარშემო ნარინჯისფერი კონტური, მისი ფორმის გამეორებით. */
-export function outline(o: THREE.Object3D, width = 0.42) {
-  const m = new THREE.MeshBasicMaterial({ color: '#ff8a00', side: THREE.BackSide, toneMapped: false });
-  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${width.toFixed(3)};`); };
-  m.customProgramCacheKey = () => `outline${width}`;
+export function outline(o: THREE.Object3D, w0 = 0.42) {
+  // გადიდებულ ან დაპატარავებულ ნაწილს კონტური იმავე სისქის რომ ჰქონდეს
+  const made = new Map<string, THREE.Material>(), hull = (k: number) => { const width = w0 / k, key = width.toFixed(3); if (made.has(key)) return made.get(key)!; const m = new THREE.MeshBasicMaterial({ color: '#ff8a00', side: THREE.BackSide, toneMapped: false });
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${key};`); };
+  m.customProgramCacheKey = () => `outline${key}`; made.set(key, m); return m; };
   const list: THREE.Mesh[] = [];
   o.traverse((q) => { if (q instanceof THREE.Mesh && !q.userData.mark && !q.userData.hull && /* გამჭვირვალე მინაში გარსი უკნიდან გამოჩნდებოდა */ !((q.material as THREE.Material).transparent && (q.material as THREE.Material).opacity < 0.5)) list.push(q); });
-  return list.map((q) => { const h = new THREE.Mesh(q.geometry, m); h.userData.hull = true; h.raycast = () => {}; q.add(h); return h; });
+  return list.map((q) => { const h = new THREE.Mesh(q.geometry, hull(q.getWorldScale(new THREE.Vector3()).x / (o.getWorldScale(new THREE.Vector3()).x || 1) || 1)); h.userData.hull = true; h.raycast = () => {}; q.add(h); return h; });
 }

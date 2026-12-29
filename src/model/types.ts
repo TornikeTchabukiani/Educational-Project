@@ -52,6 +52,8 @@ export type El =
   | { k: 'M'; d: string; g: string; s: string; vto: number; kp: number; lambda: number }
   /** დიფერენციალური გამაძლიერებელი: გამოსავალი კვების ძაბვებს შორისაა, მათ hi და lo ვოლტით ვერ უახლოვდება. p, n: შესავლები, vp, vn: კვება, o: გამოსავალი. */
   | { k: 'U'; p: string; n: string; vp: string; vn: string; o: string; gain: number; hi: number; lo: number; r: number }
+  /** ვარვარა ძაფი: u და i ნომინალური ძაბვა და დენია, ta გარემოს ტემპერატურა K-ში. წინაღობა ძაფის ტემპერატურას მიჰყვება. */
+  | { k: 'F'; a: string; b: string; u: number; i: number; ta: number }
   /** ლოგიკური მიკროსქემა: კვანძები თავად აღწერაშია (logic.nodes). */
   | { k: 'G'; logic: Logic };
 

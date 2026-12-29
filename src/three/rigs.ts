@@ -3,6 +3,7 @@ import { carriers, gases, metals, DOME, PAIR, paramOf, plates, radii, rigs, spar
 import type { LabItem } from '../lab/types';
 import { Spark } from './spark';
 import { body, looks, partOfDay } from './bot';
+import { media } from './media';
 import { ball, box, brass, cyl, dark, deck, foot, mesh, metal, plastic, std } from './kit';
 
 const RED = '#cf2a20', BLUE = '#2463b5', copper = () => std('#c77b43', 0.3, 0.75), steel = () => std('#8f979c', 0.35, 0.8);
@@ -24,6 +25,7 @@ const bulb = (g: THREE.Object3D, x: number, y: number, z: number) => { const m =
 type Live = (p: (k: string) => number, s: RigState, dt: number) => void;
 
 const models: Record<RigDef, (g: THREE.Group) => Live> = {
+  ...media,
   frame(g) {
     // მაგნიტებს ფოლადის უღელი აერთებს; ჯაგრისები და ნათურა ერთ ბლოკზე დგას, ამიტომ სადენები აღარ ჩანს
     const y = 9, yoke = steel(); g.add(mesh(box(27, 1.4, 19), dark(), 0, 0.7), deck(26, 18, 1.45), mesh(box(24, 1.3, 9.4), yoke, 0, 2.1, -1.2)); for (const [x, c] of [[-1, RED], [1, BLUE]] as const) { g.add(mesh(box(2.2, 12, 9.4), yoke, x * 10.9, 8.2, -1.2)); const pole = new THREE.Shape(); pole.moveTo(0, -5); pole.lineTo(4, -5); pole.absarc(9.2, 0, 7.2, Math.PI * 1.24, Math.PI * 0.76, true); pole.lineTo(4, 5); pole.lineTo(0, 5); pole.closePath(); const m = mesh(new THREE.ExtrudeGeometry(pole, { depth: 9, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 2 }), std(c, 0.4), x * -9.8 * -1, y - 0.2, -5.7); m.scale.x = -x; g.add(m); }

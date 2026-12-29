@@ -4,9 +4,10 @@ import { defOf, isSource } from '../model/library';
 import { stripOf } from '../model/board';
 import { spiceLogic } from '../model/logic';
 import { elementsIn, ideal } from '../model/real';
+import { spiceFilament } from './filament';
 import { IDLE, type Circuit, type Placed } from './circuit';
 
-const NODES = { R: ['a', 'b'], C: ['a', 'b'], L: ['a', 'b'], V: ['a', 'b'], D: ['a', 'b'], Q: ['c', 'b', 'e'], M: ['d', 'g', 's'], U: ['p', 'n', 'vp', 'vn', 'o'] } as const;
+const NODES = { R: ['a', 'b'], F: ['a', 'b'], C: ['a', 'b'], L: ['a', 'b'], V: ['a', 'b'], D: ['a', 'b'], Q: ['c', 'b', 'e'], M: ['d', 'g', 's'], U: ['p', 'n', 'vp', 'vn', 'o'] } as const;
 /** ელემენტის ფეხები: [სახელი ელემენტში, კომპონენტის კონტაქტი]. */
 export const termsOf = (e: El): [string, string][] => (e.k === 'G' ? e.logic.nodes.map((n) => [n, n]) : NODES[e.k].map((t) => [t, (e as unknown as Record<string, string>)[t]]));
 export const nodeName = (net: string) => (net === 'GND' ? '0' : net);
@@ -99,6 +100,7 @@ export function toSpice(els: Placed[], analysis: string[], temp = 27): string {
   els.forEach((e, i) => {
     const N = e.node;
     if (e.k === 'R') lines.push(`R${i} ${n(N.a)} ${n(N.b)} ${e.r}`);
+    if (e.k === 'F') lines.push(...spiceFilament(`F${i}`, n(N.a), n(N.b), e));
     if (e.k === 'V' && e.lim === undefined) lines.push(`V${i} x${i} ${n(N.b)} ${e.wave ? `DC ${e.v} ${spiceWave(e.v, e.wave)}` : `DC ${e.v}`}`, `Rs${i} x${i} ${n(N.a)} ${e.r}`);
     if (e.k === 'V' && e.lim !== undefined) lines.push(`B${i} ${n(N.b)} ${n(N.a)} I = min((${e.v} - V(${n(N.a)},${n(N.b)}))/${e.r}, ${e.lim})`);
     if (e.k === 'C') lines.push(`C${i} ${n(N.a)} x${i} ${e.c} IC=0`, `Rs${i} x${i} ${n(N.b)} ${e.esr}`);

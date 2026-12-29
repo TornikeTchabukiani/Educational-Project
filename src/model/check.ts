@@ -7,7 +7,7 @@ import { anchors, sheetOf } from './sheet';
 import type { Meter, Part, Project } from './types';
 
 /** კომპონენტები, რომელთა ორი ფეხი ერთნაირია: დაფაზე მათი შებრუნება შეცდომა არ არის. */
-const SYMMETRIC = new Set(['resistor', 'photoresistor', 'thermistor', 'capacitor', 'inductor', 'speaker', 'switch', 'button']);
+const SYMMETRIC = new Set(['resistor', 'photoresistor', 'thermistor', 'capacitor', 'inductor', 'speaker', 'lamp', 'switch', 'button']);
 const LOOP = 8;
 /** ფეხის სახელი მომხმარებლისთვის: „R1“, „D1 (ანოდი)“. */
 export function pinName(part: Part, pin: string): string {

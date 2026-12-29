@@ -1,3 +1,4 @@
+import { filamentR, steady, warmUp } from './filament';
 import { blank, margins, update, type Memory } from '../model/logic';
 import type { El, Wave } from '../model/types';
 
@@ -69,6 +70,8 @@ export class Circuit {
   logic(key: string): Memory | undefined { return this.memory.get(key); }
   private gates(): boolean { let moved = false; for (const e of this.chips) if (update(e.logic, this.memory.get(e.key)!, (n) => this.v(e.node[n]))) moved = true; return moved; }
 
+  /** ვარვარა ძაფის ტემპერატურა, K. */
+  heat(key: string): number { return this.state.get(key)?.x1 ?? 0; }
   voltage(node: string): number { const i = this.index.get(node); return i === undefined ? 0 : this.x[i]; }
   /** დენი, რომელიც ელემენტის კონტაქტებში შედის, node-ის თანმიმდევრობით. */
   current(key: string): number[] { return this.currents.get(key) ?? []; }
@@ -208,6 +211,11 @@ export class Circuit {
         const N = e.node, s = this.state.get(e.key)!;
         switch (e.k) {
           case 'R': this.g(N.a, N.b, 1 / e.r); break;
+          case 'F': {
+            // დროში ძაფი ნელა ცხელდება, ამიტომ ნაბიჯის განმავლობაში მისი წინაღობა მუდმივია; მუდმივ რეჟიმში ტემპერატურა ძაბვას მიჰყვება
+            const v = this.v(N.a) - this.v(N.b); if (h) { this.g(N.a, N.b, 1 / filamentR(e, s.x1 || e.ta)); break; }
+            const at = (u: number) => u / filamentR(e, steady(e, u)), d = Math.max(1e-4, Math.abs(v) * 1e-3), i = at(v), g = (at(v + d) - at(v - d)) / (2 * d); this.g(N.a, N.b, g); this.src(N.a, N.b, i - g * v); break;
+          }
           case 'V': {
             const v = this.v(N.a) - this.v(N.b), [i, g] = source(e, v, h ? this.time + h : undefined, scale);
             this.g(N.a, N.b, g); this.src(N.a, N.b, i - g * v); break;
@@ -278,6 +286,7 @@ export class Circuit {
       let c: number[] = [];
       switch (e.k) {
         case 'R': { const i = (this.v(N.a) - this.v(N.b)) / e.r; c = [i, -i]; break; }
+        case 'F': { const v = this.v(N.a) - this.v(N.b); if (h === 0) s.x1 = steady(e, v); const i = v / filamentR(e, s.x1 || e.ta); if (h) s.x1 = warmUp(e, s.x1 || e.ta, v, h); c = [i, -i]; break; }
         case 'V': { const [i] = source(e, this.v(N.a) - this.v(N.b), h ? this.time + h : undefined); c = [i, -i]; break; }
         case 'C': case 'L': {
           const [g, ieq] = this.companion(e, h), v = this.v(N.a) - this.v(N.b), i = g * v + ieq;

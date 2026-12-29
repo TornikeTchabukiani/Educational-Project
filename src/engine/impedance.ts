@@ -1,6 +1,7 @@
 import { ideal, thermal } from '../model/real';
 import type { Lcr, Project } from '../model/types';
 import { build } from './build';
+import { filamentR } from './filament';
 import type { Placed } from './circuit';
 
 type C = [number, number];
@@ -10,6 +11,7 @@ function admittance(e: Placed, w: number, vt: number): [string, string, C][] {
   const N = e.node;
   switch (e.k) {
     case 'R': case 'V': return [[N.a, N.b, [1 / e.r, 0]]];
+    case 'F': return [[N.a, N.b, [1 / filamentR(e, e.ta), 0]]];
     case 'C': return [[N.a, N.b, div([1, 0], [e.esr, -1 / (w * e.c)])]];
     case 'L': return [[N.a, N.b, div([1, 0], [e.dcr, w * e.l])]];
     case 'D': return [[N.a, N.b, [e.is / (e.n * vt), 0]]];
