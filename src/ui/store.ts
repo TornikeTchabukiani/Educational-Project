@@ -4,7 +4,8 @@ import { HOME, isHole } from '../model/board';
 import { isSpot } from '../model/connect';
 import type { Placed, XY } from '../model/geometry';
 import { defaults, isSource, library } from '../model/library';
-import type { Analysis, Channel, Instrument, Level, Point, Project, SchematicView, SpiceSetup } from '../model/types';
+import { measures } from '../model/types';
+import type { Analysis, Analyzer, Chance, Lcr, Channel, Conditions, Instrument, Level, Point, Project, SchematicView, SpiceSetup } from '../model/types';
 
 const KEY = 'wredebi.project', LEVEL = 'wredebi.level', ORIGIN = 'wredebi.origin';
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -59,9 +60,12 @@ export function parseProject(text: string): Project {
   const spot = (v: unknown) => (typeof v === 'string' && isHole(v) ? v : undefined), own = new Set(parts.map((p) => p.uuid));
   const instruments = (Array.isArray(j.instruments) ? j.instruments : []).slice(0, 12).flatMap((q: Instrument): Instrument[] => {
     if (q?.kind === 'meter') return [{ kind: 'meter', uuid: id(q.uuid), mode: (['V', 'A', 'R', 'V~', 'A~'] as const).find((m) => m === q.mode) ?? 'V', red: spot(q.red), black: spot(q.black), ...(placed(q.sch) ? { sch: placed(q.sch) } : {}) }];
+    const pair = (q: Analyzer | Lcr) => ({ ...(spot(q.red) ? { red: spot(q.red) } : {}), ...(spot(q.black) ? { black: spot(q.black) } : {}), ...(isSpot(q.sred) ? { sred: q.sred } : {}), ...(isSpot(q.sblack) ? { sblack: q.sblack } : {}) });
+    if (q?.kind === 'spectrum') return [{ kind: 'spectrum', uuid: id(q.uuid), ...pair(q), to: typeof q.to === 'number' && q.to >= 100 && q.to <= 5e5 ? q.to : 5000, log: q.log === true, window: (['hann', 'rect', 'flat'] as const).find((w) => w === q.window) ?? 'hann', average: [1, 4, 16].includes(q.average) ? q.average : 1 }];
+    if (q?.kind === 'lcr') return [{ kind: 'lcr', uuid: id(q.uuid), ...pair(q), f: [100, 1000, 10000, 100000].includes(q.f) ? q.f : 1000, as: (['auto', 'L', 'C'] as const).find((w) => w === q.as) ?? 'auto' }];
     if (q?.kind !== 'scope' || !Array.isArray(q.channels)) return [];
     const channels = q.channels.slice(0, 4).map((c): Channel => ({ id: id(c.id), source: c.source === 'A' ? 'A' : 'V', red: spot(c.red), black: spot(c.black), part: own.has(c.part!) ? c.part : undefined, ...(isSpot(c.sred) ? { sred: c.sred } : {}), ...(isSpot(c.sblack) ? { sblack: c.sblack } : {}) }));
-    return [{ kind: 'scope', uuid: id(q.uuid), view: q.view === 'xy' ? 'xy' : 'yt', span: spans.includes(q.span) ? q.span : 2, channels }];
+    return [{ kind: 'scope', uuid: id(q.uuid), view: q.view === 'xy' || q.view === 'fft' ? q.view : 'yt', span: spans.includes(q.span) ? q.span : 2, channels }];
   });
   const xy = (v: unknown): v is XY => Array.isArray(v) && v.length === 2 && v.every(grid), raw = j.schematic as Partial<SchematicView> | undefined, list = <T,>(v: T[] | undefined): T[] => (Array.isArray(v) ? v.slice(0, 2000) : []);
   const schematic: SchematicView | undefined = raw && typeof raw === 'object' ? {
@@ -69,7 +73,13 @@ export function parseProject(text: string): Project {
     grounds: list(raw.grounds).filter((g) => grid(g?.x) && grid(g.y)).map((g) => ({ uuid: id(g.uuid), x: g.x, y: g.y, ...([90, 180, 270].includes(g.rot!) ? { rot: g.rot } : {}) })),
     labels: list(raw.labels).filter((l) => grid(l?.x) && grid(l.y) && /^\w{1,20}$/.test(l.text)).map((l) => ({ uuid: id(l.uuid), x: l.x, y: l.y, text: l.text })),
   } : undefined, spice = setup(j.spice);
-  return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: j.source === 'schematic' ? 'schematic' : 'board', parts, jumpers, instruments, ...(schematic ? { schematic } : {}), ...(spice ? { spice } : {}) };
+  return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: j.source === 'schematic' ? 'schematic' : 'board', parts, jumpers, instruments, ...(schematic ? { schematic } : {}), ...(spice ? { spice } : {}), ...(conditions(j.conditions) ? { conditions: conditions(j.conditions) } : {}) };
+}
+
+/** რეალური პირობები ფაილიდან. */
+function conditions(v: any): Conditions | undefined {
+  const n = (x: unknown, lo: number, hi: number, d: number) => (typeof x === 'number' && x >= lo && x <= hi ? x : d); if (!v || typeof v !== 'object') return undefined;
+  return { temp: n(v.temp, -40, 125, 27), spread: v.spread === true, seed: Math.round(n(v.seed, 1, 9999, 1)), contact: n(v.contact, 0, 10, 0), drain: n(v.drain, 0, 36000, 0) };
 }
 
 /** SPICE-ის პარამეტრები ფაილიდან; საეჭვო ჩანაწერი უბრალოდ იკარგება. */
@@ -79,8 +89,8 @@ function setup(v: any): SpiceSetup | undefined {
   if (a?.k === 'tran' && num('stop', 'step', 'start') && a.step > 0 && a.stop > 0) analysis = { k: 'tran', stop: a.stop, step: a.step, start: a.start, zero: a.zero === true };
   if (a?.k === 'ac' && num('from', 'to', 'points') && a.from > 0) analysis = { k: 'ac', from: a.from, to: a.to, points: a.points };
   if (a?.k === 'dc' && num('from', 'to', 'step') && a.step > 0) analysis = { k: 'dc', part: String(a.part), from: a.from, to: a.to, step: a.step };
-  const s = v.sweep;
-  return { analysis, directives: String(v.directives ?? '').slice(0, 20000), traces: (Array.isArray(v.traces) ? v.traces : []).filter((t: unknown) => typeof t === 'string' && t.length < 200).slice(0, 12), ...(s && typeof s.part === 'string' && typeof s.key === 'string' ? { sweep: { part: s.part, key: s.key, values: String(s.values ?? '').slice(0, 200) } } : {}) };
+  const s = v.sweep, m = v.chance, real = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined), chance: Chance | undefined = m && typeof m === 'object' ? { runs: [20, 50, 100, 200, 500].includes(m.runs) ? m.runs : 50, spread: m.spread === 'flat' ? 'flat' : 'gauss', measure: measures.find((k) => k === m.measure) ?? 'max', ...(real(m.lo) === undefined ? {} : { lo: m.lo }), ...(real(m.hi) === undefined ? {} : { hi: m.hi }) } : undefined;
+  return { analysis, directives: String(v.directives ?? '').slice(0, 20000), traces: (Array.isArray(v.traces) ? v.traces : []).filter((t: unknown) => typeof t === 'string' && t.length < 200).slice(0, 12), ...(s && typeof s.part === 'string' && typeof s.key === 'string' ? { sweep: { part: s.part, key: s.key, values: String(s.values ?? '').slice(0, 200) } } : {}), ...(chance ? { chance } : {}) };
 }
 
 function initial(): Project { const s = read(KEY); try { return s ? parseProject(s) : emptyProject(); } catch { return emptyProject(); } }

@@ -1,4 +1,5 @@
 import { stripOf } from './board';
+import { floating } from './chips';
 import { at, inside, type Placed, type XY } from './geometry';
 import { defOf, isSource } from './library';
 import type { Instrument, Net, Part, Project } from './types';
@@ -21,12 +22,13 @@ export const meterPins = (p: Placed): [XY, XY] => [at(p, 0, 5.08), at(p, 0, -5.0
 
 export const onBoard = (q: Part) => Object.keys(q.board).length > 0;
 /** მხოლოდ ის, რაც დაფაზეა. */
-export const boardView = (p: Project): Project => ({ ...p, source: 'board', parts: p.parts.filter(onBoard), instruments: p.instruments.filter((q) => q.kind === 'scope' || q.red || q.black || !q.sch) });
+export const boardView = (p: Project): Project => ({ ...p, source: 'board', parts: p.parts.filter(onBoard), instruments: p.instruments.filter((q) => q.kind !== 'meter' || q.red || q.black || !q.sch) });
 /** მხოლოდ ის, რაც სქემაზეა; ხელსაწყოს შუპები მის ფეხებზე გადადის. */
 export const sheetView = (p: Project): Project => ({
   ...p, source: 'schematic', parts: p.parts.filter((q) => q.sch),
   instruments: p.instruments.flatMap((q): Instrument[] => {
     if (q.kind === 'scope') return [{ ...q, channels: q.channels.map((c) => ({ ...c, red: c.sred, black: c.sblack })) }];
+    if (q.kind !== 'meter') return [{ ...q, red: q.sred, black: q.sblack }];
     if (!q.sch) return [];
     const [red, black] = meterPins(q.sch); return [{ ...q, red: spot(red), black: spot(black) }];
   }),
@@ -86,11 +88,14 @@ export const connections = (p: Project): Connections => (p.source === 'schematic
 
 /** ფეხები, რომლებიც სქემაზე ჯერ არაფერთან არის მიერთებული. */
 export function loosePins(p: Project): XY[] {
+  const spare = (open: (q: XY) => boolean) => new Set(p.parts.filter((q) => q.sch && defOf(q.def).box).flatMap((q) => { const free = defOf(q.def).pins.filter((d) => open(pinAt(q, d.id))).map((d) => d.id), need = floating(q.def, free); return free.filter((id) => !need.includes(id)).map((id) => pinAt(q, id).join()); }));
   const view = p.schematic, count = new Map<string, number>(), pins: XY[] = [];
   const add = (q: XY) => count.set(q.join(), (count.get(q.join()) ?? 0) + 1);
   for (const q of p.parts) if (q.sch) for (const d of defOf(q.def).pins) { const s = pinAt(q, d.id); pins.push(s); add(s); }
   for (const q of p.instruments) if (q.kind === 'meter' && q.sch) for (const s of meterPins(q.sch)) { pins.push(s); add(s); }
   for (const g of view?.grounds ?? []) add([g.x, g.y]);
   for (const l of view?.labels ?? []) add([l.x, l.y]);
-  return pins.filter((q) => count.get(q.join()) === 1 && !view?.wires.some((w) => inside(w.from, w.to, q)));
+  const open = (q: XY) => count.get(q.join()) === 1 && !view?.wires.some((w) => inside(w.from, w.to, q));
+  // მიკროსქემის გამოუყენებელი ფეხი შეცდომა არ არის, თავისუფალი საჭირო შესავალი კი არის
+  const unused = spare(open); return pins.filter((q) => open(q) && !unused.has(q.join()));
 }

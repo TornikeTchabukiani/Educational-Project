@@ -1,3 +1,4 @@
+import { chipDefs } from './chips';
 import type { ComponentDef, El, Limit, ParamDef, Params, PinDef, Prim, Reading } from './types';
 
 export function eng(v: number, unit: string): string {
@@ -12,6 +13,20 @@ export function eng(v: number, unit: string): string {
 const tight = (v: number, u: string) => eng(v, u).replace(' ', '');
 
 const P = (key: string, label: string, unit: string, def: number, min: number, max: number, level: ParamDef['level'] = 'hobby'): ParamDef => ({ key, label, unit, default: def, min, max, level });
+/** ტოლერანსი: მწარმოებლის დაშვებული გადახრა ნომინალურიდან. */
+const tol = (def: number, list: number[]): ParamDef => ({ ...P('tol', 'ტოლერანსი', '%', def, list[0], list[list.length - 1]), options: list.map((value) => ({ value, label: `±${value}%` })) });
+const soc = (def = 100): ParamDef => P('soc', 'დარჩენილი მუხტი', '%', def, 0, 100);
+const copper = (t: number) => 1 + 0.0039 * (t - 27);
+/** სტანდარტული დაცლის მრუდები: ძაბვა ნომინალურის ნაწილად და შიდა წინაღობის ზრდა. */
+const LEFT = [0, 5, 10, 25, 50, 75, 90, 100];
+const curves = {
+  alkaline: { v: [0.5, 0.65, 0.7, 0.77, 0.83, 0.9, 0.947, 1], r: [12, 5, 3.5, 2.2, 1.6, 1.3, 1.1, 1] },
+  coin: { v: [0.5, 0.82, 0.9, 0.95, 0.97, 0.98, 0.985, 1], r: [20, 7, 4, 2, 1.3, 1.1, 1, 1] },
+  liion: { v: [0.75, 0.88, 0.92, 0.96, 1, 1.054, 1.095, 1.135], r: [4, 1.8, 1.4, 1.1, 1, 1, 1, 1] },
+};
+const along = (y: number[], x: number) => { const k = Math.max(1, LEFT.findIndex((v) => v >= x)), q = (Math.min(100, Math.max(0, x)) - LEFT[k - 1]) / (LEFT[k] - LEFT[k - 1]); return y[k - 1] + (y[k] - y[k - 1]) * q; };
+/** ელემენტი: ძაბვა მუხტთან ერთად მცირდება, შიდა წინაღობა კი დაცლისასაც იზრდება და სიცივეშიც. */
+const cell = (kind: keyof typeof curves, v: number, r: number, left: number, t: number): El[] => [{ k: 'V', a: '+', b: '-', v: v * along(curves[kind].v, left), r: r * along(curves[kind].r, left) * 2 ** (Math.max(0, 20 - t) / 20) }];
 /** ვერტიკალური ორკონტაქტიანი სიმბოლოს კონტაქტები. */
 const two = (a: [string, string, string?], b: [string, string, string?], length: number): PinDef[] => [
   { id: a[0], number: a[1], label: a[2], x: 0, y: 5.08, dir: 270, length },
@@ -24,7 +39,7 @@ const current = (pin: string, max: (p: Params) => number, breakAt: number, tau: 
 const drain = (breakAt: number, tau: number): Limit => ({ label: 'დენი', unit: 'A', value: (r) => Math.abs(r.i['+']), max: (p) => p.iMax, breakAt, tau, fix: 'შეამოწმეთ, წყარო მოკლედ ხომ არ არის ჩართული. დენის შესამცირებლად წრედის წინაღობა გაზარდეთ.' });
 const HEADER = 'Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical';
 /** კონტაქტი: შეკრული 50 mΩ, გახსნილი 1 GΩ. გახსნილ ღრეჩოში დაახლოებით 330 V-ზე ნაპერწკალი ჩნდება, ამას ორი დიოდი აღწერს. */
-const contact = (a: string, b: string, closed: boolean): El[] => [{ k: 'R', a, b, r: closed ? 0.05 : 1e11 }, { k: 'D', a, b, is: 1e-15, n: 400 }, { k: 'D', a: b, b: a, is: 1e-15, n: 400 }];
+const contact = (a: string, b: string, closed: boolean): El[] => [{ k: 'R', a, b, r: closed ? 0.05 : 1e11 }, { k: 'D', a, b, is: 1e-15, n: 400, eg: 0 }, { k: 'D', a: b, b: a, is: 1e-15, n: 400, eg: 0 }];
 const batteryArt: Prim[] = [
   { t: 'poly', pts: [[-2.032, 1.778], [2.032, 1.778]] }, { t: 'poly', pts: [[-1.016, 0.762], [1.016, 0.762]] }, { t: 'poly', pts: [[-2.032, -0.762], [2.032, -0.762]] }, { t: 'poly', pts: [[-1.016, -1.778], [1.016, -1.778]] },
   { t: 'poly', pts: [[1.27, 3.048], [2.286, 3.048]] }, { t: 'poly', pts: [[1.778, 3.556], [1.778, 2.54]] },
@@ -84,48 +99,48 @@ const defs: ComponentDef[] = [
     description: {
       child: 'ეს ჩვეულებრივი ელემენტებია, რომლებიც ტელევიზორის პულტშიც გამოიყენება. თითოეულის ძაბვა 1.5 V-ია, მიმდევრობით ჩართვისას კი ძაბვები იკრიბება.',
       hobby: 'ბუდეში ერთიდან ოთხამდე AA ელემენტია მიმდევრობით შეერთებული. ელემენტი დენს თავად არ ზღუდავს, ამიტომ მოკლე ჩართვა საშიშია.',
-      pro: 'მუდმივი ძაბვის წყარო შიდა წინაღობით. სიმულაციაში ელემენტის დაცლა ძაბვას არ ცვლის, მხოლოდ მუშაობის დრო გამოითვლება.',
+      pro: 'ძაბვის წყარო შიდა წინაღობით. ძაბვა და შიდა წინაღობა დარჩენილ მუხტზეა დამოკიდებული. დაცლა დროთა განმავლობაში მხოლოდ მაშინ ითვლება, როდესაც ის რეალურ პირობებში ჩართულია.',
     },
-    params: [{ ...P('count', 'რამდენი ელემენტია', '', 2, 1, 4, 'child'), options: [1, 2, 3, 4].map((value) => ({ value, label: `${value} (${value * 1.5} V)` })) }, P('voltage', 'ერთი ელემენტის ძაბვა', 'V', 1.5, 0.8, 1.7), P('capacity', 'ტევადობა', 'Ah', 2.5, 0.1, 5), P('rInt', 'ერთი ელემენტის შიდა წინაღობა', 'Ω', 0.2, 0.01, 5, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 1, 0.01, 10, 'pro')],
+    params: [{ ...P('count', 'რამდენი ელემენტია', '', 2, 1, 4, 'child'), options: [1, 2, 3, 4].map((value) => ({ value, label: `${value} (${value * 1.5} V)` })) }, P('voltage', 'ერთი ელემენტის ძაბვა', 'V', 1.5, 0.8, 1.7), P('capacity', 'ტევადობა', 'Ah', 2.5, 0.1, 5), soc(), P('rInt', 'ერთი ელემენტის შიდა წინაღობა', 'Ω', 0.2, 0.01, 5, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 1, 0.01, 10, 'pro')],
     pins: two(['+', '1', 'პლიუსი'], ['-', '2', 'მინუსი'], 3.302), graphics: batteryArt,
     footprint: HEADER, trust: 'typical', source: 'ტიპური ტუტე ელემენტი; შიდა წინაღობა სავარაუდოა', place: { kind: 'leads' }, limits: [drain(4, 6)],
-    valueText: (p) => `${p.count}xAA ${tight(p.count * p.voltage, 'V')}`, elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.count * p.voltage, r: p.count * p.rInt }],
+    valueText: (p) => `${p.count}xAA ${tight(p.count * p.voltage, 'V')}`, elements: (p, _, t) => cell('alkaline', p.count * p.voltage, p.count * p.rInt, p.soc, t),
   },
   {
     id: 'battery-9v', article: 'battery', name: '9 V ბატარეა', refPrefix: 'BT', group: 'წყაროები', basic: true,
     description: {
       child: 'ეს ოთხკუთხა ბატარეაა, რომლის კორპუსშიც ექვსი მცირე ელემენტია მიმდევრობით შეერთებული: 6 · 1.5 V = 9 V.',
       hobby: '9 V ბატარეა მცირე დენის წრედებში გამოიყენება. მისი შიდა წინაღობა საკმაოდ დიდია, ამიტომ დატვირთვისას ძაბვა შესამჩნევად ეცემა.',
-      pro: 'მუდმივი ძაბვის წყარო შიდა წინაღობით. სიმულაციაში დაცლა ძაბვას არ ცვლის, მხოლოდ მუშაობის დრო გამოითვლება.',
+      pro: 'ძაბვის წყარო შიდა წინაღობით. ძაბვა და შიდა წინაღობა დარჩენილ მუხტზეა დამოკიდებული. დაცლა დროთა განმავლობაში მხოლოდ მაშინ ითვლება, როდესაც ის რეალურ პირობებში ჩართულია.',
     },
-    params: [P('voltage', 'ძაბვა', 'V', 9, 5, 9.8), P('capacity', 'ტევადობა', 'Ah', 0.5, 0.05, 1.5), P('rInt', 'შიდა წინაღობა', 'Ω', 1.7, 0.1, 50, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 0.3, 0.01, 5, 'pro')],
+    params: [P('voltage', 'ძაბვა', 'V', 9, 5, 9.8), P('capacity', 'ტევადობა', 'Ah', 0.5, 0.05, 1.5), soc(), P('rInt', 'შიდა წინაღობა', 'Ω', 1.7, 0.1, 50, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 0.3, 0.01, 5, 'pro')],
     pins: two(['+', '1', 'პლიუსი'], ['-', '2', 'მინუსი'], 3.302), graphics: batteryArt,
     footprint: HEADER, trust: 'typical', source: 'ტიპური ტუტე ბატარეა; შიდა წინაღობა სავარაუდოა', place: { kind: 'leads' }, limits: [drain(8, 6)],
-    valueText: (p) => tight(p.voltage, 'V'), elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.voltage, r: p.rInt }],
+    valueText: (p) => tight(p.voltage, 'V'), elements: (p, _, t) => cell('alkaline', p.voltage, p.rInt, p.soc, t),
   },
   {
     id: 'cell-coin', article: 'battery', name: 'ღილაკიანი ელემენტი CR2032', refPrefix: 'BT', group: 'წყაროები',
     description: {
       child: 'ეს მონეტის ფორმის ელემენტია, რომელიც საათებსა და სათამაშოებში გამოიყენება. პატარა ბავშვს ის არ უნდა მოხვდეს, რადგან გადაყლაპვა ძალიან საშიშია!',
       hobby: 'ლითიუმის 3 V ელემენტი მხოლოდ მცირე დენის წრედებში გამოიყენება, რადგან რამდენიმე მილიამპერზე მეტი დენის დროს მისი ძაბვა სწრაფად ეცემა.',
-      pro: 'მუდმივი ძაბვის წყარო შიდა წინაღობით. რეალური ელემენტის შიდა წინაღობა დაცლისას მნიშვნელოვნად იზრდება, სიმულაციაში კი უცვლელია.',
+      pro: 'ძაბვის წყარო შიდა წინაღობით, რომელიც დაცლისას მნიშვნელოვნად იზრდება. დაცლა დროთა განმავლობაში მხოლოდ მაშინ ითვლება, როდესაც ის რეალურ პირობებში ჩართულია.',
     },
-    params: [P('voltage', 'ძაბვა', 'V', 3, 2, 3.3), P('capacity', 'ტევადობა', 'Ah', 0.22, 0.02, 0.3), P('rInt', 'შიდა წინაღობა', 'Ω', 15, 1, 500, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 0.015, 0.001, 0.1, 'pro')],
+    params: [P('voltage', 'ძაბვა', 'V', 3, 2, 3.3), P('capacity', 'ტევადობა', 'Ah', 0.22, 0.02, 0.3), soc(), P('rInt', 'შიდა წინაღობა', 'Ω', 15, 1, 500, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 0.015, 0.001, 0.1, 'pro')],
     pins: two(['+', '1', 'პლიუსი'], ['-', '2', 'მინუსი'], 3.302), graphics: batteryArt,
     footprint: 'Battery:BatteryHolder_Keystone_3034_1x20mm', trust: 'typical', source: 'ტიპური CR2032; შიდა წინაღობა სავარაუდოა', place: { kind: 'leads' }, limits: [drain(10, 10)],
-    valueText: () => 'CR2032', elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.voltage, r: p.rInt }],
+    valueText: () => 'CR2032', elements: (p, _, t) => cell('coin', p.voltage, p.rInt, p.soc, t),
   },
   {
     id: 'cell-liion', article: 'liion', name: 'ლითიუმ-იონის აკუმულატორი', refPrefix: 'BT', group: 'წყაროები',
     description: {
       child: 'ეს ელემენტი მრავალჯერ იმუხტება. ის ტელეფონებსა და ელექტრომობილებში გამოიყენება.',
       hobby: '18650 ზომის აკუმულატორის ძაბვა 3.7 V-ია. მას ძალიან დიდი დენის გაცემა შეუძლია, ამიტომ მოკლე ჩართვამ შეიძლება ხანძარი გამოიწვიოს.',
-      pro: 'მუდმივი ძაბვის წყარო შიდა წინაღობით. დაცვის სქემა და დაცლის მრუდი გათვალისწინებული არ არის.',
+      pro: 'ძაბვის წყარო შიდა წინაღობით. მითითებული ძაბვა ნახევრად დამუხტულ აკუმულატორს შეესაბამება, სრულად დამუხტულზე კი ის დაახლოებით 13%-ით მეტია. დაცვის სქემა გათვალისწინებული არ არის.',
     },
-    params: [P('voltage', 'ძაბვა', 'V', 3.7, 2.8, 4.2), P('capacity', 'ტევადობა', 'Ah', 2.5, 0.1, 5), P('rInt', 'შიდა წინაღობა', 'Ω', 0.05, 0.005, 1, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 5, 0.1, 30, 'pro')],
+    params: [P('voltage', 'ძაბვა', 'V', 3.7, 2.8, 4.2), P('capacity', 'ტევადობა', 'Ah', 2.5, 0.1, 5), soc(50), P('rInt', 'შიდა წინაღობა', 'Ω', 0.05, 0.005, 1, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 5, 0.1, 30, 'pro')],
     pins: two(['+', '1', 'პლიუსი'], ['-', '2', 'მინუსი'], 3.302), graphics: batteryArt,
     footprint: 'Battery:BatteryHolder_Keystone_1042_1x18650', trust: 'typical', source: 'ტიპური 18650; შიდა წინაღობა სავარაუდოა', place: { kind: 'leads' }, limits: [drain(3, 4)],
-    valueText: (p) => `18650 ${tight(p.voltage, 'V')}`, elements: (p) => [{ k: 'V', a: '+', b: '-', v: p.voltage, r: p.rInt }],
+    valueText: (p) => `18650 ${tight(p.voltage, 'V')}`, elements: (p, _, t) => cell('liion', p.voltage, p.rInt, p.soc, t),
   },
   {
     id: 'generator', article: 'siggen', name: 'სიგნალის გენერატორი', refPrefix: 'G', group: 'წყაროები',
@@ -146,14 +161,14 @@ const defs: ComponentDef[] = [
     description: {
       child: 'რეზისტორი მუხტების მოძრაობას ეწინააღმდეგება, რის გამოც წრედში დენი მცირდება.',
       hobby: 'რეზისტორი წრედში დენს ზღუდავს, მაგალითად, შუქდიოდს გადაწვისგან იცავს. მისი წინაღობა ფერადი რგოლებით არის აღნიშნული.',
-      pro: 'წრფივი წინაღობა. გამოთვლაში ნომინალური მნიშვნელობა გამოიყენება.',
+      pro: 'წრფივი წინაღობა, რომელიც ტემპერატურასთან ერთად იცვლება: R = R₂₇(1 + TCR · ΔT). ტოლერანსი მხოლოდ მაშინ მოქმედებს, როდესაც ის რეალურ პირობებში ჩართულია.',
     },
-    params: [P('resistance', 'წინაღობა', 'Ω', 330, 0.1, 1e8, 'child'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.25, 0.05, 50)],
+    params: [{ ...P('resistance', 'წინაღობა', 'Ω', 330, 0.1, 1e8, 'child'), spread: 'tol' }, P('power', 'ნომინალური სიმძლავრე', 'W', 0.25, 0.05, 50), tol(5, [0.1, 1, 2, 5, 10]), P('tcr', 'ტემპერატურული კოეფიციენტი', 'ppm/K', 200, -2000, 5000, 'pro')],
     pins: two(['1', '1'], ['2', '2'], 2.54), graphics: [{ t: 'rect', a: [-1.016, 2.54], b: [1.016, -2.54] }],
     footprint: 'Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal', trust: 'typical', source: 'ზოგადი გამომყვანიანი რეზისტორი',
     place: { kind: 'flex', pins: ['1', '2'], span: 4 * G, min: 3.9 * G, max: 14 * G },
     limits: [heat((p) => p.power, 3, 4, 'წინაღობა გაზარდეთ ან უფრო დიდი სიმძლავრის რეზისტორი აირჩიეთ.')],
-    valueText: (p) => tight(p.resistance, 'Ω'), elements: (p) => [{ k: 'R', a: '1', b: '2', r: p.resistance }],
+    valueText: (p) => tight(p.resistance, 'Ω'), elements: (p, _, t) => [{ k: 'R', a: '1', b: '2', r: p.resistance * Math.max(0.05, 1 + p.tcr * 1e-6 * (t - 27)) }],
   },
   {
     id: 'potentiometer', article: 'rheostat', name: 'ცვლადი წინაღობა', refPrefix: 'RV', group: 'პასიური', basic: true,
@@ -162,7 +177,7 @@ const defs: ComponentDef[] = [
       hobby: 'კომპონენტს სამი ფეხი აქვს. განაპირა ფეხებს შორის წინაღობა უცვლელია, შუა ფეხი კი მცოც კონტაქტს უკავშირდება, რომელიც გამტარ შრეზე გადაადგილდება.',
       pro: 'წრფივი პოტენციომეტრი, რომლის ბოლოებთან 1 Ω ნარჩენი წინაღობაა.',
     },
-    params: [P('resistance', 'სრული წინაღობა', 'Ω', 10000, 10, 1e7, 'child'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.5, 0.05, 5)],
+    params: [{ ...P('resistance', 'სრული წინაღობა', 'Ω', 10000, 10, 1e7, 'child'), spread: 20 }, P('power', 'ნომინალური სიმძლავრე', 'W', 0.5, 0.05, 5)],
     pins: [
       { id: '1', number: '1', label: 'უძრავი ფეხი 1', x: 0, y: 5.08, dir: 270, length: 2.54 }, { id: 'W', number: '2', label: 'მცოცი კონტაქტი', x: 5.08, y: 0, dir: 180, length: 2.54 },
       { id: '2', number: '3', label: 'უძრავი ფეხი 2', x: 0, y: -5.08, dir: 90, length: 2.54 },
@@ -180,7 +195,7 @@ const defs: ComponentDef[] = [
       hobby: 'განათების ზრდისას ფოტორეზისტორის წინაღობა მცირდება. ის ღამის ნათურებსა და სინათლის სენსორებში გამოიყენება.',
       pro: 'R = R₁₀ · (E / 10 lx)^−γ, სადაც R₁₀ არის წინაღობა 10 lx განათების დროს.',
     },
-    params: [P('r10', 'წინაღობა 10 lx-ზე', 'Ω', 10000, 100, 1e6, 'child'), P('gamma', 'γ', '', 0.7, 0.3, 1.2, 'pro'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.1, 0.02, 1)],
+    params: [{ ...P('r10', 'წინაღობა 10 lx-ზე', 'Ω', 10000, 100, 1e6, 'child'), spread: 30 }, P('gamma', 'γ', '', 0.7, 0.3, 1.2, 'pro'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.1, 0.02, 1)],
     pins: two(['1', '1'], ['2', '2'], 2.54), graphics: [{ t: 'rect', a: [-1.016, 2.54], b: [1.016, -2.54] }, ...lightArrows],
     footprint: 'OptoDevice:R_LDR_5.1x4.3mm_P3.4mm_Vertical', trust: 'typical', source: 'ტიპური CdS ფოტორეზისტორი',
     place: { kind: 'flex', pins: ['1', '2'], span: 2 * G, min: G, max: 6 * G },
@@ -195,7 +210,7 @@ const defs: ComponentDef[] = [
       hobby: 'გათბობისას თერმისტორის წინაღობა მცირდება. ის თერმომეტრებსა და 3D პრინტერებში გამოიყენება.',
       pro: 'NTC, R = R₂₅ · exp(B(1/T − 1/298.15 K)). საკუთარი დენით გათბობა გათვალისწინებული არ არის.',
     },
-    params: [P('r25', 'წინაღობა 25 °C-ზე', 'Ω', 10000, 10, 1e6, 'child'), P('beta', 'მუდმივა B', 'K', 3950, 1500, 6000, 'pro'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.05, 0.005, 1)],
+    params: [{ ...P('r25', 'წინაღობა 25 °C-ზე', 'Ω', 10000, 10, 1e6, 'child'), spread: 5 }, P('beta', 'მუდმივა B', 'K', 3950, 1500, 6000, 'pro'), P('power', 'ნომინალური სიმძლავრე', 'W', 0.05, 0.005, 1)],
     pins: two(['1', '1'], ['2', '2'], 2.54), graphics: [{ t: 'rect', a: [-1.016, 2.54], b: [1.016, -2.54] }, { t: 'poly', pts: [[-2.54, 3.302], [-2.54, 2.032], [2.54, -2.032]] }],
     footprint: 'Capacitor_THT:C_Disc_D3.0mm_W2.0mm_P2.50mm', trust: 'typical', source: 'ტიპური 10 kΩ NTC, B = 3950 K',
     place: { kind: 'flex', pins: ['1', '2'], span: 2 * G, min: G, max: 6 * G },
@@ -210,7 +225,7 @@ const defs: ComponentDef[] = [
       hobby: 'კერამიკული კონდენსატორის ტევადობა მცირეა, ფეხებს კი პოლარობა არ აქვს. ის ხშირად კვების ხელშეშლების შესამცირებლად გამოიყენება.',
       pro: 'ტევადობა მცირე ეკვივალენტური წინაღობით (ESR). ტევადობის ძაბვაზე დამოკიდებულება გათვალისწინებული არ არის.',
     },
-    params: [P('capacitance', 'ტევადობა', 'F', 1e-7, 1e-12, 1e-4, 'child'), P('esr', 'ESR', 'Ω', 0.05, 1e-3, 100, 'pro'), P('vMax', 'ზღვრული ძაბვა', 'V', 50, 5, 1000)],
+    params: [{ ...P('capacitance', 'ტევადობა', 'F', 1e-7, 1e-12, 1e-4, 'child'), spread: 'tol' }, P('esr', 'ESR', 'Ω', 0.05, 1e-3, 100, 'pro'), P('vMax', 'ზღვრული ძაბვა', 'V', 50, 5, 1000), tol(10, [1, 5, 10, 20])],
     pins: two(['1', '1'], ['2', '2'], 4.318), graphics: [{ t: 'poly', pts: [[-2.032, 0.762], [2.032, 0.762]] }, { t: 'poly', pts: [[-2.032, -0.762], [2.032, -0.762]] }],
     footprint: 'Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm', trust: 'typical', source: 'ESR სავარაუდოა',
     place: { kind: 'flex', pins: ['1', '2'], span: 2 * G, min: G, max: 5 * G },
@@ -224,7 +239,7 @@ const defs: ComponentDef[] = [
       hobby: 'ელექტროლიტური კონდენსატორის ტევადობა დიდია. მინუსის ფეხი კორპუსზე ღია ფერის ზოლით არის მონიშნული.',
       pro: 'ტევადობა ეკვივალენტური მიმდევრობითი წინაღობით (ESR). გაჟონვის დენი გათვალისწინებული არ არის.',
     },
-    params: [P('capacitance', 'ტევადობა', 'F', 1e-4, 1e-7, 1, 'child'), P('esr', 'ESR', 'Ω', 0.5, 1e-3, 100, 'pro'), P('vMax', 'ზღვრული ძაბვა', 'V', 16, 2, 500)],
+    params: [{ ...P('capacitance', 'ტევადობა', 'F', 1e-4, 1e-7, 1, 'child'), spread: 'tol' }, P('esr', 'ESR', 'Ω', 0.5, 1e-3, 100, 'pro'), P('vMax', 'ზღვრული ძაბვა', 'V', 16, 2, 500), tol(20, [10, 20, 50])],
     pins: two(['+', '1', 'პლიუსი'], ['-', '2', 'მინუსი'], 4.064),
     graphics: [
       { t: 'rect', a: [-2.286, 1.016], b: [2.286, 0.508] }, { t: 'rect', a: [-2.286, -0.508], b: [2.286, -1.016] },
@@ -245,12 +260,12 @@ const defs: ComponentDef[] = [
       hobby: 'კოჭა ენერგიას მაგნიტურ ველში აგროვებს. დენის უეცრად გაწყვეტისას მის ბოლოებზე მაღალი ძაბვა აღიძვრება.',
       pro: 'ინდუქტივობა მავთულის წინაღობით (DCR). გულარის გაჯერება გათვალისწინებული არ არის.',
     },
-    params: [P('inductance', 'ინდუქტივობა', 'H', 1e-3, 1e-7, 10, 'child'), P('dcr', 'კოჭის მავთულის წინაღობა', 'Ω', 5, 1e-3, 1e4, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 0.2, 1e-3, 20)],
+    params: [{ ...P('inductance', 'ინდუქტივობა', 'H', 1e-3, 1e-7, 10, 'child'), spread: 'tol' }, P('dcr', 'კოჭის მავთულის წინაღობა', 'Ω', 5, 1e-3, 1e4, 'pro'), P('iMax', 'მაქსიმალური დენი', 'A', 0.2, 1e-3, 20), tol(10, [2, 5, 10, 20])],
     pins: two(['1', '1'], ['2', '2'], 2.54), graphics: arcs.map((pts) => ({ t: 'poly', pts })),
     footprint: 'Inductor_THT:L_Axial_L7.0mm_D3.3mm_P10.16mm_Horizontal_Fastron_MICC', trust: 'typical', source: 'ზოგადი აქსიალური კოჭა',
     place: { kind: 'flex', pins: ['1', '2'], span: 4 * G, min: 3.9 * G, max: 14 * G },
     limits: [current('1', (p) => p.iMax, 3, 3, 'წრედში მიმდევრობით რეზისტორი დაამატეთ.')], valueText: (p) => tight(p.inductance, 'H'),
-    elements: (p) => [{ k: 'L', a: '1', b: '2', l: p.inductance, dcr: p.dcr }],
+    elements: (p, _, t) => [{ k: 'L', a: '1', b: '2', l: p.inductance, dcr: p.dcr * copper(t) }],
   },
   {
     id: 'speaker', article: 'speaker', name: 'დინამიკი', refPrefix: 'LS', group: 'ბგერა',
@@ -263,7 +278,7 @@ const defs: ComponentDef[] = [
     pins: two(['1', '1'], ['2', '2'], 3.81), graphics: [{ t: 'rect', a: [-1.27, 1.27], b: [0.508, -1.27] }, { t: 'poly', pts: [[0.508, 1.27], [2.54, 3.302], [2.54, -3.302], [0.508, -1.27]] }],
     footprint: HEADER, trust: 'typical', source: 'ტიპური 8 Ω, 0.25 W დინამიკი', place: { kind: 'flex', pins: ['1', '2'], span: 4 * G, min: 3.9 * G, max: 14 * G },
     limits: [heat((p) => p.power, 2, 3, 'წრედში მიმდევრობით რეზისტორი დაამატეთ ან ძაბვა შეამცირეთ.')], valueText: (p) => tight(p.resistance, 'Ω'),
-    elements: (p) => [{ k: 'L', a: '1', b: '2', l: p.inductance, dcr: p.resistance }],
+    elements: (p, _, t) => [{ k: 'L', a: '1', b: '2', l: p.inductance, dcr: p.resistance * copper(t) }],
   },
   {
     id: 'microphone', article: 'microphone', name: 'მიკროფონი', refPrefix: 'MK', group: 'ბგერა',
@@ -302,7 +317,7 @@ const defs: ComponentDef[] = [
       { label: 'შებრუნებული ძაბვა', unit: 'V', value: (r) => Math.max(0, volt(r, 'K', 'A')), max: () => 5, breakAt: 1.6, tau: 0.5, fix: 'შუქდიოდი შემოაბრუნეთ.' },
     ],
     valueText: (p) => `LED ${ledColors[p.color].latin}`,
-    elements: (p) => { const c = ledColors[p.color]; return [{ k: 'D', a: 'A', b: '_j', is: ledIs(c), n: c.n }, { k: 'R', a: '_j', b: 'K', r: c.rs }]; },
+    elements: (p) => { const c = ledColors[p.color]; return [{ k: 'D', a: 'A', b: '_j', is: ledIs(c), n: c.n, eg: c.vf + 0.5 }, { k: 'R', a: '_j', b: 'K', r: c.rs }]; },
   },
   {
     id: 'diode', article: 'diode', name: 'დიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',
@@ -324,15 +339,15 @@ const defs: ComponentDef[] = [
     description: {
       child: 'სტაბილიტრონი განსაკუთრებული დიოდია, რომელიც ძაბვას ერთ დონეზე აკავებს.',
       hobby: 'სტაბილიტრონი უკუმიმართულებით ირთვება. როდესაც მასზე ძაბვა მითითებულ მნიშვნელობას აღწევს, ის იხსნება და ძაბვას აღარ ზრდის. მასთან მიმდევრობით რეზისტორი აუცილებელია.',
-      pro: 'შოკლის დიოდი პირდაპირი მიმართულებისთვის, გარღვევა კი ექსპონენტური დიოდით, მუდმივი ძაბვითა და დინამიკური წინაღობით არის აღწერილი. ნომინალური ძაბვა 5 mA დენს შეესაბამება. ტემპერატურა გათვალისწინებული არ არის.',
+      pro: 'შოკლის დიოდი პირდაპირი მიმართულებისთვის, გარღვევა კი ექსპონენტური დიოდით, მუდმივი ძაბვითა და დინამიკური წინაღობით არის აღწერილი. ნომინალური ძაბვა 5 mA დენს შეესაბამება. ტემპერატურული კოეფიციენტი დაახლოებით (Uz − 5.1 V) · 0.9 mV/K-ია.',
     },
-    params: [P('vz', 'სტაბილიზაციის ძაბვა', 'V', 5.1, 2.4, 75, 'child'), P('rz', 'დინამიკური წინაღობა', 'Ω', 10, 0.1, 500, 'pro'), P('power', 'მაქს. სიმძლავრე', 'W', 0.5, 0.05, 50)],
+    params: [{ ...P('vz', 'სტაბილიზაციის ძაბვა', 'V', 5.1, 2.4, 75, 'child'), spread: 5 }, P('rz', 'დინამიკური წინაღობა', 'Ω', 10, 0.1, 500, 'pro'), P('power', 'მაქს. სიმძლავრე', 'W', 0.5, 0.05, 50)],
     pins: two(['A', '2', 'ანოდი (−)'], ['K', '1', 'კათოდი (+)'], 3.81),
     graphics: [{ t: 'poly', pts: [[-1.27, 1.27], [1.27, 1.27], [0, -1.27], [-1.27, 1.27]] }, { t: 'poly', pts: [[-1.27, -0.762], [-1.27, -1.27], [1.27, -1.27], [1.27, -1.778]] }],
     footprint: 'Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal', trust: 'typical', source: 'BZX55 ტიპის 0.5 W სტაბილიტრონი', place: { kind: 'flex', pins: ['A', 'K'], span: 3 * G, min: 2.9 * G, max: 12 * G },
     limits: [heat((p) => p.power, 2, 1.5, 'სტაბილიტრონთან მიმდევრობით რეზისტორი ჩართეთ ან მისი წინაღობა გაზარდეთ.')],
     valueText: (p) => `Z ${tight(p.vz, 'V')}`,
-    elements: (p) => [{ k: 'D', a: 'A', b: 'K', is: 1e-14, n: 1.05 }, { k: 'D', a: 'K', b: '_z', is: 1e-14, n: 1 }, { k: 'V', a: '_z', b: 'A', v: Math.max(0, p.vz - VT * Math.log(5e-3 / 1e-14) - 5e-3 * p.rz), r: p.rz }],
+    elements: (p, _, t) => [{ k: 'D', a: 'A', b: 'K', is: 1e-14, n: 1.05 }, { k: 'D', a: 'K', b: '_z', is: 1e-14, n: 1, eg: 0 }, { k: 'V', a: '_z', b: 'A', v: Math.max(0, p.vz + (p.vz - 5.1) * 0.9e-3 * (t - 27) - (VT * (t + 273.15)) / 300.15 * Math.log(5e-3 / 1e-14) - 5e-3 * p.rz), r: p.rz }],
   },
   {
     id: 'photodiode', article: 'photodiode', name: 'ფოტოდიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',
@@ -356,7 +371,7 @@ const defs: ComponentDef[] = [
       hobby: pnp ? 'ტრანზისტორი მაშინ იხსნება, როდესაც ბაზის პოტენციალი ემიტერისაზე დაახლოებით 0.7 V-ით დაბალია.' : 'ტრანზისტორი მაშინ იხსნება, როდესაც ბაზის პოტენციალი ემიტერისაზე დაახლოებით 0.7 V-ით მაღალია.',
       pro: 'ებერს-მოლის მოდელი ერლის ეფექტით. ტევადობები და β-ს დენზე დამოკიდებულება გათვალისწინებული არ არის.',
     },
-    params: [P('beta', 'გაძლიერება β', '', pnp ? 180 : 200, 5, 1000, 'pro'), P('icMax', 'კოლექტორის მაქს. დენი', 'A', 0.2, 1e-3, 10), P('power', 'მაქს. სიმძლავრე', 'W', 0.625, 0.05, 50)],
+    params: [{ ...P('beta', 'გაძლიერება β', '', pnp ? 180 : 200, 5, 1000, 'pro'), spread: 40 }, P('icMax', 'კოლექტორის მაქს. დენი', 'A', 0.2, 1e-3, 10), P('power', 'მაქს. სიმძლავრე', 'W', 0.625, 0.05, 50)],
     pins: bjtPins(pnp ? -1 : 1),
     graphics: bjtArt(pnp ? [[1.27, 1.27], [2.286, 1.778], [1.778, 2.286], [1.27, 1.27]] : [[1.27, -1.778], [1.778, -1.27], [2.286, -2.286], [1.27, -1.778]]),
     footprint: 'Package_TO_SOT_THT:TO-92_Inline', trust: 'typical', source: 'გამარტივებული ტიპური პარამეტრები', place: inline('E', 'B', 'C'),
@@ -370,7 +385,7 @@ const defs: ComponentDef[] = [
       hobby: 'ტრანზისტორი მაშინ იხსნება, როდესაც ჩამკეტის ძაბვა ზღვრულ მნიშვნელობას გადააჭარბებს. ჩამკეტი დენს თითქმის არ მოიხმარს.',
       pro: 'პირველი დონის მოდელი შიდა დიოდით. ჩამკეტის ტევადობა გათვალისწინებული არ არის.',
     },
-    params: [P('vth', 'ზღვრული ძაბვა', 'V', 2.1, 0.3, 10), P('kp', 'გამტარობის კოეფიციენტი', 'A/V²', 0.15, 1e-3, 100, 'pro'), P('idMax', 'მაქსიმალური დენი', 'A', 0.2, 1e-3, 100), P('power', 'მაქს. სიმძლავრე', 'W', 0.4, 0.05, 200)],
+    params: [{ ...P('vth', 'ზღვრული ძაბვა', 'V', 2.1, 0.3, 10), spread: 25 }, P('kp', 'გამტარობის კოეფიციენტი', 'A/V²', 0.15, 1e-3, 100, 'pro'), P('idMax', 'მაქსიმალური დენი', 'A', 0.2, 1e-3, 100), P('power', 'მაქს. სიმძლავრე', 'W', 0.4, 0.05, 200)],
     pins: [
       { id: 'S', number: '1', label: 'წყარო (S)', x: G, y: -5.08, dir: 90, length: 2.54 }, { id: 'G', number: '2', label: 'ჩამკეტი (G)', x: -5.08, y: 0, dir: 0, length: 5.08 },
       { id: 'D', number: '3', label: 'ჩამდენი (D)', x: G, y: 5.08, dir: 270, length: 2.54 },
@@ -391,7 +406,7 @@ const defs: ComponentDef[] = [
       hobby: 'JFET უმართავად დენს ატარებს. ჩამკეტის ძაბვა წყაროსთან (S) შედარებით უარყოფითი უნდა იყოს: რაც უფრო უარყოფითია ის, მით ნაკლებია დენი.',
       pro: 'კვადრატული მოდელი ჩამკეტის ორი დიოდით: I_D = I_DSS(1 − U_GS/U_P)². ჩამკეტის ტევადობა მხოლოდ SPICE-ის გამოთვლაშია.',
     },
-    params: [P('idss', 'დენი ნულოვანი ჩამკეტის დროს (I_DSS)', 'A', 3e-3, 1e-4, 1), P('vp', 'ჩაკეტვის ძაბვა (სიდიდე)', 'V', 2, 0.3, 10), P('power', 'მაქს. სიმძლავრე', 'W', 0.31, 0.05, 50)],
+    params: [{ ...P('idss', 'დენი ნულოვანი ჩამკეტის დროს (I_DSS)', 'A', 3e-3, 1e-4, 1), spread: 50 }, P('vp', 'ჩაკეტვის ძაბვა (სიდიდე)', 'V', 2, 0.3, 10), P('power', 'მაქს. სიმძლავრე', 'W', 0.31, 0.05, 50)],
     pins: [
       { id: 'S', number: '2', label: 'წყარო (S)', x: G, y: -5.08, dir: 90, length: 2.54 }, { id: 'G', number: '3', label: 'ჩამკეტი (G)', x: -5.08, y: 0, dir: 0, length: 5.715 },
       { id: 'D', number: '1', label: 'ჩამდენი (D)', x: G, y: 5.08, dir: 270, length: 2.54 },
@@ -470,7 +485,7 @@ const defs: ComponentDef[] = [
     ],
     valueText: (p) => `Relay ${tight(p.voltage, 'V')}`,
     // control: 1, როცა კოჭას ღუზა მიზიდული აქვს; მას სიმულაცია ითვლის
-    elements: (p, c) => [{ k: 'L', a: 'A1', b: 'A2', l: p.inductance, dcr: p.resistance }, ...contact('C1', 'NC1', !c), ...contact('C1', 'NO1', !!c), ...contact('C2', 'NC2', !c), ...contact('C2', 'NO2', !!c)],
+    elements: (p, c, t) => [{ k: 'L', a: 'A1', b: 'A2', l: p.inductance, dcr: p.resistance * copper(t) }, ...contact('C1', 'NC1', !c), ...contact('C1', 'NO1', !!c), ...contact('C2', 'NC2', !c), ...contact('C2', 'NO2', !!c)],
   },
   {
     id: 'button', article: 'contacts', name: 'ღილაკი', refPrefix: 'SW', group: 'მართვა', basic: true,
@@ -486,6 +501,7 @@ const defs: ComponentDef[] = [
     place: { kind: 'rigid', pins: { 1: [[0, 0], [0, 3 * G]], 2: [[2 * G, 0], [2 * G, 3 * G]] } }, control: { kind: 'hold', label: 'დააჭირეთ', min: 0, max: 1, default: 0, text: (v) => (v ? 'დაჭერილი' : 'აშვებული') },
     limits: [current('1', (p) => p.iMax, 10, 2, 'დენი შეამცირეთ.')], valueText: () => 'PUSH', elements: (_, c) => contact('1', '2', !!c),
   },
+  ...chipDefs,
 ];
 
 export const library = new Map(defs.map((d) => [d.id, d]));
@@ -497,7 +513,7 @@ export function defOf(id: string): ComponentDef {
 /** წყარო დაფის გარეთ დგას და სადენებით უერთდება. */
 export const isSource = (id: string) => defOf(id).place.kind === 'leads';
 export const defaults = (d: ComponentDef): Params => Object.fromEntries(d.params.map((q) => [q.key, q.default]));
-export const elementsOf = (def: string, p: Params, control: number | undefined, broken = false): El[] => (broken ? [] : defOf(def).elements(p, control ?? defOf(def).control?.default ?? 0));
+export const elementsOf = (def: string, p: Params, control: number | undefined, broken = false, t = 27): El[] => (broken ? [] : defOf(def).elements({ ...defaults(defOf(def)), ...p }, control ?? defOf(def).control?.default ?? 0, t));
 const rank = { child: 0, hobby: 1, pro: 2 } as const;
 export const visibleAt = (need: keyof typeof rank, level: keyof typeof rank) => rank[level] >= rank[need];
 export const trustLabel = { ideal: 'იდეალური', typical: 'ტიპური', vendor: 'მწარმოებლის მოდელი', measured: 'გაზომვით შემოწმებული' } as const;

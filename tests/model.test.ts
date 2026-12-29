@@ -8,6 +8,7 @@ import { guides } from '../src/content/guides';
 import { mathChapters } from '../src/content/mathematics';
 import { titles } from '../src/content/titles';
 import { coulomb, field, gauss, levels, potential, work } from '../src/content/Fields';
+import { digital } from '../src/content/Digital';
 import { captypes, contacts, mosfet, pwm } from '../src/content/Parts';
 import { analyses } from '../src/content/Analysis';
 import { direct } from '../src/content/Direct';
@@ -34,12 +35,14 @@ describe('სამაკეტო დაფა', () => {
     expect(holeOf('e1').z - holeOf('f1').z).toBeCloseTo(7.62);
   });
   it('ყოველი კომპონენტი ეტევა, ტრიალდება და გადაიტანება', () => {
-    for (const d of library.values()) {
+    // ლოგიკური მიკროსქემები მხოლოდ კორპუსის ზომით განსხვავდება: თითო ზომიდან ერთი მოწმდება
+    const sizes = new Set<number>(), some = [...library.values()].filter((d) => !d.box || (!sizes.has(d.pins.length) && sizes.add(d.pins.length)));
+    for (const d of some) {
       const p = { ...circuits.ohm, parts: [], jumpers: [] };
       if (d.place.kind === 'leads') { expect(defaultLeads(p)).toEqual({ '+': ['FP1'], '-': ['FN1'] }); continue; }
       if (twoRow(d)) {
         // მიკროსქემა დაფის ნებისმიერ ადგილას მიტანისას ღარზე ჯდება და ფეხები ერთმანეთს არ უერთდება
-        for (const at of [[-10, 0], [-12, 14], [20, -13], [36, 3]] as [number, number][]) for (const r of [0, 90, 180, 270]) { const b = seat(d, at, r)!; expect(b, d.id).toBeDefined(); expect(shorts(d, b), d.id).toBe(false); expect(fits(p, d, b), d.id).toBe(true); if (d.place.kind === 'rigid' && d.place.chip) expect(b.OUT[0] + b['V+'][0]).toMatch(/^(e\d+f|f\d+e)/); const n = rotate(d, b)!; expect(n, d.id).toBeDefined(); expect(shorts(d, n)).toBe(false); expect(turnOf(d, n)).not.toBe(turnOf(d, b)); }
+        for (const at of [[-10, 0], [-12, 14], [20, -13], [36, 3]] as [number, number][]) for (const r of [0, 90, 180, 270]) { const b = seat(d, at, r)!; expect(b, d.id).toBeDefined(); expect(shorts(d, b), d.id).toBe(false); expect(fits(p, d, b), d.id).toBe(true); if (d.place.kind === 'rigid' && d.place.chip) expect(new Set(Object.values(b).flat().map((h) => h[0]))).toEqual(new Set(['e', 'f'])); const n = rotate(d, b)!; expect(n, d.id).toBeDefined(); expect(shorts(d, n)).toBe(false); expect(turnOf(d, n)).not.toBe(turnOf(d, b)); }
         continue;
       }
       const board = placeAt(d, holeOf('e10'), 0)!;
@@ -116,9 +119,9 @@ describe('წყაროები, მოღუნული სადენე�
     const order = chapters.flatMap((c) => c.pages.map((q) => q.id)), at = (id: string) => order.indexOf(id);
     expect(new Set(order).size).toBe(order.length);
     for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
-    for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
+    for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...digital, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
     for (const [key, p] of Object.entries(circuits)) { const id = key === 'potseries' ? 'series' : key; expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
-    expect(chapters.map((c) => c.title)).toEqual(['ელექტრული მოვლენები: მუხტიდან ელექტრულ წრედამდე', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები', 'ხელსაწყოები და სიმულაცია']);
+    expect(chapters.map((c) => c.title)).toEqual(['ელექტრული მოვლენები: მუხტიდან ელექტრულ წრედამდე', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'ნახევარგამტარები', 'ციფრული ელექტრონიკა', 'ხელსაწყოები და სიმულაცია']);
   });
   it('ყოველ კომპონენტსა და ხელსაწყოს მუშაობის პრინციპის სტატია აქვს', () => {
     const ids = new Set(chapters.flatMap((c) => c.pages.map((q) => q.id)));

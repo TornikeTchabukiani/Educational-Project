@@ -1,7 +1,10 @@
+import { blank, margins, update, type Memory } from '../model/logic';
 import type { El, Wave } from '../model/types';
 
-/** ტემპერატურა 27 °C, როგორც SPICE-ში. */
-const VT = (1.380649e-23 * 300.15) / 1.602176634e-19;
+/** ლოგიკური მიკროსქემის დაყოვნება. */
+const DELAY = 1e-8;
+/** ერთ ნაბიჯში მეტი გადართვა რხევას ნიშნავს, რომელიც ამ ნაბიჯზე ბევრად სწრაფია. */
+const BUSY = 400;
 const GMIN = 1e-12;
 
 /** ელემენტი გლობალური კვანძებით; key ერთი კომპონენტის მდგომარეობას გადაწყობის შემდეგაც პოულობს. */
@@ -25,11 +28,18 @@ export class Circuit {
   private rhs = new Float64Array(0);
   private hold?: { g: number; x: Float64Array };
   private currents = new Map<string, number[]>();
+  private memory = new Map<string, Memory>();
+  private chips: Extract<Placed, { k: 'G' }>[] = [];
+  /** გადართვის შემდეგ ნაბიჯი მცირედან იზრდება. */
+  private grow = Infinity;
+
+  /** vt: სითბური ძაბვა kT/q ოთახის ტემპერატურაზე. */
+  constructor(private vt = (1.380649e-23 * 300.15) / 1.602176634e-19) {}
 
   /** ცვლის ელემენტებს, კონდენსატორების მუხტსა და კოჭების დენს კი ინარჩუნებს. */
   setElements(els: Placed[]) {
     const old = new Map(this.names.map((n, i) => [n, this.x[i]]));
-    this.els = els;
+    this.els = els; this.chips = els.filter((e) => e.k === 'G');
     const parent = new Map<string, string>();
     const find = (q: string): string => { let r = q; while (parent.get(r) !== r) r = parent.get(r)!; return r; };
     for (const e of els) {
@@ -50,8 +60,14 @@ export class Circuit {
     const next = new Map<string, State>();
     for (const e of els) next.set(e.key, this.state.get(e.key) ?? { x1: 0, x2: 0, i: 0, vj: e.k === 'U' ? [1, 0] : [0, 0] });
     this.state = next;
+    this.memory = new Map(this.chips.map((e) => [e.key, this.memory.get(e.key) ?? blank(e.logic)]));
     this.lastH = 0;
   }
+  /** იგივე წრედი სხვა რიცხვებით: მაგალითად, ელემენტის ძაბვა დაცლისას. */
+  tune(els: Placed[], vt = this.vt) { this.vt = vt; if (els.length !== this.els.length || els.some((e, i) => e.key !== this.els[i].key)) this.setElements(els); else { this.els = els; this.chips = els.filter((e) => e.k === 'G'); } }
+  /** რომელი გასაღებები მუშაობს: ხელსაწყოები და ტესტები კითხულობს. */
+  logic(key: string): Memory | undefined { return this.memory.get(key); }
+  private gates(): boolean { let moved = false; for (const e of this.chips) if (update(e.logic, this.memory.get(e.key)!, (n) => this.v(e.node[n]))) moved = true; return moved; }
 
   voltage(node: string): number { const i = this.index.get(node); return i === undefined ? 0 : this.x[i]; }
   /** დენი, რომელიც ელემენტის კონტაქტებში შედის, node-ის თანმიმდევრობით. */
@@ -59,6 +75,10 @@ export class Circuit {
 
   /** მუდმივი რეჟიმი: კონდენსატორი გაწყვეტილია, კოჭა მხოლოდ თავისი წინაღობაა. */
   operatingPoint(): boolean {
+    // ლოგიკური მიკროსქემების მდგომარეობა ძაბვებს ცვლის, ძაბვები კი მდგომარეობას, ამიტომ ორივე ერთმანეთის მიყოლებით ითვლება
+    for (let k = 0; ; k++) { if (!this.rest()) return false; if (!this.chips.length || k > 200 || !this.gates()) return true; }
+  }
+  private rest(): boolean {
     if (this.newton(0)) { this.commit(0); return true; }
     // წყაროების თანდათანობითი ჩართვა რთულ არაწრფივ წრედებს შველის
     this.x.fill(0);
@@ -69,6 +89,7 @@ export class Circuit {
 
   /** ერთი ნაბიჯი დროში. გენერატორის ფრონტზე ნაბიჯი იყოფა და მის შემდეგ მცირედან იწყება. */
   step(h: number): boolean {
+    if (this.chips.length) return this.track(h);
     if (!this.els.some((e) => e.k === 'V' && e.wave?.shape)) return this.advance(h);
     const end = this.time + h;
     while (end - this.time > h * 1e-6) {
@@ -82,6 +103,27 @@ export class Circuit {
       if (fresh) this.lastH = 0;
       for (const k of fresh ? [32, 32, 16, 8, 4, 2] : [1]) if (!this.advance(d / k)) return false;
       this.time = to;
+    }
+    return true;
+  }
+
+  /** ნაბიჯი ლოგიკურ მიკროსქემებთან ერთად: გადართვის მომენტი ზუსტად მოიძებნება და გამოთვლა იქიდან გრძელდება. */
+  private track(h: number): boolean {
+    const end = this.time + h, least = Math.max(h * 1e-4, 1e-9), waves = this.els.flatMap((e) => (e.k === 'V' && e.wave?.shape ? [e.wave] : []));
+    const probe = () => this.chips.flatMap((e) => margins(e.logic, this.memory.get(e.key)!, (n) => this.v(e.node[n])));
+    if (this.gates()) { this.lastH = 0; this.grow = DELAY; }
+    for (let busy = 0; end - this.time > h * 1e-6; ) {
+      let d = Math.min(end - this.time, busy > BUSY ? Infinity : this.grow), fresh = false;
+      for (const w of waves) { const p = this.time * w.f, x = p - Math.floor(p + 1e-6), near = Math.abs(x) < 1e-6 || Math.abs(x - w.duty) < 1e-6; if (near) fresh = true; const next = (x < w.duty - 1e-6 ? w.duty - x : 1 - x) / w.f; if (next < d) d = next; }
+      if (fresh && busy <= BUSY) { this.lastH = 0; d = Math.min(d, Math.max(h / 256, DELAY)); this.grow = d; }
+      const before = probe(), x = this.x.slice(), state = new Map([...this.state].map(([k, s]) => [k, { ...s, vj: [...s.vj] as [number, number] }])), time = this.time, last = this.lastH;
+      if (!this.advance(d)) return false;
+      if (d > least && busy <= BUSY) {
+        let first = 1; probe().forEach((m, i) => { if (m > 0 && before[i] <= 0) first = Math.min(first, -before[i] / (m - before[i])); });
+        if (first < 0.995) { this.x = x; this.state = state; this.time = time; this.lastH = last; if (!this.advance(Math.max(least, Math.min(d, d * first * 1.001)))) return false; }
+      }
+      if (this.gates()) { busy++; this.lastH = 0; this.grow = DELAY; } else this.grow = this.grow <= DELAY ? Math.max(1e-6 < h ? 1e-6 : h / 16, DELAY * 2) : this.grow * 2.3;
+      if (this.grow > h) this.grow = Infinity;
     }
     return true;
   }
@@ -172,7 +214,7 @@ export class Circuit {
           }
           case 'C': case 'L': { const [g, i] = this.companion(e, h); this.g(N.a, N.b, g); this.src(N.a, N.b, i); break; }
           case 'D': {
-            const vt = e.n * VT, raw = this.v(N.a) - this.v(N.b), v = limitJunction(raw, s.vj[0], vt, e.is);
+            const vt = e.n * this.vt, raw = this.v(N.a) - this.v(N.b), v = limitJunction(raw, s.vj[0], vt, e.is);
             if (Math.abs(v - raw) > 1e-9) limited = true;
             s.vj[0] = v;
             const [i, g] = junction(v, vt, e.is);
@@ -181,10 +223,10 @@ export class Circuit {
           case 'Q': {
             const p = e.pnp ? -1 : 1;
             const rbe = p * (this.v(N.b) - this.v(N.e)), rbc = p * (this.v(N.b) - this.v(N.c));
-            const vbe = limitJunction(rbe, s.vj[0], VT, e.is), vbc = limitJunction(rbc, s.vj[1], VT, e.is);
+            const vbe = limitJunction(rbe, s.vj[0], this.vt, e.is), vbc = limitJunction(rbc, s.vj[1], this.vt, e.is);
             if (Math.abs(vbe - rbe) > 1e-9 || Math.abs(vbc - rbc) > 1e-9) limited = true;
             s.vj = [vbe, vbc];
-            const q = bjt(vbe, vbc, e);
+            const q = bjt(vbe, vbc, e, this.vt);
             // ბაზის დენი ორ დიოდად, კოლექტორ-ემიტერის დენი კი მართვად წყაროდ
             this.g(N.b, N.e, q.gf / e.bf); this.src(N.b, N.e, p * (q.f / e.bf - (q.gf / e.bf) * vbe));
             this.g(N.b, N.c, q.gr / e.br); this.src(N.b, N.c, p * (q.r / e.br - (q.gr / e.br) * vbc));
@@ -195,6 +237,11 @@ export class Circuit {
             const m = mos(this.v(N.d), this.v(N.g), this.v(N.s), e);
             this.vccs(m.d, m.s, N.g, m.s, m.gm); this.g(m.d, m.s, m.gds);
             this.src(m.d, m.s, m.id - m.gm * m.vgs - m.gds * m.vds); break;
+          }
+          case 'G': {
+            const m = this.memory.get(e.key)!, g = e.logic, up = N[g.vp], down = N[g.vn];
+            g.drives.forEach((q, i) => { const x = m.drives[i], o = N[q.pin]; if (x === 1) { this.g(up, o, 1 / q.r); if (q.drop) this.src(up, o, -q.drop / q.r); } else if (x === 0) this.g(o, down, 1 / q.r); });
+            g.ties.forEach((q, i) => this.g(N[q.a], N[q.b], m.ties[i] ? 1 / q.r : 1e-10)); break;
           }
           case 'U': {
             // გაჯერებულ მდგომარეობებს შორის პირდაპირ გადახტომა უკუკავშირიან წრედში უსასრულოდ მეორდება: ჯერ წრფივ უბანს ვცდით, მეორედ კი გადართვას ვუშვებთ
@@ -239,13 +286,19 @@ export class Circuit {
           if (h === 0) s.x2 = s.x1;
           c = [i, -i]; break;
         }
-        case 'D': { const [i] = junction(this.v(N.a) - this.v(N.b), e.n * VT, e.is); c = [i, -i]; break; }
+        case 'D': { const [i] = junction(this.v(N.a) - this.v(N.b), e.n * this.vt, e.is); c = [i, -i]; break; }
         case 'Q': {
-          const p = e.pnp ? -1 : 1, q = bjt(p * (this.v(N.b) - this.v(N.e)), p * (this.v(N.b) - this.v(N.c)), e);
+          const p = e.pnp ? -1 : 1, q = bjt(p * (this.v(N.b) - this.v(N.e)), p * (this.v(N.b) - this.v(N.c)), e, this.vt);
           const ib = q.f / e.bf + q.r / e.br, ic = q.ict - q.r / e.br;
           c = [p * ic, p * ib, -p * (ic + ib)]; break;
         }
         case 'M': { const m = mos(this.v(N.d), this.v(N.g), this.v(N.s), e), i = m.d === N.d ? m.id : -m.id; c = [i, 0, -i]; break; }
+        case 'G': {
+          const m = this.memory.get(e.key)!, g = e.logic, sum = new Map<string, number>(), add = (a: string, b: string, i: number) => { sum.set(a, (sum.get(a) ?? 0) + i); sum.set(b, (sum.get(b) ?? 0) - i); }, V = (n: string) => this.v(N[n]);
+          g.drives.forEach((q, i) => { if (m.drives[i] === 1) add(g.vp, q.pin, (V(g.vp) - V(q.pin) - (q.drop ?? 0)) / q.r); else if (m.drives[i] === 0) add(q.pin, g.vn, (V(q.pin) - V(g.vn)) / q.r); });
+          g.ties.forEach((q, i) => add(q.a, q.b, (V(q.a) - V(q.b)) * (m.ties[i] ? 1 / q.r : 1e-10)));
+          c = g.nodes.map((n) => sum.get(n) ?? 0); break;
+        }
         case 'U': { const a = amplify(this.v(N.p) - this.v(N.n), this.v(N.vp), this.v(N.vn), this.v(N.o), e); c = [0, 0, a.up, -a.down, a.down - a.up]; break; }
       }
       this.currents.set(e.key, c);
@@ -283,8 +336,8 @@ function limitJunction(v: number, old: number, vt: number, is: number): number {
   if (old > 0) { const a = 1 + (v - old) / vt; return a > 0 ? old + vt * Math.log(a) : crit; }
   return vt * Math.log(Math.max(v / vt, 1e-3));
 }
-function bjt(vbe: number, vbc: number, e: { is: number; vaf: number }) {
-  const [f, gf] = junction(vbe, VT, e.is), [r, gr] = junction(vbc, VT, e.is), k = 1 - vbc / e.vaf;
+function bjt(vbe: number, vbc: number, e: { is: number; vaf: number }, vt: number) {
+  const [f, gf] = junction(vbe, vt, e.is), [r, gr] = junction(vbc, vt, e.is), k = 1 - vbc / e.vaf;
   return { f, gf, r, gr, ict: (f - r) * k, dbe: gf * k, dbc: -gr * k - (f - r) / e.vaf };
 }
 function mos(vd: number, vg: number, vs: number, e: Extract<Placed, { k: 'M' }>) {

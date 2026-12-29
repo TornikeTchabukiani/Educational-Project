@@ -15,6 +15,10 @@ function make(no: number, title: string, rows: Row[], wires: [string, string, st
 }
 const V: Row = ['V1', 'supply', { '+': 'FP1', '-': 'FN1' }], VB: Row = ['V1', 'supply', { '+': 'BP1', '-': 'FN1' }], G: Row = ['G1', 'generator', { '+': 'FP1', '-': 'FN1' }];
 
+/** მიკროსქემა დაფის შუა ღარზე: პირველი ფეხი e რიგში, c სვეტშია. */
+const dip = (ref: string, def: string, c: number): Row => { const pins = defOf(def).pins, n = pins.length; return [ref, def, Object.fromEntries(pins.map((q, i) => [q.id, i < n / 2 ? `e${c + i}` : `f${c + n - 1 - i}`]))]; };
+const sw = (ref: string, c: number): Row => [ref, 'switch', { 1: `f${c}`, 2: `e${c}` }], pull = (ref: string, a: string, b: string): Row => [ref, 'resistor', { 1: a, 2: b }, { resistance: 10000 }];
+
 export const circuits = {
   ohm: make(1, 'ომის კანონი', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }]], [['FP5', 'a5', RED]], [['A', 'b10', 'FN10']]),
   led: make(2, 'შუქდიოდი რეზისტორით', [V, ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 330 }], ['D1', 'led', { A: 'e10', K: 'e11' }]], [['FP5', 'a5', RED], ['FN10', 'a11', BLACK]]),
@@ -88,7 +92,28 @@ export const circuits = {
     [['BP2', 'a2', RED], ['a4', 'FN3', BLACK], ['b3', 'b12', GREEN], ['BP9', 'j10', RED], ['a13', 'FN11', BLACK], ['a20', 'FN17', BLACK], ['a11', 'a15', YELLOW]], [['V', 'a3', 'FN2'], ['V', 'a10', 'FN9']]),
   regulator: make(51, 'ძაბვის სტაბილიზატორი', [[VB[0], VB[1], VB[2], { voltage: 12 }], ['R1', 'resistor', { 1: 'BP14', 2: 'd16' }, { resistance: 2200 }], ['D1', 'zener', { K: 'c16', A: 'c19' }], ['U1', 'opamp', { OUT: 'e10', 'IN-': 'e11', 'IN+': 'e12', 'V-': 'e13', 'V+': 'f10' }], ['Q1', 'npn', { E: 'a6', B: 'a7', C: 'a8' }], ['R2', 'resistor', { 1: 'd6', 2: 'd2' }, { resistance: 100, power: 0.5 }], ['RV1', 'potentiometer', { 1: 'b1', W: 'b2', 2: 'b3' }, { resistance: 1000 }, 0.5]],
     [['a19', 'FN16', BLACK], ['c1', 'c2', BLUE], ['b16', 'b12', GREEN], ['b10', 'b7', YELLOW], ['BP7', 'b8', RED], ['c6', 'c11', BLUE], ['BP9', 'j10', RED], ['a13', 'FN11', BLACK]], [['V', 'b6', 'FN6'], ['A', 'a3', 'FN2']]),
+  gates: make(60, '„და-არა“ ელემენტი', [VB, dip('U1', 'hc00', 12), sw('SW1', 4), sw('SW2', 7), pull('R1', 'a4', 'FN3'), pull('R2', 'a7', 'FN6'), ['R3', 'resistor', { 1: 'b14', 2: 'b19' }, { resistance: 330 }], ['D1', 'led', { A: 'd19', K: 'd20' }]],
+    [['BP4', 'j4', RED], ['BP6', 'j7', RED], ['b4', 'd12', YELLOW], ['b7', 'd13', GREEN], ['BP10', 'j12', RED], ['a18', 'FN14', BLACK], ['a20', 'FN16', BLACK]]),
+  flipflop: make(61, 'D ტრიგერი ღილაკით', [VB, dip('U1', 'hc74', 10), ['SW1', 'button', { 1: 'e3 f3', 2: 'e5 f5' }], pull('R1', 'a5', 'FN4'), ['R2', 'resistor', { 1: 'b14', 2: 'b19' }, { resistance: 330 }], ['D1', 'led', { A: 'd19', K: 'd20' }]],
+    [['BP3', 'j3', RED], ['b5', 'd12', YELLOW], ['BP8', 'j10', RED], ['a10', 'i10', RED], ['b10', 'b13', RED], ['c11', 'c15', GREEN], ['a16', 'FN12', BLACK], ['a20', 'FN16', BLACK]]),
+  registers: make(62, 'წანაცვლების რეგისტრი', [VB, dip('U1', 'hc164', 10), sw('SW1', 4), ['SW2', 'button', { 1: 'e28 f28', 2: 'e30 f30' }], pull('R1', 'a4', 'FN3'), pull('R2', 'a30', 'FN25'),
+    ...[['a12', 'a19'], ['b13', 'b21'], ['c14', 'c23'], ['d15', 'd25']].map(([a, b], i): Row => [`R${i + 3}`, 'resistor', { 1: a, 2: b }, { resistance: 330 }]), ...[['d19', 'd20'], ['d21', 'd22'], ['d23', 'd24'], ['e25', 'e26']].map(([A, K], i): Row => [`D${i + 1}`, 'led', { A, K }])],
+    [['BP4', 'j4', RED], ['b4', 'a10', YELLOW], ['b10', 'b11', YELLOW], ['BP8', 'j10', RED], ['BP12', 'j15', RED], ['BP23', 'j28', RED], ['j30', 'j16', GREEN], ['a16', 'FN12', BLACK], ['b20', 'FN16', BLACK], ['a22', 'FN18', BLACK], ['b24', 'FN20', BLACK], ['a26', 'FN21', BLACK]]),
+  counters: make(63, 'მთვლელი და მორბენალი სინათლე', [VB, dip('U1', 'hc4017', 10), ['SW1', 'button', { 1: 'e28 f28', 2: 'e30 f30' }], pull('R1', 'a30', 'FN25'), ['D1', 'led', { A: 'a12', K: 'FP10' }], ['D2', 'led', { A: 'a11', K: 'FP9' }, { color: 1 }], ['D3', 'led', { A: 'a13', K: 'FP11' }, { color: 2 }], ['D4', 'led', { A: 'a16', K: 'FP13' }, { color: 3 }], ['R2', 'resistor', { 1: 'FP20', 2: 'b24' }, { resistance: 330 }]],
+    [['BP8', 'j10', RED], ['BP23', 'j28', RED], ['j30', 'j12', YELLOW], ['j13', 'b17', BLACK], ['i16', 'i11', GREEN], ['a17', 'FN14', BLACK], ['a24', 'FN20', BLACK]]),
+  decoders: make(64, 'დეკოდერი 2-დან 4-ზე', [VB, dip('U1', 'hc139', 10), sw('SW1', 4), sw('SW2', 7), ['R1', 'resistor', { 1: 'b25', 2: 'FP21' }, { resistance: 330 }], pull('R2', 'a4', 'FN3'), pull('R3', 'a7', 'FN6'), ...['a13', 'a14', 'a15', 'a16'].map((K, i): Row => [`D${i + 1}`, 'led', { A: `FP${11 + i}`, K }])],
+    [['BP4', 'j4', RED], ['BP6', 'j7', RED], ['b4', 'b11', YELLOW], ['b7', 'b12', GREEN], ['a10', 'FN8', BLACK], ['BP8', 'j10', RED], ['a17', 'FN14', BLACK], ['BP21', 'c25', RED]]),
+  adders: make(65, 'ნახევარშემკრები', [VB, dip('U1', 'hc86', 10), dip('U2', 'hc08', 19), sw('SW1', 4), sw('SW2', 7), pull('R1', 'a4', 'FN3'), pull('R2', 'a7', 'FN6'), ['R3', 'resistor', { 1: 'a12', 2: 'a17' }, { resistance: 330 }], ['D1', 'led', { A: 'b17', K: 'b18' }], ['R4', 'resistor', { 1: 'a21', 2: 'a26' }, { resistance: 330 }], ['D2', 'led', { A: 'b26', K: 'b27' }, { color: 2 }]],
+    [['BP4', 'j4', RED], ['BP6', 'j7', RED], ['b4', 'b10', YELLOW], ['c10', 'c19', YELLOW], ['b7', 'b11', GREEN], ['d11', 'd20', GREEN], ['BP8', 'j10', RED], ['BP15', 'j19', RED], ['a16', 'FN12', BLACK], ['a25', 'FN20', BLACK], ['a18', 'FN15', BLACK], ['a27', 'FN22', BLACK]]),
+  buffers: make(66, 'ბუფერი სამი მდგომარეობით', [VB, dip('U1', 'hc125', 12), sw('SW1', 4), sw('SW2', 7), pull('R1', 'a4', 'FN3'), pull('R2', 'a7', 'FN6'), ['R3', 'resistor', { 1: 'c20', 2: 'c14' }, { resistance: 10000 }], ['R4', 'resistor', { 1: 'a14', 2: 'FN11' }, { resistance: 10000 }]],
+    [['BP4', 'j4', RED], ['BP6', 'j7', RED], ['b4', 'b13', YELLOW], ['b7', 'd12', GREEN], ['BP10', 'j12', RED], ['a18', 'FN14', BLACK], ['BP17', 'a20', RED]], [['V', 'b14', 'FN15']]),
+  timer555: make(67, '555 ტაიმერი გენერატორად', [VB, dip('U1', 'ne555', 12), ['R1', 'resistor', { 1: 'BP11', 2: 'j13' }, { resistance: 10000 }], ['R2', 'resistor', { 1: 'i13', 2: 'i18' }, { resistance: 68000 }], ['C1', 'capacitor-pol', { '+': 'g18', '-': 'g19' }, { capacitance: 1e-5 }], ['C2', 'capacitor', { 1: 'g15', 2: 'g16' }, { capacitance: 1e-8 }], ['R3', 'resistor', { 1: 'c14', 2: 'c19' }, { resistance: 330 }], ['D1', 'led', { A: 'd19', K: 'd20' }]],
+    [['BP10', 'j12', RED], ['h18', 'h14', YELLOW], ['b13', 'g14', YELLOW], ['b15', 'h12', RED], ['a12', 'FN10', BLACK], ['j19', 'FN18', BLACK], ['j16', 'FN13', BLACK], ['a20', 'FN17', BLACK]]),
+  spectrum: make(68, 'მართკუთხა სიგნალის სპექტრი', [['G1', 'generator', { '+': 'FP1', '-': 'FN1' }, { shape: 1, frequency: 50, amplitude: 2 }], ['R1', 'resistor', { 1: 'c5', 2: 'c10' }, { resistance: 1000 }], ['C1', 'capacitor', { 1: 'd10', 2: 'd12' }, { capacitance: 1e-6 }]], [['FP5', 'a5', RED], ['a12', 'FN10', BLACK]]),
+  lcmeter: make(69, 'ტევადობის გაზომვა', [['SW1', 'switch', { 1: 'e14', 2: 'f14' }], ['C1', 'capacitor', { 1: 'c5', 2: 'c9' }, { capacitance: 1e-7 }], ['C2', 'capacitor', { 1: 'g14', 2: 'g18' }, { capacitance: 2.2e-7 }]], [['a5', 'a14', GREEN], ['b9', 'h18', BLUE]]),
 } satisfies Record<string, Project>;
+circuits.spectrum.instruments.push({ kind: 'spectrum', uuid: uid(68, 200), red: 'a10', black: 'FN7', to: 500, log: false, window: 'hann', average: 1 });
+circuits.lcmeter.instruments.push({ kind: 'lcr', uuid: uid(69, 200), red: 'b5', black: 'a9', f: 1000, as: 'auto' });
 circuits.oscilloscope.instruments.push({ kind: 'scope', uuid: uid(37, 200), view: 'yt', span: 0.5, channels: [{ id: uid(37, 201), source: 'V', red: 'b5', black: 'FN5' }, { id: uid(37, 202), source: 'V', red: 'a10', black: 'FN7' }] });
 // მეორე წყარო დაფის მარჯვნივ დგას
 circuits.sources.parts[1].at = [69, 0]; circuits.kirchhoff.parts[1].at = [69, 0];

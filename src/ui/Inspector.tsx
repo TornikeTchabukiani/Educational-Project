@@ -7,10 +7,11 @@ import { colorCode } from '../three/parts';
 import { modelPins } from '../spice/netlist';
 import { guides } from '../content/guides';
 import { Learn } from './Learn';
+import { pinText } from './Symbols';
 import { ParamField } from './Num';
 
 interface Props {
-  part?: Part; jumper?: Jumper; reading?: Reading; detail?: Detail; running: boolean; broken: boolean; level: Level; empty: boolean; /** პანელი აქტიურ სქემას ეხება და არა დაფას. */ sheet?: boolean; /** სქემის სადენის, მიწის, სახელის ან ხელსაწყოს პანელი. */ extra?: ReactNode;
+  part?: Part; jumper?: Jumper; reading?: Reading; detail?: Detail; charge?: number; /** ტოლერანსით შეცვლილი ნამდვილი პარამეტრები. */ actual?: Params; running: boolean; broken: boolean; level: Level; empty: boolean; /** პანელი აქტიურ სქემას ეხება და არა დაფას. */ sheet?: boolean; /** სქემის სადენის, მიწის, სახელის ან ხელსაწყოს პანელი. */ extra?: ReactNode;
   onMirror?(): void; onModel?(name: string): void;
   onParams(p: Params): void; onControl(v: number): void; onRotate(): void; onRemove(): void; onStraighten(): void; onColor(c: string): void;
 }
@@ -66,15 +67,17 @@ export function Inspector(p: Props) {
       {p.running && reading && <dl>
         {pins.length === 2 && <div><dt>ძაბვა</dt><dd>{volts(reading.v[pins[0].id] - reading.v[pins[1].id])}</dd></div>}
         {pins.length === 2 && ac(D?.uac, reading.v[pins[0].id] - reading.v[pins[1].id]) && <div><dt>ცვლადი ძაბვა (RMS)</dt><dd>{eng(D!.uac, 'V')}</dd></div>}
-        {pins.length === 2 ? <div><dt>დენი</dt><dd>{eng(Math.abs(reading.i[pins[0].id]), 'A')}</dd></div> : pins.map((q) => <div key={q.id}><dt>{q.label}{pins.some((o) => o !== q && o.label === q.label) && ` ${q.id}`}</dt><dd>{volts(reading.v[q.id])} · {eng(reading.i[q.id], 'A')}</dd></div>)}
+        {pins.length === 2 ? <div><dt>დენი</dt><dd>{eng(Math.abs(reading.i[pins[0].id]), 'A')}</dd></div> : d.box ? <div className="pintable">{pins.map((q) => <span key={q.id} className={reading.v[q.id] - reading.v.GND > (reading.v.VCC - reading.v.GND) / 2 && reading.v.VCC - reading.v.GND > 1 ? 'high' : ''}><i>{q.number}</i><b>{pinText(q.id).t}{pinText(q.id).bar && '̅'}</b>{volts(reading.v[q.id])}{Math.abs(reading.i[q.id]) > 1e-6 && ` · ${eng(reading.i[q.id], 'A')}`}</span>)}</div> : pins.map((q) => <div key={q.id}><dt>{q.label}{pins.some((o) => o !== q && o.label === q.label) && ` ${q.id}`}</dt><dd>{volts(reading.v[q.id])} · {eng(reading.i[q.id], 'A')}</dd></div>)}
         {pins.length === 2 && ac(D?.iac, reading.i[pins[0].id]) && <div><dt>ცვლადი დენი (RMS)</dt><dd>{eng(D!.iac, 'A')}</dd></div>}
-        {part.params.capacity !== undefined && -reading.i['+'] > 1e-6 && <div><dt>მუშაობის დრო დაახლოებით</dt><dd>{lasts(part.params.capacity / -reading.i['+'])}</dd></div>}
+        {p.charge !== undefined && <div><dt>დარჩენილი მუხტი</dt><dd>{p.charge.toFixed(1)}%</dd></div>}
+        {part.params.capacity !== undefined && -reading.i['+'] > 1e-6 && <div><dt>მუშაობის დრო დაახლოებით</dt><dd>{lasts((part.params.capacity * (p.charge ?? part.params.soc ?? 100)) / 100 / -reading.i['+'])}</dd></div>}
         <div><dt>{isSource(part.def) && reading.power < 0 ? 'გასცემს' : 'მოიხმარს'}</dt><dd>{eng(Math.abs(reading.power), 'W')}</dd></div>
         {level !== 'child' && d.limits.map((l) => { const v = l.value(reading, part.params), m = l.max(part.params); return v < m * 0.005 ? null : <div key={l.label} className={v > m * 1.02 ? 'over' : ''}><dt>დატვირთვა ({l.label.toLowerCase()})</dt><dd>{Math.round((v / m) * 100)}%</dd></div>; })}
       </dl>}
       {params.map((q) => <ParamField key={part.uuid + q.key} def={q} value={part.params[q.key]} presets={q.level === 'child'} slider={part.def === 'supply' || part.def === 'generator'} set={(v) => p.onParams({ ...part.params, [q.key]: v })} />)}
-      {part.def === 'resistor' && <p className="bands" aria-hidden="true">{colorCode(part.params.resistance).map((c, i) => <i key={i} style={{ background: c }} />)}</p>}
-      {level !== 'child' && <p className="fine">{pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id}${part.board[q.id] && !p.sheet ? ` (${part.board[q.id][0]})` : ''}`).join(', ')}.</>}{level === 'pro' && <><br />მოდელი: {trustLabel[d.trust]}. {d.source}.</>}</p>}
+      {level === 'pro' && p.actual && d.params.filter((q) => q.spread !== undefined).map((q) => <p key={q.key} className="fine">ნამდვილი მნიშვნელობა ({q.label}): {eng(p.actual![q.key], q.unit)}</p>)}
+      {part.def === 'resistor' && <p className="bands" aria-hidden="true">{colorCode(part.params.resistance, part.params.tol).map((c, i) => <i key={i} style={{ background: c }} />)}</p>}
+      {level !== 'child' && <p className="fine">{d.box ? <>ფეხები: {pins.map((q) => `${q.number} ${pinText(q.id).t}${pinText(q.id).bar ? '̅' : ''}${q.label ? ` – ${q.label}` : ''}${part.board[q.id] && !p.sheet ? ` (${part.board[q.id][0]})` : ''}`).join(', ')}.</> : pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id}${part.board[q.id] && !p.sheet ? ` (${part.board[q.id][0]})` : ''}`).join(', ')}.</>}{level === 'pro' && <><br />მოდელი: {trustLabel[d.trust]}. {d.source}.</>}</p>}
       {p.onModel && modelPins[part.def] && <ModelField key={part.uuid} value={part.model ?? ''} set={p.onModel} />}
       {!p.running && !p.sheet && isSource(part.def) && <p className="fine">მოწყობილობა მაუსით გადაადგილდება. სადენის მოსაღუნად მას შუაში მოჰკიდეთ და გასწიეთ.</p>}
       {!p.running && <div className="row">{part.via && !p.sheet && <button onClick={p.onStraighten}>სადენების გასწორება</button>}{(p.sheet || d.place.kind !== 'leads') && <button onClick={p.onRotate} title="R">შემობრუნება</button>}{p.sheet && <button onClick={p.onMirror} title="M">სარკე</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}

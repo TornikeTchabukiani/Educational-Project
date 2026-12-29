@@ -130,7 +130,9 @@ export function bounds(p: Project): [number, number, number, number] | undefined
 }
 /** დაფის კომპონენტებს სქემაზე სვეტებად ალაგებს: წყაროები მარცხნივ, დანარჩენი მარჯვნივ. სადენებს მომხმარებელი ავლებს. */
 export function layOut(p: Project): Project {
-  const b = bounds(p), y0 = b ? Math.ceil(b[3]) + 5 : 4, todo = [...p.parts.filter((q) => !q.sch)].sort((a, c) => +isSource(c.def) - +isSource(a.def)); let i = 0;
-  const place = new Map(todo.map((q) => [q.uuid, { x: 4 + (i % 5) * 9, y: y0 + Math.floor(i++ / 5) * 10, rot: 0 } as Placed]));
+  const b = bounds(p), y0 = b ? Math.ceil(b[3]) + 5 : 4, todo = [...p.parts.filter((q) => !q.sch)].sort((a, c) => +isSource(c.def) - +isSource(a.def)), place = new Map<string, Placed>();
+  // რიგის სიმაღლე ყველაზე დიდ სიმბოლოზეა დამოკიდებული: მიკროსქემა რეზისტორზე ბევრად მაღალია
+  let x = 0, y = y0, tall = 0;
+  for (const q of todo) { const [x0, t, x1, u] = boxOf({ def: q.def, sch: { x: 0, y: 0, rot: 0 } }), w = Math.max(9, Math.ceil(x1 - x0) + 4), h = Math.max(10, Math.ceil(u - t) + 4); if (x && x + w > 45) { x = 0; y += tall; tall = 0; } place.set(q.uuid, { x: x + (w > 9 ? Math.ceil(-x0) + 2 : 4), y: y + (h > 10 ? Math.ceil(-t) : 0), rot: 0 }); x += w; tall = Math.max(tall, h); }
   return { ...p, schematic: sheetOf(p), parts: p.parts.map((q) => (place.has(q.uuid) ? { ...q, sch: place.get(q.uuid) } : q)) };
 }

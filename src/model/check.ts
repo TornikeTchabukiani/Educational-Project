@@ -1,3 +1,4 @@
+import { floating } from './chips';
 import { holes, occupied } from './board';
 import { boardView, connections, isGround, meterPins, onBoard, sheetView } from './connect';
 import { inside, same } from './geometry';
@@ -106,7 +107,7 @@ export function inspect(p: Project, ground = true): Finding[] {
   for (const q of v.parts) for (const d of defOf(q.def).pins) up(net(q, d.id));
   const ends = meters.map((m) => [con.netOfHole(m.red!), con.netOfHole(m.black!)] as const); for (const e of ends) e.forEach(up);
   const sources = v.parts.filter((q) => isSource(q.def));
-  if (v.parts.length && !sources.length && !meters.some((m) => m.mode === 'R')) add('warn', 'სქემაზე წყარო არ არის, ამიტომ დენი ვერ გაივლის.');
+  if (v.parts.length && !sources.length && !meters.some((m) => m.mode === 'R') && !v.instruments.some((q) => q.kind === 'lcr')) add('warn', 'სქემაზე წყარო არ არის, ამიტომ დენი ვერ გაივლის.');
   for (const s of sources) if (net(s, '+') === net(s, '-')) add('bad', `${s.ref}: პლიუსი და მინუსი პირდაპირ არის შეერთებული. ეს მოკლე ჩართვაა.`, [s]);
   for (let i = 0; i < sources.length; i++) for (const b of sources.slice(i + 1)) { const a = sources[i]; if (net(a, '+') === net(a, '-') || net(b, '+') === net(b, '-')) continue; if (net(a, '+') === net(b, '-') && net(a, '-') === net(b, '+')) add('bad', `${a.ref} და ${b.ref} ერთმანეთის პირისპირ არის ჩართული: დიდი დენი გაივლის.`, [a, b]); else if (net(a, '+') === net(b, '+') && net(a, '-') === net(b, '-') && a.params.voltage !== b.params.voltage) add('warn', `${a.ref} და ${b.ref} პარალელურად არის ჩართული, მათი ძაბვები კი განსხვავებულია. ამის გამო ერთი წყარო მეორეზე განიმუხტება.`, [a, b]); }
 
@@ -117,6 +118,7 @@ export function inspect(p: Project, ground = true): Finding[] {
     if (open.length === d.pins.length) add('warn', `${q.ref} არაფერთან არის მიერთებული.`, [q]);
     else if (q.def === 'relay') { const coil = open.filter((x) => x.id[0] === 'A'); if (coil.length) add('warn', `${q.ref}: კოჭის ფეხი მიუერთებელია, რელე ვერ ჩაირთვება.`, [q]); }
     else if (q.def === 'potentiometer') { if (open.length > 1 || open.some((x) => x.id === 'W')) add('warn', `${q.ref}: ${open.some((x) => x.id === 'W') ? 'მცოცი კონტაქტი მიუერთებელია, სახელურის ტრიალი არაფერს შეცვლის' : 'მხოლოდ ერთი ფეხია მიერთებული'}.`, [q]); }
+    else if (defOf(q.def).box) for (const id of floating(q.def, open.map((x) => x.id))) add('warn', `${q.ref} (${id}): ${id === 'VCC' || id === 'GND' ? 'კვების ფეხი მიუერთებელია, მიკროსქემა ვერ იმუშავებს' : 'შესავალი თავისუფალია. ის პლიუსს ან მინუსს უნდა შევუერთოთ, რადგან თავისუფალი შესავალი შემთხვევით მნიშვნელობას იღებს'}.`, [q]);
     else for (const x of open) add('warn', SYMMETRIC.has(q.def) ? `${q.ref}: ერთი ფეხი მიუერთებელია.` : `${pinName(q, x.id)}: ფეხი მიუერთებელია.`, [q]);
     if (two && !isSource(q.def) && net(q, d.pins[0].id) === net(q, d.pins[1].id)) add('warn', `${q.ref}: ორივე ფეხი ერთ კვანძთან არის შეერთებული, ამიტომ კომპონენტში დენი არ გაივლის.`, [q]);
     if (q.def === 'led') { const a = net(q, 'A'), k = net(q, 'K'), s = a === k ? undefined : across(a, k); if (s) add('bad', net(s, '+') === a ? `${q.ref} წყაროზე პირდაპირ არის ჩართული და გადაიწვება. მიმდევრობით რეზისტორი დაამატეთ, მაგალითად 330 Ω.` : `${q.ref} უკუღმაა და წყაროზე პირდაპირ არის ჩართული. მოაბრუნეთ და მიმდევრობით რეზისტორი დაამატეთ.`, [q]); }

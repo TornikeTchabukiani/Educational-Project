@@ -156,6 +156,7 @@ export class BoardScene {
     let n = 0;
     for (const q of list) {
       if (q.kind === 'meter') { n++; this.probe(q.red, '#d8261c', String(n), 1); this.probe(q.black, '#1a1c1f', String(n), -1); }
+      else if (q.kind !== 'scope') { const t = q.kind === 'lcr' ? 'LC' : 'Sp'; this.probe(q.red, '#d8261c', t, 1); this.probe(q.black, '#1a1c1f', t, -1); }
       else q.channels.forEach((c, i) => {
         if (c.source === 'V') { this.probe(c.red, channelColors[i], `${i + 1}+`, 1); this.probe(c.black, channelColors[i], `${i + 1}−`, -1); }
         else { const part = this.project?.parts.find((x) => x.uuid === c.part); if (part) this.probe(part.board[clampPin(part)][0], channelColors[i], `${i + 1}A`, 1); }
@@ -227,6 +228,8 @@ export function thumbnails(): Record<string, string> {
       switch: { 1: ['e15'], 2: ['f15'] }, button: { 1: ['e14', 'f14'], 2: ['e16', 'f16'] }, led: { A: ['c14'], K: ['c15'] }, 'capacitor-pol': { '+': ['c14'], '-': ['c15'] }, capacitor: { 1: ['c14'], 2: ['c16'] }, photoresistor: { 1: ['c14'], 2: ['c16'] }, thermistor: { 1: ['c14'], 2: ['c16'] }, photodiode: { A: ['c14'], K: ['c15'] }, microphone: { '+': ['c14'], '-': ['c15'] }, diode: { A: ['c13'], K: ['c16'] }, zener: { A: ['c13'], K: ['c16'] }, njfet: { D: ['c14'], S: ['c15'], G: ['c16'] }, ...Object.fromEntries(['opamp', 'comparator'].map((k) => [k, { OUT: ['e14'], 'IN-': ['e15'], 'IN+': ['e16'], 'V-': ['e17'], 'V+': ['f14'] }])), relay: { A1: ['e12'], C1: ['e15'], NC1: ['e17'], NO1: ['e19'], A2: ['f12'], C2: ['f15'], NC2: ['f17'], NO2: ['f19'] },
     };
     for (const d of library.values()) {
+      // ლოგიკურ მიკროსქემებს პანელში სია აქვს და არა სურათები
+      if (d.box) continue;
       const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), board: d.place.kind === 'leads' ? {} : boards[d.id] ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
       scene.add(g);
       const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();

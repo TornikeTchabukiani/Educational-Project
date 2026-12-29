@@ -122,7 +122,7 @@ export function rotate(def: ComponentDef, board: Part['board'], steps = 1): Part
 
 /** DIP კორპუსის გამოუყენებელი ფეხები: ისინიც ხვრელებში დგას, თუმცა წრედში არ მონაწილეობს. */
 export function idlePins(def: ComponentDef, board: Part['board']): string[] {
-  if (def.place.kind !== 'rigid' || !def.place.chip || !board.OUT) return [];
+  if (def.place.kind !== 'rigid' || !def.place.chip || !board['IN-']) return [];
   const a = holeOf(board.OUT[0]), b = holeOf(board['V+'][0]);
   return ['IN-', 'IN+', 'V-'].flatMap((pin) => { const h = holeOf(board[pin][0]), q = nearestHole(h.x + b.x - a.x, h.z + b.z - a.z, 0.3); return q ? [q.id] : []; });
 }

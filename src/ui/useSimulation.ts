@@ -3,7 +3,7 @@ import { Simulation, type Detail, type Failure, type Trace } from '../engine/sim
 import type { Project, Reading } from '../model/types';
 import type { BoardScene } from '../three/scene';
 
-export interface Snapshot { time: number; readings: Map<string, Reading>; meters: Map<string, number | undefined>; failures: Failure[]; warnings: Failure[]; limiting: Set<string>; stuck: boolean; trace: Trace; detail?: Detail; pace: number }
+export interface Snapshot { time: number; readings: Map<string, Reading>; meters: Map<string, number | undefined>; failures: Failure[]; warnings: Failure[]; limiting: Set<string>; stuck: boolean; trace: Trace; detail?: Detail; pace: number; /** ელემენტების დარჩენილი მუხტი, %. */ charge: Map<string, number> }
 
 /** წრედს რეალურ დროში უშვებს და შედეგს 3D სცენასა და ინტერფეისს აწვდის. */
 export function useSimulation(project: Project, running: boolean, speed: number, scene: React.RefObject<BoardScene | undefined>, focus?: string) {
@@ -29,7 +29,7 @@ export function useSimulation(project: Project, running: boolean, speed: number,
         else if (p.def === 'generator' && show) view?.display(p.uuid, { v: 0, i: 0, on: true, limiting: false });
         else if (p.def === 'supply' && show && r) view?.display(p.uuid, { v: r.v['+'] - r.v['-'], i: Math.max(0, -r.i['+']), on: true, limiting: s.limiting.has(p.uuid) });
       }
-      if (show) { shown = now; setSnap({ time: s.circuit.time, readings: new Map(s.readings), meters: s.meters(), failures: [...s.failures], warnings: s.warnings, limiting: new Set(s.limiting), stuck: s.stuck, trace: s.trace, detail: s.detail, pace: s.pace }); }
+      if (show) { shown = now; setSnap({ time: s.circuit.time, readings: new Map(s.readings), meters: s.meters(), failures: [...s.failures], warnings: s.warnings, limiting: new Set(s.limiting), stuck: s.stuck, trace: s.trace, detail: s.detail, pace: s.pace, charge: new Map(latest.current.project.parts.flatMap((p) => { const v = s.left(p.uuid); return v === undefined ? [] : [[p.uuid, v] as const]; })) }); }
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);

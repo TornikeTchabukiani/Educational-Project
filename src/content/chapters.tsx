@@ -5,6 +5,7 @@ import { capacitors } from './Capacitor';
 import { capenergy, circulation, dielectric, ferro, lorentz, transformer } from './Electro';
 import { comparator, microchip, opamp, regulator } from './Chips';
 import { devices } from './Devices';
+import { digital } from './Digital';
 import { direct } from './Direct';
 import { magnetism } from './Magnetism';
 import { coulomb, field, gauss, levels, potential, work } from './Fields';
@@ -32,10 +33,12 @@ export const chapters: Chapter[] = [
   { title: 'კონდენსატორი', about: 'მუხტისა და ენერგიის შენახვა ელექტრულ ველში, დიელექტრიკი და პირველი წრედი, სადაც დროს მნიშვნელობა აქვს.', pages: [...after(capacitors, { capacitor: [dielectric], capjoin: [capenergy] }), captypes, contacts].map(page) },
   { title: 'მაგნიტური მოვლენები', about: 'მაგნიტი, დენის ველი, ძალა და ინდუქცია. შემდეგ კოჭა, რელე, ცვლადი დენი, ტრანსფორმატორი, ბგერა, ფილტრები და რეზონანსი. თავი მაქსველის განტოლებებითა და ელექტრომაგნიტური ტალღით სრულდება.', pages: after(magnetism, { fieldcurrent: [circulation, ferro], force: [lorentz], ac: [transformer], lc: [maxwell, emwave] }).map(page) },
   { title: 'ნახევარგამტარები', about: 'ნახევარგამტარის თვისებები, სენსორები, დიოდი, შუქდიოდი, ფოტოდიოდი, სტაბილიტრონი და ტრანზისტორები. თავის ბოლოს მათგან მოწყობილობებს ავაწყობთ და მიკროსქემებს გავეცნობით.', pages: [...after(semiconductors, { semi: [zones], doping: [hall], diode: [junction], rectifier: [zener], transistor: [mosfet, jfet, pwm] }), ...standard, comparator, opamp, regulator, microchip].map(page) },
+  { title: 'ციფრული ელექტრონიკა', about: 'ლოგიკური ელემენტები, ბუფერი, ტრიგერი, რეგისტრი, მთვლელი, დეკოდერი, შემკრები და 555 ტაიმერი: როგორ ითვლის, იმახსოვრებს და ზომავს დროს წრედი, რომელმაც მხოლოდ 0 და 1 იცის.', pages: digital.map(page) },
   { title: 'ხელსაწყოები და სიმულაცია', about: 'სახელოსნოს სახელმძღვანელო, დაფა, ელემენტები, კვების ბლოკი, გენერატორი, გამზომი ხელსაწყოები და SPICE: როგორ მუშაობს და როგორ გამოვიყენოთ.', pages: devices.map(page) },
 ];
 /** რომელ სტატიაში ჩნდება კომპონენტი პირველად. */
 export const introduced: Record<string, string> = {
   supply: 'voltage', resistor: 'current', potentiometer: 'rheostat', 'capacitor-pol': 'capacitor', capacitor: 'capacitor', button: 'capacitor', switch: 'rc', inductor: 'coil', relay: 'relay', generator: 'ac', 'cell-aa': 'battery', nmos: 'mosfet',
   photoresistor: 'photo', thermistor: 'thermistor', speaker: 'speaker', microphone: 'microphone', photodiode: 'photodiode', diode: 'diode', led: 'led', npn: 'transistor', zener: 'zener', njfet: 'jfet', comparator: 'comparator', opamp: 'opamp',
+  hc00: 'gates', hc125: 'buffers', hc74: 'flipflop', hc164: 'registers', hc4017: 'counters', hc139: 'decoders', hc86: 'adders', hc08: 'adders', ne555: 'timer555',
 };

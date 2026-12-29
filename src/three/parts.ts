@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { waveAt } from '../engine/circuit';
 import { holeOf, HOME } from '../model/board';
-import { eng, isSource, ledColors } from '../model/library';
+import { eng, isSource, ledColors, defOf } from '../model/library';
 import type { Jumper, Part, Point } from '../model/types';
 
 /** დაფის სისქე; ყველა ზომა მილიმეტრებშია. */
@@ -72,10 +72,10 @@ function radial(a: V3, b: V3, body: THREE.Object3D, pose: Pose, { rise, foot = 1
 }
 
 function band(r: number, y: number, color: string, w = 0.55) { const m = mesh(new THREE.CylinderGeometry(r, r, w, 28, 1, true), mat(color, 0.5)); m.position.y = y; return m; }
-export function colorCode(ohms: number): string[] {
+export function colorCode(ohms: number, tol = 5): string[] {
   let e = Math.floor(Math.log10(ohms) + 1e-9) - 1, m = Math.round(ohms / 10 ** e);
   if (m === 100) { m = 10; e++; }
-  return [BANDS[Math.floor(m / 10)], BANDS[m % 10], e === -1 ? GOLD : e === -2 ? SILVER : BANDS[e] ?? SILVER, GOLD];
+  return [BANDS[Math.floor(m / 10)], BANDS[m % 10], e === -1 ? GOLD : e === -2 ? SILVER : BANDS[e] ?? SILVER, tol === 10 ? SILVER : tol === 5 ? GOLD : tol === 2 ? BANDS[2] : tol === 1 ? BANDS[1] : BANDS[7]];
 }
 const dogbone: [number, number][] = [[0, -3.15], [0.95, -3.1], [1.25, -2.7], [1.25, -1.9], [1.05, -1.5], [1.05, 1.5], [1.25, 1.9], [1.25, 2.7], [0.95, 3.1], [0, 3.15]];
 
@@ -84,7 +84,7 @@ function resistor(p: Part, a: V3, b: V3) {
   // დიდი სიმძლავრის რეზისტორი უფრო დიდია
   const k = Math.min(1.5, Math.max(1, (p.params.power / 0.25) ** 0.3));
   body.add(mesh(lathe(dogbone), mat('#d9b98a', 0.6)));
-  colorCode(p.params.resistance).forEach((c, i) => body.add(band(i % 3 === 0 ? 1.27 : 1.07, [-2.3, -0.9, 0.1, 2.3][i], c)));
+  colorCode(p.params.resistance, p.params.tol).forEach((c, i) => body.add(band(i % 3 === 0 ? 1.27 : 1.07, [-2.3, -0.9, 0.1, 2.3][i], c)));
   body.scale.setScalar(k);
   return axial(a, b, body, 1.7 * k);
 }
@@ -355,6 +355,17 @@ function chip(p: Part, name: string) {
   return g;
 }
 
+/** ნებისმიერი ზომის DIP კორპუსი: 8, 14, 16 ან 20 ფეხი. */
+function dipChip(p: Part) {
+  const pins = defOf(p.def).pins, n = pins.length, h = (k: number) => at(p.board[pins[k - 1].id][0]), g = new THREE.Group(), body = new THREE.Group(), one = h(1), end = h(n / 2), along = end.clone().sub(one).normalize(), across = h(n).sub(one).normalize(), mid = end.clone().lerp(h(n), 0.5), L = (n / 2) * 2.54 - 0.5, W = Math.round(L * 38);
+  const t = texture(W, 240, (c) => { c.fillStyle = '#1d1e20'; c.fillRect(0, 0, W, 240); c.fillStyle = '#d9dcdf'; c.font = '600 74px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(defOf(p.def).valueText(p.params), W / 2 + 14, 120, W - 80); c.beginPath(); c.arc(40, 196, 15, 0, 7); c.fill(); c.fillStyle = '#4a4d51'; c.beginPath(); c.arc(0, 120, 30, 0, 7); c.fill(); });
+  const shell = mesh(box(L, 3.4, 6.35), mat('#1d1e20', 0.45)); shell.position.y = 2.6; body.add(shell);
+  const lid = mesh(new THREE.PlaneGeometry(L - 0.1, 6.25).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); lid.position.y = 4.32; body.add(lid);
+  body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, Y.clone(), across.clone().negate())); body.position.copy(up(mid, 0)); g.add(body);
+  for (let k = 1; k <= n; k++) { const q = h(k), side = k <= n / 2 ? 1 : -1; g.add(wire([under(q), up(q, 2.4), up(q, 2.6).addScaledVector(across, 0.9 * side)], 0.34, lead())); }
+  return g;
+}
+
 /** ნიშანი ხვრელზე: რომელი ფეხი სად ზის. */
 const marks: Record<string, Record<string, [string, string]>> = {
   supply: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, led: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, zener: { A: ['A', '#22262b'], K: ['K', '#c62f2f'] }, njfet: { D: ['D', '#2b4c7e'], S: ['S', '#2b4c7e'], G: ['G', '#7a4a12'] },
@@ -372,7 +383,7 @@ function markTexture(text: string, color: string) {
 function pinMarks(p: Part, pose: Pose) {
   const g = new THREE.Group();
   for (const [pin, list] of Object.entries(p.board)) for (const h of list) {
-    const [text, color] = (isSource(p.def) ? marks.supply : marks[p.def])?.[pin] ?? ['', '#6d7a75'], r = text ? 1.35 : 0.75;
+    const [text, color] = (defOf(p.def).box ? { VCC: ['+', '#c62f2f'], GND: ['−', '#22262b'], [defOf(p.def).pins[0].id]: ['1', '#2b4c7e'] } as Record<string, [string, string]> : isSource(p.def) ? marks.supply : marks[p.def])?.[pin] ?? ['', '#6d7a75'], r = text ? 1.35 : 0.75;
     const m = mesh(new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: markTexture(text, color), transparent: true, depthTest: pose === 'angle', toneMapped: false }), at(h, 0.09));
     m.renderOrder = 4; m.userData.mark = true; g.add(m);
   }
@@ -382,6 +393,7 @@ function pinMarks(p: Part, pose: Pose) {
 export function makePart(p: Part, pose: Pose = 'angle', marked = true): THREE.Group {
   const h = (pin: string, n = 0) => at(p.board[pin][n]);
   const g = ((): THREE.Group => {
+    if (defOf(p.def).box) return dipChip(p);
     switch (p.def) {
       case 'supply': return supply(p, pose);
       case 'generator': return generator(p, pose);

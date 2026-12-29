@@ -1,4 +1,6 @@
-import { spiceAmp, spiceWave } from '../engine/build';
+import { spiceAmp, spiceWave, termsOf } from '../engine/build';
+import { spiceLogic } from '../model/logic';
+import { elementsIn, ideal, type Spread } from '../model/real';
 import { connections, type Connections } from '../model/connect';
 import { defOf, elementsOf } from '../model/library';
 import type { Analysis, Meter, Part, Project } from '../model/types';
@@ -19,7 +21,6 @@ export const modelPins: Record<string, { letter: string; pins: string[]; kind: s
 /** გადასასვლელების ტევადობა მხოლოდ SPICE-შია: მის გარეშე სწრაფი გადართვა უსასრულოდ მოკლე იქნებოდა და ngspice ჩერდება. ტიპური მნიშვნელობები. */
 const CAPS: Record<string, string> = { npn: ' CJE=8p CJC=4p TF=0.3n', pnp: ' CJE=8p CJC=6p TF=0.4n', diode: ' CJO=4p TT=5n', led: ' CJO=30p TT=10n', photodiode: ' CJO=70p', zener: ' CJO=80p', njfet: ' CGS=3p CGD=3p', nmos: ' CGSO=3e-7 CGDO=5e-8' };
 const named = (letter: string, ref: string, j: number) => (j === 0 && ref[0].toUpperCase() === letter ? ref : `${letter}${ref}${j ? `_${j}` : ''}`);
-const TERMS = { R: ['a', 'b'], C: ['a', 'b'], L: ['a', 'b'], V: ['a', 'b'], D: ['a', 'b'], Q: ['c', 'b', 'e'], M: ['d', 'g', 's'], U: ['p', 'n', 'vp', 'vn', 'o'] } as const;
 /** წყაროს ელემენტის სახელი .dc ანალიზისთვის. */
 export function sourceName(part: Part): string | undefined { const i = elementsOf(part.def, part.params, part.control).findIndex((e) => e.k === 'V'); return i < 0 ? undefined : named('V', part.ref, i); }
 
@@ -32,13 +33,13 @@ export const analysisLine = (a: Analysis, p: Project): string => {
 const ANALYSIS = /^\s*\.(op|tran|ac|dc|noise|tf|pz|sens)\b/i, REFUSED = /^\s*\.(include|inc|lib|control|endc|end|exec)\b/i;
 export const ownAnalysis = (directives: string) => directives.split('\n').some((l) => ANALYSIS.test(l));
 
-export interface NetlistOptions { analysis: Analysis; directives: string; /** ყოველ ფეხზე 0 V წყარო დენის გასაზომად; მხოლოდ გამოთვლისთვის. */ sense?: boolean }
+export interface NetlistOptions { analysis: Analysis; directives: string; /** ყოველ ფეხზე 0 V წყარო დენის გასაზომად; მხოლოდ გამოთვლისთვის. */ sense?: boolean; spread?: Spread }
 /** ამპერმეტრები სქემაზე ნომრებით, როგორც ნახაზზე წერია. */
 export const metersOf = (p: Project) => p.instruments.filter((q): q is Meter => q.kind === 'meter' && !!q.red);
 
 /** სქემა → SPICE-ის ნეტლისტი იმავე სახელებით, რომლებიც ნახაზზე წერია. p სქემის ხედი უნდა იყოს. */
 export function netlist(p: Project, o: NetlistOptions): { text: string; con: Connections } {
-  const con = connections(p), node = (n: string) => (n === 'GND' ? '0' : n.replace(/[^A-Za-z0-9_]/g, '_'));
+  const con = connections(p), cond = p.conditions ?? ideal, tnom = cond.temp === 27 ? '' : ` TNOM=${cond.temp}`, node = (n: string) => (n === 'GND' ? '0' : n.replace(/[^A-Za-z0-9_]/g, '_'));
   const lines: string[] = [], models: string[] = [], sense: string[] = [], bad = o.directives.split('\n').find((l) => REFUSED.test(l));
   if (bad) throw new Error(`დირექტივა „${bad.trim().slice(0, 40)}“ აქ არ მუშაობს. მოდელი პირდაპირ, .model ან .subckt სტრიქონის სახით ჩასვით.`);
   if (!con.nets.some((n) => n.name === 'GND')) throw new Error('SPICE-ის გამოთვლას ათვლის წერტილი სჭირდება. სქემას მიწის სიმბოლო დაუმატეთ.');
@@ -53,21 +54,22 @@ export function netlist(p: Project, o: NetlistOptions): { text: string; con: Con
       lines.push(sub ? `X${ref} ${nodes.join(' ')} ${part.model}` : `${named(own.letter, ref, 0)} ${[...nodes, ...(own.letter === 'M' ? [nodes[2]] : [])].join(' ')} ${part.model}${own.letter === 'M' ? ' W=100u L=100u' : ''}`);
       continue;
     }
-    elementsOf(part.def, part.params, part.control).forEach((e, j) => {
-      const name = named(e.k, ref, j), n = TERMS[e.k].map((t) => term((e as unknown as Record<string, string>)[t])), tail = `${ref}_s${j}`, rs = `RS_${ref}_${j}`, md = `${name}_mod`;
+    elementsIn(part, cond, { spread: o.spread }).forEach((e, j) => {
+      const name = named(e.k, ref, j), n = e.k === 'G' ? [] : termsOf(e).map(([, t]) => term(t)), tail = `${ref}_s${j}`, rs = `RS_${ref}_${j}`, md = `${name}_mod`;
       if (e.k === 'R') lines.push(`${name} ${n.join(' ')} ${sv(e.r)}`);
       if (e.k === 'V') lines.push(`${name} ${tail} ${n[1]} DC ${sv(e.v)}${e.wave ? ` AC 1 ${spiceWave(e.v, e.wave)}` : ''}`, `${rs} ${n[0]} ${tail} ${sv(e.r)}`);
       if (e.k === 'C') lines.push(`${name} ${n[0]} ${tail} ${sv(e.c)}`, `${rs} ${tail} ${n[1]} ${sv(e.esr)}`);
       if (e.k === 'L') lines.push(`${name} ${n[0]} ${tail} ${sv(e.l)}`, `${rs} ${tail} ${n[1]} ${sv(e.dcr)}`);
-      if (e.k === 'D') { lines.push(`${name} ${n.join(' ')} ${md}`); models.push(`.model ${md} D(IS=${e.is.toPrecision(5)} N=${Number(e.n.toPrecision(5))}${part.def === 'njfet' ? '' : CAPS[part.def] ?? ''})`); }
-      if (e.k === 'Q') { lines.push(`${name} ${n.join(' ')} ${md}`); models.push(`.model ${md} ${e.pnp ? 'PNP' : 'NPN'}(IS=${e.is} BF=${e.bf} BR=${e.br} VAF=${e.vaf}${CAPS[part.def] ?? ''})`); }
-      if (e.k === 'M' && e.vto < 0) { lines.push(`${named('J', ref, j)} ${n.join(' ')} ${md}`); models.push(`.model ${md} NJF(VTO=${e.vto} BETA=${e.kp / 2} LAMBDA=${e.lambda} IS=1e-30${CAPS[part.def] ?? ''})`); }
-      else if (e.k === 'M') { lines.push(`${name} ${n.join(' ')} ${n[2]} ${md} W=100u L=100u`); models.push(`.model ${md} NMOS(LEVEL=1 VTO=${e.vto} KP=${e.kp} LAMBDA=${e.lambda} IS=1e-20${CAPS[part.def] ?? ''})`); }
+      if (e.k === 'D') { lines.push(`${name} ${n.join(' ')} ${md}`); models.push(`.model ${md} D(IS=${e.is.toPrecision(5)} N=${Number(e.n.toPrecision(5))}${part.def === 'nmos' ? ' CJO=40p TT=50n' : part.def === 'njfet' ? '' : CAPS[part.def] ?? ''}${tnom})`); }
+      if (e.k === 'Q') { lines.push(`${name} ${n.join(' ')} ${md}`); models.push(`.model ${md} ${e.pnp ? 'PNP' : 'NPN'}(IS=${e.is} BF=${e.bf} BR=${e.br} VAF=${e.vaf}${CAPS[part.def] ?? ''}${tnom})`); }
+      if (e.k === 'M' && e.vto < 0) { lines.push(`${named('J', ref, j)} ${n.join(' ')} ${md}`); models.push(`.model ${md} NJF(VTO=${e.vto} BETA=${e.kp / 2} LAMBDA=${e.lambda} IS=1e-30${CAPS[part.def] ?? ''}${tnom})`); }
+      else if (e.k === 'M') { lines.push(`${name} ${n.join(' ')} ${n[2]} ${md} W=100u L=100u`); models.push(`.model ${md} NMOS(LEVEL=1 VTO=${e.vto} KP=${e.kp} LAMBDA=${e.lambda} IS=1e-20${CAPS[part.def] ?? ''}${tnom})`); }
       // მცირე ტევადობის გარეშე დადებითი უკუკავშირის მყისიერ გადართვას ngspice ვერ ითვლის
+      if (e.k === 'G') lines.push(...spiceLogic(`${ref}_${j}`, e.logic, term));
       if (e.k === 'U') lines.push(...spiceAmp(`${ref}_${j}`, tail, n, e), `C${ref}_${j}_o ${n[4]} ${n[3]} 20p`);
     });
   }
   metersOf(p).forEach((m, i) => { if (m.mode[0] === 'A') lines.push(`VA${i + 1} ${node(con.netOfHole(m.red!))} ${node(con.netOfHole(m.black!))} 0`); });
   const own = o.directives.split('\n').map((l) => l.trimEnd()).filter(Boolean), title = `* ${p.title.replace(/[^\x20-\x7e]/g, '').trim() || 'circuit'}`;
-  return { con, text: [title, ...lines, ...models, ...sense, '.options rshunt=1e12', ...own, ...(ownAnalysis(o.directives) ? [] : [analysisLine(o.analysis, p)]), '.end', ''].join('\n') };
+  return { con, text: [title, ...lines, ...models, ...sense, '.options rshunt=1e12', ...(tnom ? [`.temp ${cond.temp}`] : []), ...own, ...(ownAnalysis(o.directives) ? [] : [analysisLine(o.analysis, p)]), '.end', ''].join('\n') };
 }

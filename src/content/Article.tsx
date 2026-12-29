@@ -36,7 +36,7 @@ const has = (id: string): id is CircuitId => id in circuits;
 const ranks = ['გახსენება', 'გაგება', 'გამოთვლა', 'გამოყენება', 'გამოწვევა'];
 
 export function Article({ entry: e }: { entry: Entry }) {
-  const Analyse = analyses[e.id], board = e.board ?? (has(e.id) && <LiveBoard initial={circuits[e.id as CircuitId]} origin={{ id: e.id, title: e.title }} off={e.id === 'resistance'} />);
+  const Analyse = analyses[e.id], board = e.board ?? (has(e.id) && <LiveBoard initial={circuits[e.id as CircuitId]} origin={{ id: e.id, title: e.title }} off={e.id === 'resistance' || e.id === 'lcmeter'} />);
   return (
     <article>
       <h1>{titles[e.id] ?? e.title}</h1>

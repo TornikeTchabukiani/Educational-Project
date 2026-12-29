@@ -1,4 +1,5 @@
 import type { Placed, XY } from './geometry';
+import type { Logic } from './logic';
 
 /** ერთი საერთო მოდელი: სამაკეტო დაფა, სქემა, გამოთვლა და KiCad ამ მონაცემებს კითხულობს. */
 
@@ -14,6 +15,8 @@ export interface ParamDef {
   /** ყველაზე მარტივი დონე, რომელზეც პარამეტრი ჩანს. */
   level: Level;
   options?: { value: number; label: string }[];
+  /** რამდენად განსხვავდება ეგზემპლარის ნამდვილი მნიშვნელობა ნომინალურისგან: პროცენტი ან იმ პარამეტრის სახელი, რომელშიც პროცენტი წერია. */
+  spread?: number | string;
 }
 
 export interface PinDef {
@@ -43,11 +46,14 @@ export type El =
   | { k: 'L'; a: string; b: string; l: number; dcr: number }
   /** lim: დენის შეზღუდვა; მის ზემოთ წყარო მუდმივ დენს იძლევა (CC რეჟიმი). */
   | { k: 'V'; a: string; b: string; v: number; r: number; lim?: number; wave?: Wave }
-  | { k: 'D'; a: string; b: string; is: number; n: number }
+  /** eg: აკრძალული ზონა eV-ში, საიდანაც ტემპერატურული დამოკიდებულება ითვლება; 0 ნიშნავს, რომ is ტემპერატურაზე არ არის დამოკიდებული. */
+  | { k: 'D'; a: string; b: string; is: number; n: number; eg?: number }
   | { k: 'Q'; c: string; b: string; e: string; is: number; bf: number; br: number; vaf: number; pnp: boolean }
   | { k: 'M'; d: string; g: string; s: string; vto: number; kp: number; lambda: number }
   /** დიფერენციალური გამაძლიერებელი: გამოსავალი კვების ძაბვებს შორისაა, მათ hi და lo ვოლტით ვერ უახლოვდება. p, n: შესავლები, vp, vn: კვება, o: გამოსავალი. */
-  | { k: 'U'; p: string; n: string; vp: string; vn: string; o: string; gain: number; hi: number; lo: number; r: number };
+  | { k: 'U'; p: string; n: string; vp: string; vn: string; o: string; gain: number; hi: number; lo: number; r: number }
+  /** ლოგიკური მიკროსქემა: კვანძები თავად აღწერაშია (logic.nodes). */
+  | { k: 'G'; logic: Logic };
 
 /** ცვლადი ძაბვა მუდმივ დონეზე დადებული. shape: 0 სინუსი, 1 მართკუთხა, 2 სამკუთხა; amp: ამპლიტუდა, duty: მაღალი ნაწილის წილი. */
 export interface Wave { shape: number; f: number; amp: number; duty: number }
@@ -81,13 +87,16 @@ export interface ComponentDef {
   article: string;
   /** ბავშვის დონეზეც ჩანს პანელში. */
   basic?: boolean;
+  /** სიმბოლო მართკუთხედია, რომელზეც ფეხების სახელები და ნომრები წერია. */
+  box?: boolean;
   description: Record<Level, string>;
   params: ParamDef[]; pins: PinDef[]; graphics: Prim[];
   footprint: string; trust: Trust; source: string;
   place: Placement; control?: Control; limits: Limit[];
   /** სქემაზე საჩვენებელი მნიშვნელობა. KiCad-ის შრიფტს ქართული არ აქვს, ამიტომ ლათინურია. */
   valueText(p: Params): string;
-  elements(p: Params, control: number): El[];
+  /** t: გარემოს ტემპერატურა, °C. */
+  elements(p: Params, control: number, t: number): El[];
 }
 
 /** წერტილი დაფის სიბრტყეში: [x, z] მილიმეტრებში დაფის ცენტრიდან. */
@@ -117,8 +126,13 @@ export type MeterMode = 'V' | 'A' | 'R' | 'V~' | 'A~';
 export interface Meter { kind: 'meter'; uuid: string; mode: MeterMode; red?: string; black?: string; /** სქემაზე ხელსაწყო სიმბოლოა. */ sch?: Placed }
 /** არხი ან ძაბვას ზომავს ორ შუპს შორის, ან კომპონენტის დენს მომჭერით, წრედის გაწყვეტის გარეშე. */
 export interface Channel { id: string; source: 'V' | 'A'; red?: string; black?: string; part?: string; /** შუპები სქემაზე: "@x,y". */ sred?: string; sblack?: string }
-export interface Scope { kind: 'scope'; uuid: string; view: 'yt' | 'xy'; /** ეკრანის სიგრძე წამებში. */ span: number; channels: Channel[] }
-export type Instrument = Meter | Scope;
+export interface Scope { kind: 'scope'; uuid: string; view: 'yt' | 'xy' | 'fft'; /** ეკრანის სიგრძე წამებში. */ span: number; channels: Channel[] }
+/** სპექტრის ანალიზატორი: to ეკრანის ბოლო სიხშირეა. */
+export type Window = 'hann' | 'rect' | 'flat';
+export interface Analyzer { kind: 'spectrum'; uuid: string; red?: string; black?: string; sred?: string; sblack?: string; to: number; log: boolean; window: Window; average: number }
+/** LC მეტრი: გამორთულ წრედში ორ წერტილს შორის წინაღობას f სიხშირეზე ზომავს. */
+export interface Lcr { kind: 'lcr'; uuid: string; red?: string; black?: string; sred?: string; sblack?: string; f: number; as: 'auto' | 'L' | 'C' }
+export type Instrument = Meter | Scope | Analyzer | Lcr;
 
 export interface Net { name: string; pins: { part: string; pin: string }[] }
 /** სქემის სადენი: ერთი ჰორიზონტალური ან ვერტიკალური მონაკვეთი. */
@@ -135,7 +149,22 @@ export type Analysis =
   | { k: 'dc'; part: string; from: number; to: number; step: number };
 /** პარამეტრის გადარჩევა: ანალიზი ყოველ მნიშვნელობაზე მეორდება. */
 export interface Sweep { part: string; key: string; values: string }
-export interface SpiceSetup { analysis: Analysis; sweep?: Sweep; directives: string; traces: string[] }
+/** Monte Carlo: გამოთვლა ბევრ შემთხვევით ეგზემპლარზე მეორდება. measure: რომელი რიცხვი ამოიღება მრუდიდან; lo და hi: დასაშვები ზღვრები. */
+export const measures = ['max', 'min', 'mean', 'pp', 'last', 'corner', 'peak'] as const;
+export interface Chance { runs: number; spread: 'flat' | 'gauss'; measure: (typeof measures)[number]; lo?: number; hi?: number }
+export interface SpiceSetup { chance?: Chance; analysis: Analysis; sweep?: Sweep; directives: string; traces: string[] }
+
+/** რეალური პირობები: ნაგულისხმევად ყველაფერი იდეალურია. */
+export interface Conditions {
+  /** ოთახის ტემპერატურა, °C. */
+  temp: number;
+  /** კომპონენტების ნამდვილი მნიშვნელობები ნომინალურისგან განსხვავდება; seed კონკრეტულ ეგზემპლარებს ირჩევს. */
+  spread: boolean; seed: number;
+  /** დაფის ერთი კონტაქტის წინაღობა, Ω. */
+  contact: number;
+  /** ელემენტების დაცლა: რამდენჯერ უფრო სწრაფად იცლება ელემენტი; 0 ნიშნავს, რომ არ იცლება. */
+  drain: number;
+}
 
 export interface Project {
   format: 'electro-project';
@@ -147,4 +176,5 @@ export interface Project {
   instruments: Instrument[];
   schematic?: SchematicView;
   spice?: SpiceSetup;
+  conditions?: Conditions;
 }

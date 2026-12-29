@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { eng } from '../model/library';
 
-export interface Line { name: string; color: string; dash?: boolean; x: number[]; y: number[]; unit: string; /** ფაზა მარჯვენა ღერძზე იხაზება. */ right?: boolean }
+export interface Line { name: string; color: string; dash?: boolean; x: number[]; y: number[]; unit: string; /** ფაზა მარჯვენა ღერძზე იხაზება. */ right?: boolean; /** წარწერის გარეშე: Monte Carlo-ს მრუდები. */ quiet?: boolean }
 interface Props { lines: Line[]; xUnit: string; xName: string; xLog?: boolean }
 
 function ticks(a: number, b: number, n: number): number[] {
   const raw = (b - a) / n; if (!(raw > 0)) return [a]; const p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * p).find((k) => k >= raw * 0.999)!, out: number[] = [];
   for (let v = Math.ceil(a / step - 1e-9) * step; v <= b + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : Number(v.toPrecision(8))); return out;
 }
-const show = (v: number, unit: string) => (unit === 'dB' || unit === '°' || unit === '' ? `${Number(v.toPrecision(4))}${unit && ` ${unit}`.replace(' °', '°')}` : eng(v, unit));
+const show = (v: number, unit: string) => (unit.startsWith('dB') || unit === '°' || unit === '' ? `${Number(v.toPrecision(4))}${unit && ` ${unit}`.replace(' °', '°')}` : eng(v, unit));
 /** მნიშვნელობა x-ზე წრფივი ინტერპოლაციით. */
 export function valueAt(l: Line, x: number): number | undefined {
   const { x: X, y } = l; if (!X.length || x < Math.min(X[0], X[X.length - 1]) || x > Math.max(X[0], X[X.length - 1])) return undefined;
@@ -53,12 +53,12 @@ export function Plot({ lines, xUnit, xName, xLog }: Props) {
           <defs><clipPath id="plotclip"><rect x={L} y={T} width={w} height={h} /></clipPath></defs>
           {xt.map((v) => <g key={v}><line x1={px(v)} x2={px(v)} y1={T} y2={T + h} /><text x={px(v)} y={H - 8} textAnchor="middle">{eng(v, xUnit)}</text></g>)}
           {([0, 1] as const).map((k) => (k === 0 || right || second !== undefined) && ticks(ys[k][0], ys[k][1], Math.max(2, Math.floor(h / 38))).map((v) => <g key={`${k}${v}`}>{k === 0 && <line x1={L} x2={L + w} y1={py(v, k)} y2={py(v, k)} className={v === 0 ? 'zero' : ''} />}<text x={k ? L + w + 6 : L - 6} y={py(v, k) + 4} textAnchor={k ? 'start' : 'end'}>{show(v, k ? (right ? '°' : second!) : units[0] ?? '')}</text></g>))}
-          <g clipPath="url(#plotclip)">{lines.map((l, i) => <path key={i} d={paths[i]} stroke={l.color} strokeDasharray={l.dash ? '6 5' : undefined} />)}
+          <g clipPath="url(#plotclip)">{lines.map((l, i) => <path key={i} d={paths[i]} stroke={l.color} strokeDasharray={l.dash ? '6 5' : undefined} opacity={l.quiet ? 0.35 : undefined} strokeWidth={l.quiet ? 1 : undefined} />)}
             {grip !== undefined && hover !== undefined && <rect x={L + ((Math.min(grip, hover) - x0) / (x1 - x0)) * w} y={T} width={(Math.abs(grip - hover) / (x1 - x0)) * w} height={h} className="zoomed" />}
             {cursor !== undefined && <line x1={px(cursor)} x2={px(cursor)} y1={T} y2={T + h} className="cursor" />}</g>
         </svg>
       </div>
-      <p className="legend2"><span className="at">{cursor === undefined ? `${xName}` : `${xName}: ${eng(cursor, xUnit)}`}</span>{lines.map((l, i) => { const y = cursor === undefined ? undefined : valueAt(l, cursor); return <span key={i}><i style={{ background: l.color, opacity: l.dash ? 0.6 : 1 }} />{l.name}{y !== undefined && <b> {show(y, l.unit)}</b>}</span>; })}{zoom && <button onClick={() => setZoom(undefined)}>მთელი გრაფიკი</button>}</p>
+      <p className="legend2"><span className="at">{cursor === undefined ? `${xName}` : `${xName}: ${eng(cursor, xUnit)}`}</span>{lines.map((l, i) => { if (l.quiet) return null; const y = cursor === undefined ? undefined : valueAt(l, cursor); return <span key={i}><i style={{ background: l.color, opacity: l.dash ? 0.6 : 1 }} />{l.name}{y !== undefined && <b> {show(y, l.unit)}</b>}</span>; })}{zoom && <button onClick={() => setZoom(undefined)}>მთელი გრაფიკი</button>}</p>
     </div>
   );
 }

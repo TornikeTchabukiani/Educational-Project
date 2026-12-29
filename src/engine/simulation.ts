@@ -1,7 +1,8 @@
-import type { Instrument, Meter, Part, Project, Reading } from '../model/types';
+import type { Channel, Instrument, Meter, Part, Project, Reading } from '../model/types';
 import type { Connections } from '../model/connect';
 import { defOf } from '../model/library';
 import { build, nodeName, readMeter, readPart, readVoltage } from './build';
+import { ideal, thermal } from '../model/real';
 import { Circuit } from './circuit';
 
 export interface Failure { uuid: string; ref: string; label: string; value: number; max: number; unit: string; fix: string }
@@ -35,7 +36,7 @@ export interface Detail { uuid: string; reading: Reading; uac: number; iac: numb
 
 /** გაშვებული წრედი: დრო, მართვა, გაზომვა და დაზიანება. */
 export class Simulation {
-  readonly circuit = new Circuit();
+  readonly circuit: Circuit;
   readonly failures: Failure[] = [];
   trace: Trace = { t: [], y: new Map() };
   warnings: Failure[] = [];
@@ -61,23 +62,30 @@ export class Simulation {
   private light = new Map<string, Mean>();
   /** კონტაქტი ახლახან გადაირთო: პირველი ნაბიჯები ძალიან წვრილი უნდა იყოს. */
   private jolt = false;
+  /** ელემენტების დარჩენილი მუხტი, %, და ის მნიშვნელობა, რომლითაც წრედი ახლა ითვლება. */
+  private charge = new Map<string, number>(); private used = new Map<string, number>();
 
-  constructor(private project: Project) { this.rebuild(); this.watch(); }
+  constructor(private project: Project) { this.circuit = new Circuit(thermal((project.conditions ?? ideal).temp)); this.rebuild(); this.watch(); }
 
   /** მართვის ელემენტის, პარამეტრის ან ხელსაწყოს შეცვლა გაშვებულ წრედში. */
   update(project: Project) {
-    const channels = (p: Project) => JSON.stringify(p.instruments.flatMap((q) => (q.kind === 'scope' ? q.channels : [])));
+    const channels = (p: Project) => JSON.stringify(listen(p));
     const changed = channels(project) !== channels(this.project);
+    // მუხტი თავიდან მხოლოდ მაშინ ითვლება, თუ ის თავად შეცვალეს
+    for (const q of project.parts) if (this.project.parts.find((x) => x.uuid === q.uuid)?.params.soc !== q.params.soc) this.charge.delete(q.uuid);
     this.project = project; this.rebuild(); this.jolt = true;
     if (changed) this.watch();
   }
   private watch() { this.trace = { t: [], y: new Map(this.channels().map((c) => [c.id, []])) }; }
-  private channels() { return this.project.instruments.flatMap((q) => (q.kind === 'scope' ? q.channels : [])); }
+  private channels() { return listen(this.project); }
+  private get drain() { return (this.project.conditions ?? ideal).drain; }
+  /** დარჩენილი მუხტი, თუ დაცლა ითვლება. */
+  left(uuid: string) { return this.drain ? this.charge.get(uuid) : undefined; }
   private rebuild() {
     // ომმეტრი მხოლოდ გამორთულ წრედში მუშაობს
     const instruments = this.project.instruments.filter((q) => q.kind !== 'meter' || q.mode !== 'R');
-    const { els, con } = build(this.project, { broken: this.broken, instruments, relays: this.relays });
-    this.con = con; this.circuit.setElements(els);
+    const { els, con } = build(this.project, { broken: this.broken, instruments, relays: this.relays, charge: this.drain ? this.charge : undefined });
+    this.con = con; this.used = new Map(this.charge); this.circuit.tune(els, thermal((this.project.conditions ?? ideal).temp));
   }
   isBroken(uuid: string) { return this.broken.has(uuid); }
   relay(uuid: string) { return this.relays.get(uuid) ?? 0; }
@@ -95,7 +103,8 @@ export class Simulation {
 
   /** real: გასული რეალური წამები, speed: დროის მასშტაბი. */
   advance(real: number, speed: number) {
-    const f = Math.max(0, ...this.waves), most = speed / STEPS_PER_SECOND;
+    // სპექტრის ანალიზატორს წამში იმდენი ნიმუში სჭირდება, რომ ეკრანის ბოლო სიხშირე ნაიკვისტის ზღვარზე დაბალი იყოს
+    const f = Math.max(0, ...this.waves), most = Math.min(speed / STEPS_PER_SECOND, ...this.project.instruments.flatMap((q) => (q.kind === 'spectrum' && q.red && q.black ? [1 / (2.56 * q.to)] : [])));
     // პერიოდი ნაბიჯების ლუწ რაოდენობად იყოფა, რომ მართკუთხა სიგნალის ფრონტი ზუსტად ნაბიჯზე მოხვდეს
     const h = f ? 1 / (2 * Math.ceil(Math.max(PER_PERIOD, 1 / (f * most)) / 2) * f) : most, end = performance.now() + BUDGET;
     this.speed = speed;
@@ -112,10 +121,11 @@ export class Simulation {
     if (!this.circuit.step(h)) { this.stuck = true; return; }
     let changed = false;
     for (const part of this.project.parts) {
-      const broken = this.broken.has(part.uuid), r = readPart(this.circuit, this.con, part, broken, this.relays.get(part.uuid));
+      const broken = this.broken.has(part.uuid), r = readPart(this.circuit, this.con, part, broken);
       this.readings.set(part.uuid, r);
       if (part.def === 'supply') { if (-r.i['+'] > part.params.current * 0.99) this.limiting.add(part.uuid); else this.limiting.delete(part.uuid); }
       if (part.def === 'led') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(Math.max(0, r.i.A)); }
+      if (this.drain && 'capacity' in part.params && !broken) changed = this.discharge(part, r, h) || changed;
       if (part.def === 'relay' && !broken) changed = this.armature(part, r, h) || changed;
       if (!broken) changed = this.wear(part, r, h) || changed;
       if (part.uuid === this.focus) this.watchDetail(part, r);
@@ -124,7 +134,13 @@ export class Simulation {
     this.record();
     this.elapsed += h;
     if (this.elapsed >= this.window - h / 2) this.publish();
-    if (changed) { this.rebuild(); this.jolt = true; }
+    if (changed) { this.rebuild(); this.jolt = true; } else if (this.worn) { this.worn = false; this.rebuild(); }
+  }
+  private worn = false;
+  /** ამპერსაათები აჩქარებული დროით იხარჯება. ძაბვა მცირე ნაბიჯებით იცვლება, ამიტომ წრედი ამას ნახტომად ვერ შეამჩნევს. */
+  private discharge(part: Part, r: Reading, h: number): boolean {
+    const was = this.charge.get(part.uuid) ?? part.params.soc ?? 100, now = Math.min(100, Math.max(0, was + (r.i['+'] * h * this.drain * 100) / 3600 / part.params.capacity));
+    this.charge.set(part.uuid, now); if (Math.abs(now - (this.used.get(part.uuid) ?? was)) > 0.05 || !this.used.has(part.uuid)) this.worn = true; return false;
   }
   /** გასაშუალოების დრო პერიოდების მთელ რიცხვს მოიცავს, თუ პერიოდი ძალიან გრძელი არ არის. */
   private get window() { const w = REFRESH * this.speed, f = this.waves[0]; return f && 1 / f <= 5 * this.speed ? Math.ceil(w * f - 1e-9) / f : w; }
@@ -183,6 +199,9 @@ export class Simulation {
   }
 }
 
+/** ყველაფერი, რაც დროში იწერება: ოსცილოსკოპის არხები და სპექტრის ანალიზატორის შესავალი. */
+const listen = (p: Project): Channel[] => p.instruments.flatMap((q): Channel[] => (q.kind === 'scope' ? q.channels : q.kind === 'spectrum' ? [{ id: q.uuid, source: 'V', red: q.red, black: q.black }] : []));
+
 /** კონტაქტი, რომელზეც დენის მომჭერი ედება: ტრანზისტორზე კოლექტორი, სხვაგან პირველი ფეხი. */
 export function clampPin(part: Part): string {
   const pins = defOf(part.def).pins.map((q) => q.id);
@@ -195,7 +214,7 @@ export function measureResistance(p: Project, m: Meter): number | undefined {
   const only: Instrument[] = [{ ...m, mode: 'R' }];
   const { els, con } = build(p, { instruments: only, withoutSupply: true });
   if (con.netOfHole(m.red) === con.netOfHole(m.black)) return 0;
-  const c = new Circuit(); c.setElements(els);
+  const c = new Circuit(thermal((p.conditions ?? ideal).temp)); c.setElements(els);
   if (!c.operatingPoint()) return undefined;
   const a = els.find((e) => e.key === m.uuid)!, i = -c.current(m.uuid)[0], u = c.voltage(a.node.a) - c.voltage(a.node.b);
   const r = u / i;
@@ -205,6 +224,6 @@ export function measureResistance(p: Project, m: Meter): number | undefined {
 /** მუდმივი რეჟიმი ერთი გამოძახებით: ცნობარის გრაფიკებისთვის. */
 export function solveDC(p: Project) {
   const { els, con } = build(p, { instruments: p.instruments.filter((q) => q.kind !== 'meter' || q.mode !== 'R') });
-  const c = new Circuit(); c.setElements(els); c.operatingPoint();
+  const c = new Circuit(thermal((p.conditions ?? ideal).temp)); c.setElements(els); c.operatingPoint();
   return { part: (ref: string) => readPart(c, con, p.parts.find((q) => q.ref === ref)!), voltage: (red: string, black: string) => readVoltage(c, con, red, black)! };
 }
