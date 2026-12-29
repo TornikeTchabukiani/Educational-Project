@@ -15,10 +15,24 @@ export const looks: Record<'dawn' | 'day' | 'evening' | 'night', Look> = {
 };
 export const partOfDay = (h = new Date().getHours()): keyof typeof looks => (h >= 5 && h < 11 ? 'dawn' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 21 ? 'evening' : 'night');
 
+/** რობოტის სხეული ცალკე იწყობა: ერთი და იგივე მოდელი მაგიდის თავზეც დაფრინავს და ხალიჩაზეც დადის. */
+export interface Skin { shell: THREE.Material; body: THREE.Material; trim: THREE.Material; screen: THREE.Material; eye: THREE.Material; lamp: THREE.Material }
+export function body(m: Skin, box: THREE.Object3D, arm = 0.92) {
+  const head = new THREE.Group(), face = new THREE.Group(), antenna = new THREE.Group(), eyes: { o: THREE.Group; dot: THREE.Mesh; arc: THREE.Mesh }[] = [];
+  // თავი: მომრგვალებული ყუთის მსგავსი ელიფსოიდი და მუქი ეკრანი
+  const skull = mesh(ball(1), m.shell); skull.scale.set(1.16, 0.94, 0.9); const screen = mesh(ball(1), m.screen, 0, -0.02, 0.26); screen.scale.set(0.96, 0.66, 0.72); head.add(skull, screen);
+  for (const s of [-1, 1]) { const ear = mesh(cyl(0.3, 0.26, 32), m.body, s * 1.17, 0, 0); ear.rotation.z = Math.PI / 2; const cap = mesh(cyl(0.17, 0.1, 24), m.trim, s * 1.34, 0, 0); cap.rotation.z = Math.PI / 2; head.add(ear, cap); }
+  for (const s of [-1, 1]) { const o = new THREE.Group(), dot = new THREE.Mesh(capsule(0.115, 0.14), m.eye), arc = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 12, 24, Math.PI), m.eye); arc.visible = false; o.position.set(s * 0.34, 0.03, 0); o.add(dot, arc); face.add(o); eyes.push({ o, dot, arc }); }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.032, 10, 24, Math.PI), m.eye); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.2, 0); face.add(mouth); face.position.z = 0.95; head.add(face);
+  const lamp = new THREE.Mesh(ball(0.15), m.lamp); lamp.position.y = 0.52; antenna.add(mesh(cyl(0.035, 0.45, 12), m.body, 0, 0.22), lamp); antenna.position.y = 0.9; head.add(antenna); head.position.y = 0.55;
+  const belly = mesh(ball(0.62), m.body, 0, -0.86, 0); belly.scale.set(1, 1.02, 0.86); const button = mesh(cyl(0.15, 0.08, 28), m.trim, 0, -0.8, 0.53); button.rotation.x = Math.PI / 2 - 0.08;
+  const hands = [-1, 1].map((s) => { const h = mesh(ball(0.2), m.shell, s * arm, -0.85, 0.12); h.scale.set(0.85, 1.1, 0.85); return h; });
+  box.add(head, belly, button, ...hands); return { head, face, antenna, eyes, mouth, lamp, hands };
+}
 const capsule = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 8, 24);
 export class Bot {
   readonly scene = new THREE.Scene(); private camera = new THREE.OrthographicCamera(0, 1, 0, -1, -400, 400);
-  private box = new THREE.Group(); private head = new THREE.Group(); private face = new THREE.Group(); private hands: THREE.Mesh[] = []; private eyes: { o: THREE.Group; dot: THREE.Mesh; arc: THREE.Mesh }[] = []; private mouth: THREE.Mesh; private antenna = new THREE.Group(); private lamp: THREE.Mesh; private shade: THREE.Mesh;
+  private box = new THREE.Group(); private head: THREE.Group; private face: THREE.Group; private hands: THREE.Mesh[]; private eyes: { o: THREE.Group; dot: THREE.Mesh; arc: THREE.Mesh }[]; private mouth: THREE.Mesh; private antenna: THREE.Group; private lamp: THREE.Mesh; private shade: THREE.Mesh;
   private mats = { shell: std('#fff', 0.35), body: std('#fff', 0.4), trim: std('#fff', 0.35), screen: new THREE.MeshPhysicalMaterial({ roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.12 }), eye: new THREE.MeshBasicMaterial({ toneMapped: false }), lamp: new THREE.MeshBasicMaterial({ toneMapped: false }) };
   private sky = new THREE.HemisphereLight('#ffffff', '#8b98a0', 1.7); private sun = new THREE.DirectionalLight('#ffffff', 2.3);
   private t = Math.random() * 9; private wink = 2; private look = ''; private still = matchMedia('(prefers-reduced-motion: reduce)').matches; private turn = { x: 0, y: 0 }; private hop = 0; private open = 1; private tilt = 0;
@@ -26,17 +40,10 @@ export class Bot {
   /** საით იყურება: ეკრანის წერტილი. */ gaze?: [number, number];
 
   constructor() {
-    const m = this.mats, { head, face } = this; this.sun.position.set(-60, 120, 160); this.scene.add(this.sky, this.sun, this.box);
-    // თავი: მომრგვალებული ყუთის მსგავსი ელიფსოიდი და მუქი ეკრანი
-    const skull = mesh(ball(1), m.shell); skull.scale.set(1.16, 0.94, 0.9); const screen = mesh(ball(1), m.screen, 0, -0.02, 0.26); screen.scale.set(0.96, 0.66, 0.72); head.add(skull, screen);
-    for (const s of [-1, 1]) { const ear = mesh(cyl(0.3, 0.26, 32), m.body, s * 1.17, 0, 0); ear.rotation.z = Math.PI / 2; const cap = mesh(cyl(0.17, 0.1, 24), m.trim, s * 1.34, 0, 0); cap.rotation.z = Math.PI / 2; head.add(ear, cap); }
-    for (const s of [-1, 1]) { const o = new THREE.Group(), dot = new THREE.Mesh(capsule(0.115, 0.14), m.eye), arc = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 12, 24, Math.PI), m.eye); arc.visible = false; o.position.set(s * 0.34, 0.03, 0); o.add(dot, arc); face.add(o); this.eyes.push({ o, dot, arc }); }
-    this.mouth = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.032, 10, 24, Math.PI), m.eye); this.mouth.rotation.z = Math.PI; this.mouth.position.set(0, -0.2, 0); face.add(this.mouth); face.position.z = 0.95; head.add(face);
-    this.lamp = new THREE.Mesh(ball(0.15), m.lamp); this.lamp.position.y = 0.52; this.antenna.add(mesh(cyl(0.035, 0.45, 12), m.body, 0, 0.22), this.lamp); this.antenna.position.y = 0.9; head.add(this.antenna); head.position.y = 0.55;
-    const belly = mesh(ball(0.62), m.body, 0, -0.86, 0); belly.scale.set(1, 1.02, 0.86); const button = mesh(cyl(0.15, 0.08, 28), m.trim, 0, -0.8, 0.53); button.rotation.x = Math.PI / 2 - 0.08;
-    this.hands = [-1, 1].map((s) => { const h = mesh(ball(0.2), m.shell, s * 0.92, -0.85, 0.12); h.scale.set(0.85, 1.1, 0.85); return h; });
+    this.sun.position.set(-60, 120, 160); this.scene.add(this.sky, this.sun, this.box);
+    ({ head: this.head, face: this.face, antenna: this.antenna, eyes: this.eyes, mouth: this.mouth, lamp: this.lamp, hands: this.hands } = body(this.mats, this.box));
     this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32), new THREE.MeshBasicMaterial({ color: '#17231f', transparent: true, opacity: 0.16, depthWrite: false })); this.shade.scale.y = 0.24; this.shade.position.set(0, -1.78, -1);
-    this.box.add(this.shade, head, belly, button, ...this.hands); this.box.traverse((o) => { o.castShadow = o.receiveShadow = false; }); this.paint();
+    this.box.add(this.shade); this.box.traverse((o) => { o.castShadow = o.receiveShadow = false; }); this.paint();
   }
   private paint(part = partOfDay()) { if (this.look === part) return; this.look = part; const l = looks[part]; for (const k of ['shell', 'body', 'trim', 'screen', 'eye', 'lamp'] as const) this.mats[k].color.set(l[k]); this.sun.color.set(l.light); }
   /** ტესტისა და ესკიზისთვის: სხვა საათის ფერები. */

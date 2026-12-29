@@ -68,5 +68,11 @@ export const labs = {
     items: [{ def: 'reel', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
   lemon: { experiment: 'lemon', article: 'sources', text: 'ლიმონი ელექტროლიტია, ორი განსხვავებული ლითონი კი ელექტროდებია. ლითონების წყვილი შეცვალე და ძაბვა შეადარე. შემდეგ შუქდიოდი მიუერთე და გაარკვიე, მის ანთებას რამდენი ლიმონი სჭირდება.',
     items: [{ def: 'lemon', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  vdg: { experiment: 'vdg', article: 'machines', text: 'ღვედის სიჩქარე გაზარდე და გუმბათის ძაბვას დააკვირდი. ღრეჩო შეცვალე და შეადარე, რა ძაბვაზე ჩნდება ნაპერწკალი. ბოლოს ჰაერის ტენიანობაც გაზარდე.',
+    items: [{ def: 'vdg', x: 0, z: 0, p: { hair: 1 } }], controls: [{ k: 'rig', i: 0 }] },
+  wims: { experiment: 'wims', article: 'machines', text: 'სახელური აბრუნე და დააკვირდი, როგორ იზრდება დისკოების მუხტი თითქმის ნულიდან. შემდეგ ლეიდენის ქილები ჩართე და ნაპერწკლის ენერგია შეადარე.',
+    items: [{ def: 'wims', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
+  carpet: { experiment: 'carpet', article: 'safety', text: 'ხუთკუნჭულა ხალიჩაზე გაატარე და სახელურზე შეახებინე. შემდეგ დამამიწებელი სამაჯური გაუკეთე და იგივე გაიმეორე.',
+    items: [{ def: 'carpet', x: 0, z: 0 }], controls: [{ k: 'rig', i: 0 }] },
 } satisfies Record<string, LiveLabSpec>;
 export type LiveLabId = keyof typeof labs;

@@ -166,5 +166,18 @@ describe('დამოუკიდებელი ხელსაწყოებ
     act('supercon', 0, s); run('supercon', {}, 20, s); act('supercon', 2, s); act('supercon', 0, s); run('supercon', {}, 6, s); act('supercon', 2, s); run('supercon', {}, 2, s); expect(s.trap).toBe(1); expect(s.y).toBeCloseTo(0.8, 1); act('supercon', 3, s); run('supercon', {}, 2, s); expect(s.hang).toBeGreaterThan(1); act('supercon', 0, s); run('supercon', {}, 20, s); expect(s.place).toBe(0);
   });
   it('რბილი რკინა სამაგრებს უშვებს, ფოლადი კი რამდენიმეს იჭერს', () => { const s = run('emagnet', { core: 1, current: 3 }, 4); expect(s.n).toBeGreaterThan(15); expect(run('emagnet', { core: 1, current: 0 }, 2, s).n).toBe(0); const f = run('emagnet', { core: 2, current: 3 }, 4); expect(run('emagnet', { core: 2, current: 0 }, 3, f).n).toBeGreaterThanOrEqual(2); });
+  it('ვან დე გრააფი: გარღვევის ველი, ტენიანობა და მუხტის შენახვა', () => {
+    expect(R.sparkU(0.1, 2.5) / 0.1).toBeCloseTo(30, 0); expect(R.DOME.c).toBeCloseTo((0.05 / 8.9875e9) * 1e12, 1); expect(R.DOME.top).toBe(3e6 * 0.05 / 1000);
+    const dry = run('vdg', { speed: 100, d: 4 }, 6); expect(dry.n).toBeGreaterThan(1); expect(dry.last).toBeCloseTo(R.sparkU(4, 2.5), 5); expect(dry.most).toBeLessThanOrEqual(R.sparkU(4, 2.5) + 1);
+    const wet = run('vdg', { speed: 100, d: 4, humid: 80 }, 20); expect(wet.n).toBe(0); expect(wet.u).toBeCloseTo(0.35 * 0.5e3 * 10 ** -2, 1);
+  });
+  it('ვიმსჰერსტი: ქილები ძაბვას არ ცვლის, ენერგიასა და დროს კი C-ის პროპორციულად ზრდის', () => {
+    const a = run('wims', { turn: 2, gap: 2 }, 40), b = run('wims', { turn: 2, gap: 2, jars: 1 }, 40); expect(a.last).toBe(b.last); expect(b.big / a.big).toBeCloseTo(R.JAR.on / R.JAR.off, 5); expect(b.wait / a.wait).toBeGreaterThan(7); expect(b.wait / a.wait).toBeLessThan(10); expect(run('wims', { turn: 0 }, 5).n).toBe(0);
+  });
+  it('ხალიჩა: ნაბიჯები, ტენიანობა და სამაჯური', () => {
+    const walk = (p: Record<string, number>) => { const s = { ...R.rigs.carpet.init, phase: 1 }; return run('carpet', p, 15, s); }, few = walk({ steps: 4 }).u, many = walk({ steps: 30 }).u; expect(few).toBeGreaterThan(4); expect(many).toBeGreaterThan(few); expect(many).toBeLessThan(15); expect(walk({ steps: 10, humid: 70 }).u).toBeLessThan(1.5); expect(walk({ steps: 10, strap: 1 }).u).toBe(0); expect(R.sparkW(100, 6)).toBeCloseTo(1.8, 5);
+    const s = walk({ steps: 10 }); act('carpet', 1, s); run('carpet', { steps: 10 }, 5, s); expect(s.last).toBeGreaterThan(8); expect(s.u).toBe(0); expect(s.phase).toBe(0);
+    const z = { ...R.rigs.carpet.init, phase: 1 }, g = R.paramOf(R.rigs.carpet, { p: { steps: 2, strap: 1 } } as any); let last = true; while (z.phase) last = R.rigs.carpet.step(g, z, 0.05); expect(last, 'ბოლო კადრი უნდა დაიხატოს').toBe(true);
+  });
   it('წინაღობის, ჰოლის ძაბვისა და ლიმონის რიცხვები სწორია', () => { expect(R.wireR(3, 1, 0.3, 20)).toBeCloseTo(15.56, 1); expect(R.wireR(0, 1, 1, 200) / R.wireR(0, 1, 1, 20)).toBeCloseTo(1.702, 2); expect(R.hallU(0, 20, 300)).toBeCloseTo(-0.03745, 4); const c = (n: number) => R.cell(R.paramOf(R.rigs.lemon, { p: { a: 1, b: 3, count: n, load: 1 } })); expect(c(1).i).toBe(0); expect(c(2).i).toBeGreaterThan(2e-5); expect(c(3).i).toBeGreaterThan(c(2).i * 2); });
 });

@@ -12,7 +12,7 @@ export interface LabItem {
 }
 /** დაფიქსირებული წერტილი პოტენციალით, კილოვოლტებში. */
 export interface Mark { x: number; z: number; v: number }
-export type RowKind = 'balance' | 'sensor' | 'hall' | 'coil' | 'beam' | 'millikan' | 'pipe' | 'plates' | 'dynamo' | 'trafo' | 'lift' | 'hallu' | 'wirer';
+export type RowKind = 'balance' | 'sensor' | 'hall' | 'coil' | 'beam' | 'millikan' | 'pipe' | 'plates' | 'dynamo' | 'trafo' | 'lift' | 'hallu' | 'wirer' | 'gapu' | 'jar' | 'walk';
 export interface Row { kind: RowKind; values: number[] }
 export interface Layers { signs: boolean; forces: boolean; lines: boolean; levels: boolean; map: boolean; /** მაგნიტური ველის წირები და რკინის ნაქლიბი. */ blines: boolean; filings: boolean; /** რამდენი ველის წირი გამოდის უდიდესი მუხტიდან. */ density: number; /** პოტენციალის ფერის სიმკვეთრე, 0-დან 1-მდე. */ strength: number }
 export interface LabProject { format: 'gonieri-lab'; version: 1; uuid: string; title: string; experiment?: string; items: LabItem[]; marks: Mark[]; rows: Row[]; layers: Layers }

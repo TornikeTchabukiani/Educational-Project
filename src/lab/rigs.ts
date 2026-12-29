@@ -2,7 +2,7 @@ import type { LabParam } from './items';
 import type { LabItem, Row } from './types';
 
 /* დამოუკიდებელი ხელსაწყოები: თითოეულს თავისი პარამეტრები, მდგომარეობა და ჩვენება აქვს და მაგიდის სხვა საგნებთან არ ურთიერთქმედებს. */
-export type RigDef = 'frame' | 'trafo' | 'emagnet' | 'supercon' | 'loop' | 'hallplate' | 'gas' | 'hertz' | 'reel' | 'lemon';
+export type RigDef = 'frame' | 'trafo' | 'emagnet' | 'supercon' | 'loop' | 'hallplate' | 'gas' | 'hertz' | 'reel' | 'lemon' | 'vdg' | 'wims' | 'carpet';
 export interface RigState { [k: string]: number }
 type P = (key: string) => number;
 export interface Act { text: (p: P, s: RigState) => string; off?: (p: P, s: RigState) => boolean; /** აბრუნებს პარამეტრებს, რომლებიც უნდა შეიცვალოს. */ run: (p: P, s: RigState) => Record<string, number> | void }
@@ -43,7 +43,59 @@ export const clipsOf = (b: number) => Math.min(30, Math.floor(1000 * b * b));
 /** ელექტრული ველი მიმღებთან, საწყისთან შედარებით: პოლარიზაცია, მანძილი, ეკრანი და მიმღების აწყობა რეზონანსში. */
 export const waveAt = (angle: number, dist: number, sheet: number, size: number) => (sheet ? 0.02 : 1) * Math.abs(Math.cos((angle * Math.PI) / 180)) / dist / Math.sqrt(1 + ((size - 100) / 12) ** 2);
 
+/** გამრღვევი ძაბვა ორ ბურთულას შორის, kV. d: ღრეჩო, r: ბურთულის რადიუსი, cm. ჰაერის გარღვევის ველი 30 kV/cm-ია, ღრეჩოს ზრდისას კი ველი ბურთულებთან გროვდება. */
+export const sparkU = (d: number, r: number) => (30 * d) / (1 + (0.25 * d) / r);
+/** ვან დე გრააფის გუმბათი: რადიუსი 5 cm, ტევადობა pF-ში, ღვედის უდიდესი დენი µA-ში. */
+export const DOME = { r: 5, c: 5.56, i: 0.35, top: 150 };
+/** გაჟონვის წინაღობა TΩ-ში: ტენიან ჰაერში სადგამის ზედაპირი დენს ატარებს. */
+const domeLeak = (h: number) => 0.5 * 10 ** (-(h - 20) / 30);
+export const JAR = { off: 6, on: 50 };
+/** ხალიჩაზე სიარულისას მისაღწევი უდიდესი ძაბვა, kV, და სხეულის ტევადობა, pF. */
+export const walkTop = (h: number) => 15 * 10 ** (-(h - 20) / 45);
+export const BODY = 100;
+/** ენერგია mJ-ში, როცა C pF-შია, U კი kV-ში. */
+export const sparkW = (c: number, u: number) => (c * u * u) / 2000;
+
 export const rigs: Record<RigDef, Rig> = {
+  vdg: {
+    size: 15, tall: 32, look: [15, 14, 74], init: { u: 0, n: 0, last: 0, at: 0, flash: 0, belt: 0, most: 0 },
+    params: [{ key: 'speed', name: 'ღვედის სიჩქარე', unit: '%', min: 0, max: 100, step: 10, def: 0 }, { key: 'd', name: 'ღრეჩო გუმბათსა და ბურთულას შორის', unit: ' cm', min: 0.5, max: 8, step: 0.5, def: 4, digits: 1 }, { key: 'humid', name: 'ჰაერის ტენიანობა', unit: '%', min: 20, max: 80, step: 5, def: 20 }, pick('hair', 'თმის ბღუჯა გუმბათზე', [[0, 'არ დევს'], [1, 'დევს']])],
+    step: (p, s, dt) => {
+      const v = p('speed') / 100, d = p('d'), R = domeLeak(p('humid')); if (d !== s.at) { s.at = d; s.n = 0; } s.belt += dt * v * 9; s.flash = Math.max(0, s.flash - dt); let left = Math.min(dt, 0.1);
+      while (left > 1e-9) { const h = Math.min(0.01, left); left -= h; s.u = Math.min(DOME.top, Math.max(0, s.u + ((DOME.i * v - s.u / R / 1000) / DOME.c) * 1000 * h)); if (s.u >= sparkU(d, 2.5)) { s.last = sparkU(d, 2.5); s.u = 0; s.n++; s.flash = 0.22; } } s.most = Math.max(s.most, s.u); return v > 0 || s.u > 0.05 || s.flash > 0;
+    },
+    caption: (_, s) => `U = ${n(s.u, 0)} kV`,
+    reads: (p, s) => [['გუმბათის ძაბვა', `${n(s.u, 0)} kV`], ['მუხტი', `${n((DOME.c * s.u) / 1000, 2)} µC`], ['ველი გუმბათთან', `${n(s.u / DOME.r / 10, 2)} MV/m`], ['ბოლო ნაპერწკალი', s.n ? `${n(s.last, 0)} kV, ${n(sparkW(DOME.c, s.last), 1)} mJ` : 'ამ ღრეჩოზე ჯერ არ ყოფილა'], ...(s.u > 0 && p('speed') === 0 ? [['მდგომარეობა', 'მუხტი ნელა იკარგება'] as [string, string]] : [])],
+    acts: [{ text: () => 'გუმბათის განმუხტვა', off: (_, s) => s.u < 0.5, run: (_, s) => { s.u = 0; } }],
+    row: (p, s) => (s.n && s.at === p('d') ? { kind: 'gapu', values: [p('d'), Number(s.last.toFixed(1)), Number(sparkW(DOME.c, s.last).toFixed(1))] } : undefined),
+  },
+  wims: {
+    size: 14, tall: 25, look: [12, 18, 60], init: { a: 0, q: 0.02, u: 0, n: 0, last: 0, c: 0, gap: 0, flash: 0, wait: 0, time: 0, big: 0 },
+    params: [{ key: 'turn', name: 'სახელურის ბრუნვა', unit: ' ბრუნი/წმ', min: 0, max: 3, step: 0.5, def: 0, digits: 1 }, { key: 'gap', name: 'ღრეჩო ბურთულებს შორის', unit: ' cm', min: 1, max: 5, step: 0.5, def: 2, digits: 1 }, pick('jars', 'ლეიდენის ქილები', [[0, 'გამორთულია'], [1, 'ჩართულია']])],
+    step: (p, s, dt) => {
+      const f = p('turn'), C = p('jars') ? JAR.on : JAR.off, top = sparkU(p('gap'), 1); if (s.c !== C || s.gap !== p('gap')) { if (s.c !== C) s.u = 0; s.c = C; s.gap = p('gap'); s.n = 0; s.wait = 0; s.time = 0; } s.a += dt * f * 2 * Math.PI; s.flash = Math.max(0, s.flash - dt); let left = Math.min(dt, 0.1);
+      while (left > 1e-9) { const h = Math.min(0.004, left); left -= h; s.time += h; s.q = Math.max(0.02, Math.min(1, s.q + (1.3 * f * s.q * (1 - s.q) - 0.04 * s.q) * h)); s.u = Math.max(0, s.u + ((2.5 * f * s.q - s.u / 60) / C) * 1000 * h); if (s.u >= top) { s.last = top; s.u = 0; s.n++; s.flash = 0.16; s.wait = s.time; s.time = 0; s.big = Math.max(s.big, sparkW(C, top)); } } return f > 0 || s.u > 0.05 || s.flash > 0 || s.q > 0.021;
+    },
+    caption: (_, s) => `U = ${n(s.u, 0)} kV`,
+    reads: (p, s) => [['ძაბვა ბურთულებს შორის', `${n(s.u, 0)} kV`], ['დისკოების დამუხტვა', `${n(s.q * 100, 0)}%`], ['სისტემის ტევადობა', `${p('jars') ? JAR.on : JAR.off} pF`], ['ბოლო ნაპერწკალი', s.n ? `${n(s.last, 0)} kV, ${n(sparkW(s.c, s.last), 1)} mJ` : 'ჯერ არ ყოფილა'], ['დრო ორ ნაპერწკალს შორის', s.n > 1 ? `${n(s.wait, 2)} s` : '–']],
+    acts: [{ text: () => 'ბურთულების შეხება და განმუხტვა', off: (_, s) => s.u < 0.5, run: (_, s) => { s.u = 0; } }],
+    row: (p, s) => (s.n && s.gap === p('gap') ? { kind: 'jar', values: [Number(s.last.toFixed(1)), Number(sparkW(s.c, s.last).toPrecision(3)), s.c] } : undefined),
+  },
+  carpet: {
+    size: 18, tall: 17, look: [7, 16, 50], init: { x: -10, k: 0, u: 0, phase: 0, t: 0, flash: 0, n: 0, last: 0, touched: 0, dir: 1, strap: 0 },
+    params: [{ key: 'steps', name: 'ნაბიჯების რაოდენობა', min: 2, max: 30, step: 1, def: 10 }, { key: 'humid', name: 'ჰაერის ტენიანობა', unit: '%', min: 20, max: 80, step: 5, def: 20 }, pick('strap', 'დამამიწებელი სამაჯური, 1 MΩ', [[0, 'არ უკეთია'], [1, 'უკეთია']])],
+    step: (p, s, dt) => {
+      const h = p('humid'), strap = p('strap') === 1, busy = s.phase > 0 || s.flash > 0; if (s.strap !== p('strap')) { s.strap = p('strap'); s.touched = 0; } s.flash = Math.max(0, s.flash - dt); if (strap) s.u = 0; else s.u *= Math.exp(-dt / (200 * 10 ** (-(h - 20) / 30)));
+      if (s.phase === 1) { s.t += dt; const was = s.k; while (s.t >= 0.3 && s.k < p('steps')) { s.t -= 0.3; s.k++; if (!strap) s.u += (walkTop(h) - s.u) * (1 - Math.exp(-1 / 7)); } if (s.k !== was || s.k < p('steps')) { s.x += s.dir * dt * 7; if (s.x > -3) { s.x = -3; s.dir = -1; } if (s.x < -11) { s.x = -11; s.dir = 1; } } if (s.k >= p('steps')) { s.phase = 0; s.t = 0; s.dir = 1; } }
+      else if (s.phase === 2) { s.x = Math.min(TOUCH, s.x + dt * 9); if (s.x >= TOUCH) { s.touched++; if (s.u >= 1) { s.last = s.u; s.flash = 0.35; s.n++; } else s.last = 0; s.u = 0; s.phase = 3; s.t = 0; } }
+      else if (s.phase === 3) { s.t += dt; if (s.t > 0.7) { s.x = Math.max(-7, s.x - dt * 9); if (s.x <= -7) { s.phase = 0; s.t = 0; s.k = 0; } } }
+      return /* ბოლო კადრიც უნდა დაიხატოს, თორემ ღილაკი გამორთული დარჩება */ busy || s.phase > 0 || s.u > 0.02;
+    },
+    caption: (_, s) => `U = ${n(s.u, 1)} kV`,
+    reads: (_, s) => [['ხუთკუნჭულას ძაბვა', `${n(s.u, 1)} kV`], ['მუხტი', `${n((BODY * s.u) / 1000, 2)} µC`], ['დაგროვილი ენერგია', `${n(sparkW(BODY, s.u), 2)} mJ`], ['ბოლო შეხება', !s.touched ? 'ჯერ არ ყოფილა' : s.last ? `ნაპერწკალი, ${n(sparkW(BODY, s.last), 1)} mJ` : 'ნაპერწკალი არ გაჩენილა']],
+    acts: [{ text: (p, s) => (s.phase === 1 ? `ნაბიჯი ${s.k}/${p('steps')}` : 'ხალიჩაზე სიარული'), off: (_, s) => !!s.phase, run: (_, s) => { s.phase = 1; s.k = 0; s.t = 0; s.u = 0; } }, { text: () => 'სახელურზე შეხება', off: (_, s) => !!s.phase, run: (_, s) => { s.phase = 2; } }],
+    row: (p, s) => (!s.phase && s.k === p('steps') ? { kind: 'walk', values: [s.k, Number(s.u.toFixed(1)), p('humid') + (p('strap') ? 100 : 0)] } : undefined),
+  },
   frame: {
     size: 12, tall: 17, look: [8, 34, 52], init: { phi: 1.05, w: 0, turns: 0, still: 0 },
     params: [pick('mode', 'როგორ მუშაობს', [[0, 'ძრავა'], [1, 'გენერატორი']]), pick('ring', 'კოლექტორი', [[1, 'აქვს'], [2, 'არ აქვს']], 1), { key: 'current', name: 'ჩარჩოს დენი', unit: ' A', min: -3, max: 3, step: 0.1, def: 0, digits: 1, sign: true, when: (p) => p('mode') === 0 }, { key: 'speed', name: 'ბრუნვის სიხშირე', unit: ' Hz', min: 0, max: 5, step: 0.5, def: 0, digits: 1, when: (p) => p('mode') === 1 }, { key: 'b', name: 'მაგნიტების ველი', unit: ' mT', min: 50, max: 300, step: 10, def: 200 }],
@@ -147,6 +199,8 @@ export const rigs: Record<RigDef, Rig> = {
 /** ტრანსფორმაციის კოეფიციენტი ნაკადის დანაკარგით: ჰაერში ნაკადის მცირე ნაწილი აღწევს მეორე კოჭამდე. */
 const tie = (p: P) => (p('n2') / 200) * (p('core') ? 0.12 : 0.98);
 export const radii = [3, 5, 12];
+/** სად ჩერდება ხუთკუნჭულა სახელურთან შეხებისას, cm. */
+export const TOUCH = 3.2;
 /** ორი სადენის ველი, µT; ადგილი სანტიმეტრებში, დენი ჩვენკენ დადებითია. */
 export const pairB = (i1: number, i2: number, x: number, y: number): [number, number] => { const f = (i: number, x0: number): [number, number] => { const d = Math.max(0.09, (x - x0) ** 2 + y * y); return [(-20 * i * y) / d, (20 * i * (x - x0)) / d]; }, a = f(i1, 0), b = f(i2, PAIR); return [a[0] + b[0], a[1] + b[1]]; };
 const micro = (u: number) => (Math.abs(u) < 1e-6 ? (u ? `${n(u * 1e9, 2)} nV` : '0 mV') : `${n(u * 1000, 1)} mV`);
