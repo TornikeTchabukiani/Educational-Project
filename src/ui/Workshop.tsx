@@ -39,9 +39,9 @@ function withVia(p: Project, id: string, pin: string | undefined, via: Point[]):
 }
 const flat = (h: string): Point => { const q = holeOf(h); return [q.x, q.z]; };
 const levels: Record<Level, [name: string, text: string]> = {
-  child: ['ბავშვი', 'ძირითადი კომპონენტები, მარტივი ახსნები, მხოლოდ მთავარი პარამეტრები და მულტიმეტრი.'],
-  hobby: ['მოყვარული', 'ყველა კომპონენტი, დასაშვები ზღვრები და დატვირთვა, ოსცილოსკოპი, SPICE, KiCad.'],
-  pro: ['პროფესიონალი', 'დამატებით: მოდელის პარამეტრები (β, ESR, γ და სხვა), მათი წყარო და შეზღუდვები.'],
+  child: ['საწყისი', 'ძირითადი კომპონენტები, მარტივი ახსნები, მხოლოდ მთავარი პარამეტრები და მულტიმეტრი.'],
+  hobby: ['საშუალო', 'ყველა კომპონენტი, დასაშვები ზღვრები და დატვირთვა, ოსცილოსკოპი, SPICE, KiCad.'],
+  pro: ['მაღალი', 'დამატებით: მოდელის პარამეტრები (β, ESR, γ და სხვა), მათი წყარო და შეზღუდვები.'],
 };
 const remember = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* არ არის აუცილებელი */ } return null; };
 const groups = ['წყაროები', 'პასიური', 'ნახევარგამტარი', 'მიკროსქემები', ...chipGroups, 'ბგერა', 'მართვა'];
@@ -97,7 +97,7 @@ export function Workshop() {
   useEffect(() => { scene.current?.setProject(project); scene.current?.select(selected); }, [project, selected]);
   const drawn = sheetOf(project), known = useMemo(() => new Set([...project.parts, ...project.jumpers, ...project.instruments, ...drawn.wires, ...drawn.grounds, ...drawn.labels].map((q) => q.uuid)), [project]);
   useEffect(() => { if (chosen.some((id) => !known.has(id))) choose(chosen.filter((id) => known.has(id))); }, [chosen, known]);
-  // დონის შეცვლა ხედსაც ცვლის: ბავშვის დონეზე მხოლოდ დაფაა ნაჩვენები, სანამ სქემას თავად არ გახსნის
+  // დონის შეცვლა ხედსაც ცვლის: საწყის დონეზე მხოლოდ დაფაა ნაჩვენები, სანამ სქემას თავად არ გახსნის
   const firstLevel = useRef(level);
   useEffect(() => { if (firstLevel.current === level) return; firstLevel.current = level; if (level === 'child') { setSpice(false); showPane('board'); } else if (innerWidth > 720) showPane('both'); }, [level]);
   useEffect(() => { if (pane === 'sheet') activate('schematic'); else if (pane === 'board') activate('board'); }, [project.uuid]);
@@ -374,9 +374,11 @@ export function Workshop() {
   };
   const open = async (f?: File) => { if (!f) return; try { if (f.size > 2e6) throw new Error('ფაილი ძალიან დიდია.'); store.edit(parseProject(await f.text())); store.origin(); setSelected(undefined); setMessage(''); } catch (e) { setMessage((e as Error).message); } };
   const kicad = () => {
-    const files = toKicad(project, 'circuit');
+    // KiCad სქემას ხსნის და არა დაფას, ამიტომ დაუხაზავი სქემა არ გადის
+    if (!project.parts.some((q) => q.sch)) return setMessage('სქემა ცარიელია, ამიტომ KiCad-ის ფაილი არ შეიქმნა. ჯერ სქემა დახაზეთ და შემდეგ სცადეთ.');
+    const files = toKicad(project, 'circuit'), missing = project.parts.filter((q) => !q.sch).map((q) => q.ref);
     save('circuit-kicad.zip', zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [`circuit/${k}`, strToU8(v)]))) as BlobPart, 'application/zip');
-    setMessage('KiCad-ის პროექტი ჩამოიტვირთა. საქაღალდე ZIP არქივიდან ამოიღეთ და ფაილი circuit.kicad_pro გახსენით.');
+    setMessage(`KiCad-ის პროექტი ჩამოიტვირთა. საქაღალდე ZIP არქივიდან ამოიღეთ და ფაილი circuit.kicad_pro გახსენით.${missing.length ? ` სქემაზე არ არის და ფაილშიც ვერ მოხვდა: ${missing.join(', ')}.` : ''}`);
   };
   /** შუპის ან მომჭერის დადება სქემაზე. */
   const aimSheet = (at?: string, item?: string) => {
@@ -425,7 +427,7 @@ export function Workshop() {
         <span className="edit files">
           <input className="title" aria-label="წრედის სახელი" value={project.title} maxLength={80} onChange={(e) => store.edit({ ...project, title: e.target.value }, false)} />
           <button disabled={running} onClick={() => { store.edit(emptyProject()); store.origin(); setSelected(undefined); }}>ახალი</button><button disabled={running} onClick={() => file.current!.click()}>გახსნა</button>
-          <button onClick={() => save(`${fileName(project.title)}.json`, JSON.stringify(project, null, 2), 'application/json')}>შენახვა</button>{level !== 'child' && <button disabled={!project.parts.length} onClick={kicad}>KiCad</button>}
+          <button onClick={() => save(`${fileName(project.title)}.json`, JSON.stringify(project, null, 2), 'application/json')}>შენახვა</button>{level !== 'child' && <button onClick={kicad}>KiCad</button>}
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
         </span>
       </div>

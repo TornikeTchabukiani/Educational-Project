@@ -31,7 +31,7 @@ export function display(m: Meter, project: Project, snap?: Snapshot): string {
   return v === undefined ? '– – –' : eng(Math.abs(v) < (k === 'V' ? 1e-4 : 1e-7) ? 0 : v, units[k]);
 }
 
-interface Common { project: Project; /** სქემა აქტიურია: შუპები სქემის წერტილებს ეხება. */ sheet?: boolean; view: Project; name(at?: string): string | undefined; /** ხელსაწყოს სიმბოლოს დადება სქემაზე. */ draw(id?: string): void; snap?: Snapshot; speed: number; aim?: Aim; setAim(a?: Aim): void; change(q: Instrument): void; /** პროფესიონალის დონე. */ pro?: boolean }
+interface Common { project: Project; /** სქემა აქტიურია: შუპები სქემის წერტილებს ეხება. */ sheet?: boolean; view: Project; name(at?: string): string | undefined; /** ხელსაწყოს სიმბოლოს დადება სქემაზე. */ draw(id?: string): void; snap?: Snapshot; speed: number; aim?: Aim; setAim(a?: Aim): void; change(q: Instrument): void; /** მაღალი დონე. */ pro?: boolean }
 
 function Probes({ red, black, on, aim, active }: { red?: string; black?: string; on: string; aim(side: 'red' | 'black'): void; active?: string }) {
   return <div className="probes">{(['red', 'black'] as const).map((s) => { const h = s === 'red' ? red : black; return <button key={s} className={`probe ${s}`} aria-pressed={active === s} onClick={() => aim(s)}>{on}{s === 'red' ? 'წითელი' : 'შავი'}<b>{h ?? 'დასადები'}</b></button>; })}</div>;

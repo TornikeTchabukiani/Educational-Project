@@ -37,7 +37,7 @@ function symbol(d: ComponentDef, prefix: string): string {
 
 type Placed = Part & { sch: Pose };
 
-/** დაფიდან აწყობილ წრედს სქემა ჯერ არ აქვს: კომპონენტებს ბადეზე ვალაგებთ, კონტაქტებს კი კვანძის სახელს ვაწერთ. */
+/** მზა მაგალითები სქემის გარეშეა ჩაწერილი (საიტიდან ცარიელი სქემა არ გადის): კომპონენტებს ბადეზე ვალაგებთ, კონტაქტებს კი კვანძის სახელს ვაწერთ. */
 function autoLayout(p: Project): { parts: Placed[]; nets: Net[] } {
   const box = p.parts.some((q) => defOf(q.def).box), COLUMNS = 6, GAP = 15, ROW = box ? 24 : 15;
   // ამპერმეტრი აქაც სადენით იცვლება, თორემ მისი მოხსნის შემდეგ წრედი გაწყვეტილი დარჩებოდა
@@ -68,7 +68,7 @@ const outward: Record<PinDef['dir'], [number, string]> = { 270: [90, 'left botto
 
 /** პროექტი → KiCad-ის საქაღალდის ფაილები. */
 export function toKicad(p: Project, name: string): Record<string, string> {
-  const drawn = p.source === 'schematic' && p.parts.some((q) => q.sch) ? drawnLayout(p) : undefined, auto = drawn ? undefined : autoLayout(p), parts = drawn?.parts ?? auto!.parts;
+  const drawn = p.parts.some((q) => q.sch) ? drawnLayout(p) : undefined, auto = drawn ? undefined : autoLayout(p), parts = drawn?.parts ?? auto!.parts;
   const defs = [...new Set(parts.map((x) => x.def))].map(defOf), mm = (v: number) => round(v * STEP);
   const id = (s: string) => q(stableUuid(p.uuid + s));
   const instance = (ref: string) => `(instances (project ${q(name)} (path ${q(`/${p.uuid}`)} (reference ${q(ref)}) (unit 1))))`;
