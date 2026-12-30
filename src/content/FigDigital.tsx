@@ -1,5 +1,6 @@
 import { Figure, ink, rnd, type Pen } from '../ui/Figure';
 import { eng } from '../model/library';
+import { body } from './FigLogic';
 
 const bits = (v: number, n = 4) => Array.from({ length: n }, (_, i) => (v >> i) & 1);
 /** ციფრული სიგნალი: at(k) ბიტია k-ურ მონაკვეთში; off მონაკვეთების მცოცავი წანაცვლებაა. */
@@ -15,7 +16,7 @@ export const GateFig = () => <Figure h={270} label="ლოგიკური ე
   draw={(p, t, v) => {
     const g = Math.round(v.g), A = (k: number) => (k >> 1) & 1, B = (k: number) => k & 1, off = t * 0.8, now = Math.floor(off + 6), a = A(now), b = B(now), y = gateOut(g, a, b);
     wave(p, 'A', 50, A, off, ink.plus, 60, 400); wave(p, 'B', 125, B, off, ink.minus, 60, 400); wave(p, 'Y', 215, (k) => gateOut(g, A(k), B(k)), off, ink.green, 60, 400); p.line(230, 10, 230, 232, { color: ink.orange, w: 2, dash: [5, 5] });
-    lamp(p, 460, 80, !!a, 'A'); lamp(p, 460, 165, !!b, 'B', ink.minus); p.rect(505, 82, 74, 82, ink.pale, ink.text); p.text(['&', '≥1', '&', '≥1', '=1'][g], 542, 123, { size: 25, bold: true, color: ink.text }); if (g === 2 || g === 3) p.ring(585, 123, 6, 6, { w: 2.5 }); p.line(473, 80, 490, 80); p.line(490, 80, 490, 102); p.line(490, 102, 505, 102); p.line(473, 165, 490, 165); p.line(490, 165, 490, 145); p.line(490, 145, 505, 145); p.line(g === 2 || g === 3 ? 591 : 579, 123, 604, 123); lamp(p, 617, 123, !!y, 'Y', ink.green);
+    lamp(p, 460, 80, !!a, 'A'); lamp(p, 460, 165, !!b, 'B', ink.minus); body(p, [0, 1, 3, 4, 5][g], 505, 98); for (const [q, r] of [[80, 110], [165, 136]]) p.line(473, q, 482, r, { w: 2.6 }); p.line(597, 123, 604, 123, { w: 2.6 }); lamp(p, 617, 123, !!y, 'Y', ink.green);
   }} note={(v) => ['გამოსავალზე 1 მხოლოდ მაშინ ჩნდება, როდესაც A-ზეც და B-ზეც 1-ია.', 'გამოსავალზე 1 ჩნდება, თუ ერთ-ერთ შესავალზე მაინც 1-ია.', '„და“ ელემენტის საპირისპირო პასუხი: გამოსავალზე 0 მხოლოდ ორი ერთიანის დროს ჩნდება.', '„ან“ ელემენტის საპირისპირო პასუხი: გამოსავალზე 1 მხოლოდ ორი ნულის დროს ჩნდება.', 'გამოსავალზე 1 მაშინ ჩნდება, როდესაც შესავლები ერთმანეთისგან განსხვავდება.'][Math.round(v.g)]} />;
 
 export const BusFig = () => <Figure h={250} label="ორი ბუფერი საერთო სადენზე" knobs={[{ key: 'm', label: 'რომელია ჩართული', min: 0, max: 3, def: 0, options: ['პირველი', 'მეორე', 'არცერთი', 'ორივე'] }]}

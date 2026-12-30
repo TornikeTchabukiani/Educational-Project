@@ -4,7 +4,7 @@ import { chapters } from './chapters';
 import { missing, terms } from './terms';
 
 /** თავები, სადაც ლოგიკური ჯაჭვი უკვე დაცულია. ახალი თავის გადაწერის შემდეგ ეს რიცხვი იზრდება. */
-const CHECKED = 7;
+const CHECKED = 8;
 export interface Read { text: string; links: string[] }
 export interface ReadPage extends Read { id: string; chapter: number }
 function read(n: ReactNode): Read {

@@ -441,7 +441,7 @@ const shock = (p: Params): Result => {
 export const SafetyAnalysis = () => <Analysis title="ანალიზი: რამდენი დრო აქვს დამცავ მოწყობილობას?" intro="ძაბვა ან დამატებითი წინაღობა შეცვალე. წითელი მრუდი იმ დენს აჩვენებს, რომელიც მოცემულ დროში გულის რიტმს შეიძლება ურევდეს. ეს სტატისტიკური შეფასებაა და უსაფრთხოების გარანტია არ არის." params={[P('u', 'ძაბვა U', 'V', 220, 1, 1000), P('x', 'დამატებითი წინაღობა', 'Ω', 0, 0, 1e7)]} compute={shock} />;
 
 export const analyses: Record<string, (() => ReactElement) | undefined> = {
-  force: more.ForceAnalysis, ferro: more.LoopAnalysis, earthfield: more.EarthAnalysis, motional: more.RailAnalysis, eddy: more.SheetAnalysis, transformer: more.LineAnalysis, motors: more.MotorAnalysis, emwave: more.WaveAnalysis,
+  families: more.GatePowerAnalysis, force: more.ForceAnalysis, ferro: more.LoopAnalysis, earthfield: more.EarthAnalysis, motional: more.RailAnalysis, eddy: more.SheetAnalysis, transformer: more.LineAnalysis, motors: more.MotorAnalysis, emwave: more.WaveAnalysis,
   lamp: more.LampAnalysis, liquids: more.BathAnalysis, plasma: more.PaschenAnalysis, vacuum: more.ValveAnalysis, thermo: more.CoupleAnalysis, piezo: more.PiezoAnalysis,
   points: PointsAnalysis, machines: MachineAnalysis, safety: SafetyAnalysis,
   coulomb: CoulombAnalysis, gauss: GaussAnalysis, work: WorkAnalysis, potential: PotentialAnalysis, kirchhoff: KirchhoffAnalysis, voltage: BatteryAnalysis, current: DriftAnalysis, resistance: WireAnalysis, ohm: OhmAnalysis,
