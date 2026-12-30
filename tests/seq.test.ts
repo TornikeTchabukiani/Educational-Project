@@ -22,6 +22,19 @@ describe('ლაჩი და ვიბრაცია', () => {
   });
   it('დაყენებისა და დაყოვნების დრო', () => expect([-40, -20, -10, 0, 3, 20].map(captured)).toEqual([1, 1, undefined, undefined, 0, 0]));
 });
+describe('შუქდიოდების რიგი', () => {
+  const push = (s: Simulation, p: Project, c: Record<string, number>, ref: string) => { s.update(with_(p, { ...c, [ref]: 1 })); wait(s, 60); s.update(with_(p, c)); wait(s, 60); }, calm = (p: Project): Project => ({ ...p, parts: p.parts.map((q) => (q.def === 'button' ? { ...q, params: { ...q.params, bounce: 0 } } : q)) });
+  const one = (n: number, k: number) => Array.from({ length: n }, (_, i) => +(i === k));
+  it('წანაცვლების რეგისტრში ერთი ბიტი რვავე შუქდიოდს გაივლის', () => { const p = calm(circuits.registers), s = new Simulation(p); wait(s, 20); push(s, p, { SW1: 1 }, 'SW2'); for (let k = 0; k < 9; k++) { expect(leds(s, p)).toEqual(one(8, k)); push(s, p, {}, 'SW2'); } whole(s, p); });
+  it('QH შესავალთან შეერთებული: ბიტი წრეზე მოძრაობს', () => {
+    const p = calm(circuits.registers), ring: Project = { ...p, jumpers: p.jumpers.map((j) => (j.from === 'b4' ? { ...j, from: 'c47', to: 'b10' } : j)) }, s = new Simulation(p); wait(s, 20); push(s, p, { SW1: 1 }, 'SW2'); s.update(ring); wait(s, 20);
+    for (let k = 0; k < 10; k++) { expect(leds(s, ring)).toEqual(one(8, k % 8)); push(s, ring, {}, 'SW2'); }
+  });
+  it('მორბენალი სინათლე და დეკოდერი', () => {
+    const p = calm(circuits.runner), s = new Simulation(p); wait(s, 20); for (let k = 0; k < 6; k++) { expect(leds(s, p)).toEqual(one(4, k % 4)); push(s, p, {}, 'SW1'); } whole(s, p);
+    for (let m = 0; m < 4; m++) { const q = with_(circuits.decoders, { SW1: m & 1, SW2: m >> 1 }), t = new Simulation(q); wait(t, 20); expect(leds(t, q)).toEqual(one(4, m)); }
+  });
+});
 describe('მთვლელები', () => {
   it('წრიული და ჯონსონის', () => { const all = (n: number, j: boolean) => new Set(Array.from({ length: 24 }, (_, k) => ringState(k, j).join(''))).size === n; expect(all(4, false)).toBe(true); expect(all(8, true)).toBe(true); });
   it('ყალბი რიცხვები 7-სა და 8-ს შორის', () => { expect([0, 20, 40, 60, 80].map((t) => rippleStep(t, false))).toEqual([7, 6, 4, 0, 8]); expect([0, 19, 20, 80].map((t) => rippleStep(t, true))).toEqual([7, 7, 8, 8]); });
