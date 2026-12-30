@@ -1,7 +1,7 @@
 import { closest, fieldAt, forceOn, isInsulator, isMetal, K, local, restAngle, settle, shapes, solve, stepArm, type Angles, type Arm, type Shape } from './physics';
 import { fallTime, floatDrops, newDroplet, type Droplet } from './devices';
 import { flux, magnetics, par, slide, withEarth, type Magnetics } from './magnet';
-import { kits, working } from './kit';
+import { kits, seated, setupOf, working } from './kit';
 import { isRig, paramOf, rigs, type RigState } from './rigs';
 import { SIZE as S, TABLE, type LabItem } from './types';
 
@@ -98,8 +98,8 @@ function magnetism(start: LabItem[], m: Motion, dt: number, held?: string): { it
       for (let i = 0; i < k; i++) { const off = to - (n.angle * Math.PI) / 180; n.speed = (n.speed + 9e5 * b * Math.sin(off) * h) / (1 + 3.5 * h); n.angle += ((n.speed * h) * 180) / Math.PI; } if (Math.abs(n.speed) > 0.01 || Math.abs(Math.sin(to - (n.angle * Math.PI) / 180)) > 0.01) moving = true;
     } else if (q.def === 'coil') {
       const c = (m.coils[q.uuid] ??= { emf: 0, peak: 0 }), f = flux(now(), q), raw = c.flux === undefined || q.p?.mode ? 0 : (-par(q, 'turns', 300) * (f - c.flux)) / Math.max(dt, 1e-3); c.flux = f; c.emf += (raw - c.emf) * (1 - Math.exp(-dt / 0.035)); if (Math.abs(c.emf) > Math.abs(c.peak)) c.peak = c.emf; if (Math.abs(c.emf) > 1e-4) moving = true; else c.emf = 0;
-    } else if (q.def === 'pipe') { const f = m.falls[q.uuid]; if (f && !f.done) { f.t += dt; moving = true; const T = fallTime(q); if (f.t >= T) { f.t = T; f.done = true; } } }
-    else if (q.def === 'millikan') { const o = (m.oil[q.uuid] ??= { drops: Array.from({ length: 9 }, () => newDroplet()) }); floatDrops(o.drops, par(q, 'volt', 0), dt, o.chosen); }
+    } else if (q.def === 'pipe') { const f = m.falls[q.uuid]; if (!working(q)) delete m.falls[q.uuid]; else if (f && !f.done) { f.t += dt; moving = true; const T = fallTime(q); if (f.t >= T) { f.t = T; f.done = true; } } }
+    else if (q.def === 'millikan') { const o = (m.oil[q.uuid] ??= { drops: Array.from({ length: 9 }, () => newDroplet()) }); if (!q.kit || ['scope', 'lamp', 'spray', 'chamber'].every((k) => seated('millikan', q.kit!, k))) floatDrops(o.drops, par(q, 'volt', 0) * setupOf(q).sign, dt, o.chosen); }
   }
   return { items, moving };
 }
@@ -107,7 +107,7 @@ function magnetism(start: LabItem[], m: Motion, dt: number, held?: string): { it
 /** ყველა მოძრავი საგნის ერთი კადრი. contact: სასწორის ბურთულები, რომლებიც ერთმანეთს შეეხო. */
 export function advance(start: LabItem[], m: Motion, dt: number, dirty: boolean, held?: string): { items: LabItem[]; moving: boolean; contact?: string } {
   let items = start, moving = false, contact: string | undefined; const has = new Set(items.map((q) => q.uuid)); for (const t of [m.arms, m.swings, m.flights, m.bits, m.needles, m.coils, m.falls, m.oil, m.rigs]) for (const k of Object.keys(t)) if (!has.has(k)) delete t[k];
-  for (const q of items) if (q.def === 'balance') { const a = (m.arms[q.uuid] ??= { angle: restAngle, speed: 0 }), n = stepArm(q, items, a, dt); if (Math.abs(n.angle - a.angle) > 1e-3 || Math.abs(n.speed) > 1e-3) moving = true; m.arms[q.uuid] = { angle: n.angle, speed: n.speed }; if (n.contact) contact = q.uuid; }
+  for (const q of items) if (q.def === 'balance' && working(q)) { const a = (m.arms[q.uuid] ??= { angle: restAngle, speed: 0 }), n = stepArm(q, items, a, dt); if (Math.abs(n.angle - a.angle) > 1e-3 || Math.abs(n.speed) > 1e-3) moving = true; m.arms[q.uuid] = { angle: n.angle, speed: n.speed }; if (n.contact) contact = q.uuid; }
   const hung = items.filter((q) => q.def === 'pendulum').map((q) => q.uuid);
   if (hung.length) { const n = Math.min(6, Math.max(1, Math.round(dt / STEP))); for (const id of hung) { const s = m.swings[id]; if (s && !dirty && !s.vx && !s.vz) continue; let live = false; for (let i = 0; i < n; i++) { const r = swing(items.find((q) => q.uuid === id)!, items, m, Math.min(STEP * 1.5, dt / n)); items = r.items; live = r.moving; } const w = m.swings[id]; if (live) moving = true; else { w.vx = 0; w.vz = 0; } } }
   const angles = pose(m);

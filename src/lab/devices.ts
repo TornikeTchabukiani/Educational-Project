@@ -1,3 +1,4 @@
+import { setupOf } from './kit';
 import { MU0, par } from './magnet';
 import type { LabItem } from './types';
 
@@ -8,10 +9,10 @@ export const E_CHARGE = 1.602e-19, E_MASS = 9.109e-31, GRAVITY = 9.81;
 export const COIL_B = ((4 / 5) ** 1.5 * MU0 * 130) / 0.15;
 /** მილის რადიუსი, სმ. */
 export const BULB = 8.5;
-export function beam(q: LabItem) { const u = par(q, 'volt', 250), i = par(q, 'current', 1.5), b = COIL_B * i, v = Math.sqrt((2 * E_CHARGE * u) / E_MASS), r = Math.abs(b) < 1e-7 ? Infinity : ((E_MASS * v) / (E_CHARGE * Math.abs(b))) * 100; return { u, b, v, r }; }
+export function beam(q: LabItem) { const u = par(q, 'volt', 250), i = par(q, 'current', 1.5) * setupOf(q).sign, b = COIL_B * i, v = Math.sqrt((2 * E_CHARGE * u) / E_MASS), r = Math.abs(b) < 1e-7 ? Infinity : ((E_MASS * v) / (E_CHARGE * Math.abs(b))) * 100; return { u, b, v, r }; }
 /** კონის გზა მილის სიბრტყეში, სმ: ქვემოდან მარჯვნივ გამოდის და მაგნიტური ველი ზემოთ ღუნავს. */
 export function beamPath(q: LabItem): { points: [number, number][]; closed: boolean } {
-  const { r, b } = beam(q), up = b >= 0 ? 1 : -1, y0 = -4.2, points: [number, number][] = [], step = 0.25;
+  if (!setupOf(q).sign) return { points: [], closed: false }; const { r, b } = beam(q), up = b >= 0 ? 1 : -1, y0 = -4.2, points: [number, number][] = [], step = 0.25;
   for (let i = 0; i < 400; i++) { const s = i * step, a = Number.isFinite(r) ? s / r : 0, x = Number.isFinite(r) ? r * Math.sin(a) : s, y = y0 + (Number.isFinite(r) ? up * r * (1 - Math.cos(a)) : 0); if (Math.hypot(x, y) > BULB - 0.3) return { points, closed: false }; points.push([x, y]); if (a > 2 * Math.PI) return { points, closed: true }; }
   return { points, closed: false };
 }

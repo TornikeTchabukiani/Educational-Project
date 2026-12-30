@@ -1,3 +1,4 @@
+import { working } from './kit';
 import { beam, beamPath } from './devices';
 import { bAt, magnetics, nearestSource } from './magnet';
 import type { Motion } from './motion';
@@ -12,6 +13,7 @@ export function platePair(p: LabProject, solved: Solved, item: LabItem) {
 }
 /** რას ჩაწერს რვეულში ღილაკი „გაზომვის ჩაწერა“; undefined, თუ გაზომვა ახლა შეუძლებელია. */
 export function measure(p: LabProject, solved: Solved, m: Motion, item: LabItem): Row | undefined {
+  if (item.kit && !working(item)) return undefined;
   if (item.def === 'balance') { const a = m.arms[item.uuid], r = armReading(item, a?.angle ?? restAngle); return Math.abs(a?.speed ?? 0) < 0.004 && !r.contact ? { kind: 'balance', values: [Number(r.r.toFixed(2)), Number(r.force.toFixed(3)), Math.round(Math.abs(item.q * (item.q2 ?? 0)))] } : undefined; }
   if (item.def === 'sensor') { const s = sense(p, solved.sources, item); return s.r === undefined ? undefined : { kind: 'sensor', values: [Number(s.r.toFixed(1)), Number(s.e.toFixed(1)), Number(Math.abs(s.v).toFixed(2))] }; }
   if (item.def === 'metal') { const k = platePair(p, solved, item); return k?.pair ? { kind: 'plates', values: [Number(k.d.toFixed(1)), Number(k.u.toFixed(2)), Math.round(k.q)] } : undefined; }

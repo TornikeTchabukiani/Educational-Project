@@ -1,3 +1,4 @@
+import { working } from './kit';
 import { labParts } from './parts';
 import { isRig, rigs } from './rigs';
 import { MAG, SIZE as S, TABLE, type LabItem, type LabProject } from './types';
@@ -90,7 +91,7 @@ export function solve(items: LabItem[], angles: Angles = {}, joined: [string, st
     else if (isRod(q)) { const [a, b] = rodSpan(q), n = 16; if (q.q) for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; add(q.uuid, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], q.q / n); } }
     else if (q.def === 'plate') { const n = 32; if (q.q) for (let i = 0; i < n; i++) add(q.uuid, local(q, S.plate * (((i + 0.5) / n) * 2 - 1), 0), q.q / n, { h: S.plateH * CM }); }
     else if (isCloth(q)) { if (q.q) for (const k of [-2, 0, 2]) add(q.uuid, local(q, k, 0), q.q / 3); }
-    else if (q.def === 'balance') { loose.push(add(q.uuid, balancePoint(q, 0), q.q, { r: S.small * CM }), add(`${q.uuid}*`, balancePoint(q, angleOf(angles, q.uuid)), q.q2 ?? 0, { r: S.small * CM })); }
+    else if (q.def === 'balance' && working(q)) { loose.push(add(q.uuid, balancePoint(q, 0), q.q, { r: S.small * CM }), add(`${q.uuid}*`, balancePoint(q, angleOf(angles, q.uuid)), q.q2 ?? 0, { r: S.small * CM })); }
   }
   const group = metal.map((_, i) => i), touching: [string, string][] = [], tie = (i: number, j: number) => { const from = group[j], to = group[i]; group.forEach((g, k) => { if (g === from) group[k] = to; }); };
   metal.forEach((a, i) => metal.forEach((b, j) => { if (j <= i) return; if (gap(a.item, b.item, true, angles) < 0.12) { touching.push([a.item.uuid, b.item.uuid]); tie(i, j); } else if (joined.some(([x, y]) => (x === a.item.uuid && y === b.item.uuid) || (y === a.item.uuid && x === b.item.uuid))) tie(i, j); }));

@@ -329,12 +329,12 @@ export const rigs: Record<RigDef, Rig> = {
     params: [{ key: 'speed', name: 'ღვედის სიჩქარე', unit: '%', min: 0, max: 100, step: 10, def: 0 }, { key: 'd', name: 'ღრეჩო გუმბათსა და ბურთულას შორის', unit: ' cm', min: 0.5, max: 8, step: 0.5, def: 4, digits: 1 }, { key: 'humid', name: 'ჰაერის ტენიანობა', unit: '%', min: 20, max: 80, step: 5, def: 20 }, pick('hair', 'თმის ბღუჯა გუმბათზე', [[0, 'არ დევს'], [1, 'დევს']])],
     step: (p, s, dt) => {
       const v = p('speed') / 100, d = p('d'), R = domeLeak(p('humid')); if (d !== s.at) { s.at = d; s.n = 0; } s.belt += dt * v * 9; s.flash = Math.max(0, s.flash - dt); let left = Math.min(dt, 0.1);
-      while (left > 1e-9) { const h = Math.min(0.01, left); left -= h; s.u = Math.min(DOME.top, Math.max(0, s.u + ((DOME.i * v - s.u / R / 1000) / DOME.c) * 1000 * h)); if (s.u >= sparkU(d, 2.5)) { s.last = sparkU(d, 2.5); s.u = 0; s.n++; s.flash = 0.22; } } s.most = Math.max(s.most, s.u); return v > 0 || s.u > 0.05 || s.flash > 0;
+      while (left > 1e-9) { const h = Math.min(0.01, left); left -= h; s.u = Math.min(DOME.top, Math.max(0, s.u + ((DOME.i * v - s.u / R / 1000) / DOME.c) * 1000 * h)); if (!p('#dome')) s.u = 0; if (p('@') && s.u >= sparkU(d, 2.5)) { s.last = sparkU(d, 2.5); s.u = 0; s.n++; s.flash = 0.22; } } s.most = Math.max(s.most, s.u); return v > 0 || s.u > 0.05 || s.flash > 0;
     },
     caption: (_, s) => `U = ${n(s.u, 0)} kV`,
     reads: (p, s) => [['გუმბათის ძაბვა', `${n(s.u, 0)} kV`], ['მუხტი', `${n((DOME.c * s.u) / 1000, 2)} µC`], ['ველი გუმბათთან', `${n(s.u / DOME.r / 10, 2)} MV/m`], ['ბოლო ნაპერწკალი', s.n ? `${n(s.last, 0)} kV, ${n(sparkW(DOME.c, s.last), 1)} mJ` : 'ამ ღრეჩოზე ჯერ არ ყოფილა'], ...(s.u > 0 && p('speed') === 0 ? [['მდგომარეობა', 'მუხტი ნელა იკარგება'] as [string, string]] : [])],
     acts: [{ text: () => 'გუმბათის განმუხტვა', off: (_, s) => s.u < 0.5, run: (_, s) => { s.u = 0; } }],
-    row: (p, s) => (s.n && s.at === p('d') ? { kind: 'gapu', values: [p('d'), Number(s.last.toFixed(1)), Number(sparkW(DOME.c, s.last).toFixed(1))] } : undefined),
+    row: (p, s) => (p('@') && s.n && s.at === p('d') ? { kind: 'gapu', values: [p('d'), Number(s.last.toFixed(1)), Number(sparkW(DOME.c, s.last).toFixed(1))] } : undefined),
   },
   wims: {
     size: 14, tall: 25, look: [12, 18, 60], init: { a: 0, q: 0.02, u: 0, n: 0, last: 0, c: 0, gap: 0, flash: 0, wait: 0, time: 0, big: 0 },

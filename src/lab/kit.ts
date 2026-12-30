@@ -10,7 +10,10 @@ import type { Kit, LabDef, LabItem } from './types';
 export { kits, type Color, type Link };
 const partsOf = (def: LabDef) => labParts[def] ?? {};
 type Q = Pick<LabItem, 'def' | 'p'>;
-const value = (q: Q, key: string) => q.p?.[key] ?? rigs[q.def as RigDef]?.params.find((x) => x.key === key)?.def ?? 0, valuesOf = (q: Q) => (key: string) => value(q, key);
+/** იმ ხელსაწყოების საწყისი პარამეტრები, რომლებიც rigs.ts-ში არ არის; items.ts ავსებს. */
+const base: Partial<Record<LabDef, Record<string, number>>> = {};
+export const teach = (def: LabDef, p: Record<string, number>) => { base[def] = p; };
+const value = (q: Q, key: string) => q.p?.[key] ?? rigs[q.def as RigDef]?.params.find((x) => x.key === key)?.def ?? base[q.def]?.[key] ?? 0, valuesOf = (q: Q) => (key: string) => value(q, key);
 /** სადენები, რომლებიც ამ პარამეტრებზეა საჭირო. */
 export const linksOf = (q: Q): Link[] => (kits[q.def]?.links ?? []).filter((l) => !l.when || l.when(valuesOf(q)));
 /** ნაწილი თავის ადგილას დგას თუ გვერდზე ელოდება. */
@@ -54,7 +57,7 @@ const same = (d: KitDef, links: Link[], wires: [string, string][], flips: [strin
   // მიმდევრობით ჩართული ელემენტი გვერდავლილი არ უნდა იყოს და მის გარეშე წრედი უნდა წყდებოდეს
   return pass.every((o, i) => { const n = nodes([...wires, ...pass.filter((_, k) => k !== i)], flips); return n(o[0]) !== n(o[1]) && t.some((x, k) => t.slice(k + 1).some((y) => (n(x) === n(y)) !== (b(x) === b(y)))); });
 };
-export interface Setup { /** 1: სწორად არის აწყობილი, −1: პოლარობა შებრუნებულია, 0: წრედი არ არის. */ sign: 1 | -1 | 0; missing: string[]; loose: string[]; dry: boolean; short: boolean; /** სადენი, რომელიც ჯერ აკლია. */ next?: Link; extra: boolean }
+export interface Setup { /** 1: სწორად არის აწყობილი, −1: პოლარობა შებრუნებულია, 0: წრედი არ არის. */ sign: 1 | -1 | 0; missing: string[]; loose: string[]; dry: boolean; short: boolean; /** სადენი, რომელიც ჯერ აკლია. */ next?: Link; extra: boolean; /** მკაცრი წყვილის პოლუსები შენაცვლებულია. */ turned?: boolean }
 const memo = new WeakMap<Kit, Map<string, Setup>>();
 export function setupOf(q: Pick<LabItem, 'def' | 'kit' | 'p'>): Setup {
   const d = kits[q.def]; if (!d || !q.kit) return { sign: 1, missing: [], loose: [], dry: false, short: false, extra: false }; const key = JSON.stringify(q.p ?? 0), seen = memo.get(q.kit) ?? new Map<string, Setup>(), old = seen.get(key); if (old) return old; memo.set(q.kit, seen);
@@ -62,7 +65,7 @@ export function setupOf(q: Pick<LabItem, 'def' | 'kit' | 'p'>): Setup {
   const links = linksOf(q), n = nodes(kit.wires), short = !d.exact && !!d.source && n(d.source[0]) === n(d.source[1]), ready = !missing.length && !loose.length && !dry, polar = [...(d.source ? [d.source] : []), ...(d.polar ?? [])], free = subsets(d.free ?? []); let sign: 1 | -1 | 0 = 0;
   if (ready && d.judge) { const said = d.judge(n); if (said && Object.entries(said.p).every(([k, v]) => value(q, k) === v)) sign = said.sign; }
   else if (ready) for (const s of subsets(polar)) { if (sign === 1) break; if (free.some((f) => same(d, links, kit.wires, [...s, ...f]))) sign = s.length % 2 ? -1 : 1; }
-  const next = links.find((l) => (d.exact ? !kit.wires.some(([x, y]) => pair(x, y) === pair(l.a, l.b)) : n(l.a) !== n(l.b))), out: Setup = { sign, missing, loose, dry, short, next, extra: ready && !sign && !next }; seen.set(key, out); return out;
+  const next = links.find((l) => (d.exact ? !kit.wires.some(([x, y]) => pair(x, y) === pair(l.a, l.b)) : n(l.a) !== n(l.b))), out: Setup = { sign, missing, loose, dry, short, next, extra: ready && !sign && !next, turned: ready && !sign && !!d.strict && subsets(polar).some((s) => free.some((f) => same(d, links, kit.wires, [...s, ...f, d.strict!]))) }; seen.set(key, out); return out;
 }
 /** დანადგარი მუშაობს თუ არა. */
 export const working = (q: Pick<LabItem, 'def' | 'kit' | 'p'>) => { const s = setupOf(q); return s.sign === 1 || (s.sign === -1 && !!kits[q.def]?.both); };
@@ -74,6 +77,7 @@ export function hintOf(q: Pick<LabItem, 'def' | 'kit' | 'p'>): string {
   if (roots.length) return `მარცხენა პანელიდან მაგიდაზე გადმოიტანეთ: ${lower(all[roots[0]].name)}.`;
   const k = s.loose[0] ?? rest[0]; if (k) return `${lower(all[k].name)} ხელით აიღეთ და თავის ადგილას ჩადგით: ${lower(all[all[k].seat!].name)}.`;
   if (s.dry) return 'ბოთლი ხელით აიღეთ და ჭურჭელზე მიიტანეთ, რომ ხსნარი ჩაისხას.';
+  if (s.turned) return `${lower(d.terms[d.strict![0]].name)} და ${lower(d.terms[d.strict![1]].name)} შენაცვლებულია. ამ ორი სადენის ბოლოები გაცვალეთ.`;
   if (s.next) return `კლემები სადენით შეაერთეთ: ${lower(d.terms[s.next.a].name)} და ${lower(d.terms[s.next.b].name)}. ჯერ ერთ კლემას დააჭირეთ, შემდეგ კი მეორეს.`;
   if (s.sign === -1) return 'წყაროს პლიუსი და მინუსი შენაცვლებულია. სადენები გაცვალეთ.'; return 'სადენებიდან ერთ-ერთი ზედმეტია. დააჭირეთ და გამოაძრეთ.';
 }

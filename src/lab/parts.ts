@@ -1,5 +1,6 @@
 import { kits } from './kits';
 import { moreParts } from './parts2';
+import { fieldParts } from './parts3';
 import { rigs, type RigDef, type RigState } from './rigs';
 import type { LabDef } from './types';
 
@@ -26,7 +27,7 @@ const plate = (k: 1 | -1): LabPart => ({
 });
 
 export const labParts: Partial<Record<LabDef, Record<string, LabPart>>> = {
-  ...moreParts,
+  ...moreParts, ...fieldParts,
   accu: {
     cell: { name: 'ტყვიის აკუმულატორი', home: [-9.6, -0.6], half: [5.7, 4.5], about: 'გამჭვირვალე ჭურჭელში გოგირდმჟავას ხსნარია. მასში ორი სახის ფირფიტა დგას: ტყვიისა და ტყვიის ოქსიდისა. დამუხტვისას ოქსიდი მუქდება, განმუხტვისას კი ორივე ფირფიტა ტყვიის სულფატით იფარება.', record: true, reads: from('accu', 'ძაბვა', 'დამუხტულობა', 'მიღებული', 'დაბრუნებული', 'ენერგიის მ.ქ.კ.') },
     psu: { name: 'დამტენი', home: [15.2, -2.6], half: [4.3, 3.9], about: 'დამტენი არჩეულ დენს ინარჩუნებს, სანამ ელემენტი სავსე არ გახდება. დენი აკუმულატორში იმ მიმართულებით გადის, რომელიც მისი განმუხტვის დენის საპირისპიროა.', params: ['i'], reads: from('accu', 'დენი', 'ცდა'), touch: { knob: { name: 'დამუხტვის დენის სახელური', param: 'i' } } },

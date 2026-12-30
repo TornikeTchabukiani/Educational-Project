@@ -1,3 +1,4 @@
+import { teach } from './kit';
 import { materials } from './devices';
 import { rigs, type RigDef } from './rigs';
 import type { LabDef, LabItem } from './types';
@@ -68,4 +69,5 @@ export const labItems: Record<LabDef, LabInfo> = {
 };
 export const labName = (q: LabItem) => labItems[q.def].name;
 /** პარამეტრის მიმდინარე მნიშვნელობა. */
+for (const d of Object.values(labItems)) teach(d.id, Object.fromEntries((d.params ?? []).map((x) => [x.key, x.def])));
 export const param = (q: Pick<LabItem, 'def' | 'p'>, key: string) => q.p?.[key] ?? labItems[q.def].params?.find((x) => x.key === key)?.def ?? 0;

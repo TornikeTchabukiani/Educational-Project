@@ -1,5 +1,6 @@
 import { pairs, type RigState } from './rigs';
 import { moreKits } from './kits2';
+import { fieldKits } from './kits3';
 import type { LabDef } from './types';
 
 /* დანადგარების კლემები და სადენები. */
@@ -9,11 +10,11 @@ export interface Term { /** რომელ ნაწილზეა. */ part: s
 export type Color = 'red' | 'black' | 'blue' | 'grey' | 'hose' | 'green' | 'yellow';
 export interface Link { a: string; b: string; color: Color; /** მავთულის ფერი, თუ მასალა იცვლება. */ tint?: (p: Val) => string; /** სადენი მხოლოდ ამ პარამეტრებზეა საჭირო. */ when?: (p: Val) => boolean; /** გზა, რომელსაც სადენი აწყობილ დანადგარში გადის. */ via: P3[] }
 export interface KitDef { terms: Record<string, Term>; links: Link[]; /** წყაროს კლემები: მათი გადანაცვლება პოლარობას ცვლის. */ source?: [string, string];
-  /** სხვა წყვილები, რომელთა გადანაცვლებაც ნიშანს ცვლის. */ polar?: [string, string][]; /** წყვილები, რომელთა გადანაცვლება არაფერს ცვლის. */ free?: [string, string][]; /** მიმდევრობით ჩართული ელემენტები: ადგილს წრედში მნიშვნელობა არ აქვს. */ series?: [string, string][];
+  /** სხვა წყვილები, რომელთა გადანაცვლებაც ნიშანს ცვლის. */ polar?: [string, string][]; /** წყვილები, რომელთა გადანაცვლება არაფერს ცვლის. */ free?: [string, string][]; /** წყვილი, რომლის გადანაცვლებისას დანადგარი საერთოდ არ მუშაობს. */ strict?: [string, string]; /** ამ ნაწილთან ერთად მთელი საგანი მოძრაობს: მისი ადგილი გარე ძალების გამოსათვლელად გვჭირდება. */ anchor?: string; /** მიმდევრობით ჩართული ელემენტები: ადგილს წრედში მნიშვნელობა არ აქვს. */ series?: [string, string][];
   /** პარამეტრები, რომლებსაც თვითონ შეერთება განსაზღვრავს: მაგალითად, ძრავაა თუ გენერატორი. */ auto?: (p: Val) => Record<string, number>[]; /** საკუთარი შემოწმება: რას აჩვენებს სადენები. */ judge?: (n: (x: string) => string) => { sign: 1 | -1; p: Record<string, number> } | undefined; /** გახსნილ წრედსაც თავად ითვლის და მდგომარეობა არ იკარგება. */ raw?: boolean; /** შებრუნებულ პოლარობაზეც მუშაობს. */ both?: boolean; /** მავთულები ზუსტად ამ წყვილებს უნდა აერთებდეს. */ exact?: boolean; /** რამდენით ქვემოთ დგას ნახატი მაგიდაზე, სმ. */ floor?: number; /** რომელი ნაწილის თავზე ჩანს წარწერა. */ tag: string; /** რა უნდა გააკეთოს მოსწავლემ, ერთი წინადადებით. */ plan: string }
 
 export const kits: Partial<Record<LabDef, KitDef>> = {
-  ...moreKits,
+  ...moreKits, ...fieldKits,
   accu: {
     raw: true, floor: 1.3, tag: 'cell', source: ['psu+', 'psu-'], plan: 'მაგიდაზე ოთხი ხელსაწყო დადგით და სადენებით ორი წრედი შექმენით: ერთში დამტენი აკუმულატორს ამუხტავს, მეორეში აკუმულატორი ნათურას კვებავს. მათ გადამრთველი ცვლის.',
     terms: {
