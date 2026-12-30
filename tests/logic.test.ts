@@ -2,7 +2,11 @@ import { Simulation as Ngspice } from 'eecircuit-engine';
 import { describe, expect, it } from 'vitest';
 import { toKicad } from '../src/kicad/export';
 import { Circuit, type Placed } from '../src/engine/circuit';
-import { chipDefs } from '../src/model/chips';
+import { chipDefs, chipGroups } from '../src/model/chips';
+import { offered } from '../src/model/library';
+import { circuits } from '../src/content/circuits';
+import { Simulation } from '../src/engine/simulation';
+import { parseProject } from '../src/ui/store';
 import { spiceLogic, type Logic } from '../src/model/logic';
 import { chance } from '../src/model/real';
 import type { El } from '../src/model/types';
@@ -22,6 +26,20 @@ export function bench(id: string) {
 }
 const pulse = (b: ReturnType<typeof bench>, p: string, n = 1, idle = 0) => { for (let i = 0; i < n; i++) { b.set({ [p]: 1 - idle }); b.set({ [p]: idle }); } };
 const ones = (s: string) => Object.fromEntries(s.split(' ').map((p) => [p, 1]));
+
+describe('სახელოსნოს სია', () => {
+  it('36 მიკროსქემა რჩება და ყველა მზა წრედი მათით არის აწყობილი', () => {
+    expect(offered.filter((d) => d.box)).toHaveLength(36); expect(chipDefs).toHaveLength(82);
+    for (const [k, p] of Object.entries(circuits)) for (const q of p.parts) expect(offered.some((d) => d.id === q.def), `${k}: ${q.def}`).toBe(true);
+    for (const g of chipGroups) expect(offered.some((d) => d.group === g), g).toBe(true);
+  });
+  it('სიიდან ამოღებული მიკროსქემა ძველ ფაილში ისევ მუშაობს', () => {
+    // 74HC132 ფეხებით 74HC00-ს ემთხვევა, ამიტომ იმავე წრედში ჯდება
+    const p = circuits.gates, old = parseProject(JSON.stringify({ ...p, parts: p.parts.map((q) => (q.def === 'hc00' ? { ...q, def: 'hc132' } : q)) })); expect(old.parts.some((q) => q.def === 'hc132')).toBe(true);
+    const s = new Simulation(old), out = (a: number, b: number) => { s.update({ ...old, parts: old.parts.map((q) => (q.ref === 'SW1' ? { ...q, control: a } : q.ref === 'SW2' ? { ...q, control: b } : q)) }); for (let i = 0; i < 20; i++) s.tick(1e-3); return s.holeVoltage('c14')! > 2.5 ? 1 : 0; };
+    expect([out(0, 0), out(0, 1), out(1, 0), out(1, 1)]).toEqual([1, 1, 1, 0]);
+  });
+});
 
 describe('ლოგიკური მიკროსქემები', () => {
   it('ფეხები ბადეზეა, ერთმანეთს არ ემთხვევა და KiCad-ის ფაილიც სწორია', () => {

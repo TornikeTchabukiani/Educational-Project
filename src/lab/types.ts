@@ -1,6 +1,8 @@
 import type { RigDef } from './rigs';
 
 export type LabDef = RigDef | 'ball' | 'pendulum' | 'metal' | 'plate' | 'bits' | 'particle' | 'ebonite' | 'glass' | 'wool' | 'silk' | 'electroscope' | 'balance' | 'sensor' | 'cage' | 'millikan' | 'magnet' | 'iron' | 'wire' | 'coil' | 'compass' | 'hall' | 'beam' | 'pipe';
+/** აწყობის მდგომარეობა. at: ნაწილის ადგილი დანადგარის ცენტრიდან, სმ, ან 1, თუ ის თავის ბუდეშია; თაროზე დარჩენილი ნაწილი აქ არ წერია. wires: შეერთებული კლემები. */
+export interface Kit { at: Record<string, [number, number] | 1>; wires: [string, string][] }
 /** მაგიდაზე დადგმული საგანი. ადგილი სანტიმეტრებშია, მუხტი ნანოკულონებში, კუთხე გრადუსებში. */
 export interface LabItem {
   uuid: string; def: LabDef; x: number; z: number; rot: number; q: number;
@@ -9,6 +11,7 @@ export interface LabItem {
   /** თავისუფალი ნაწილაკი: საწყისი სიჩქარე 10⁶ m/s-ში; q-ის ნიშანი გვიჩვენებს, ელექტრონია თუ პროტონი. */ speed?: number;
   /** ფარადეის გალია აწეულია და მაგიდაზე არაფერს ეხება. */ lift?: boolean;
   /** დანარჩენი პარამეტრები; ზღვრები `items.ts`-ში წერია. */ p?: Record<string, number>;
+  /** ნაწილებად აწყობილი დანადგარი. თუ არ წერია, დანადგარი მზად არის. */ kit?: Kit;
 }
 /** დაფიქსირებული წერტილი პოტენციალით, კილოვოლტებში. */
 export interface Mark { x: number; z: number; v: number }

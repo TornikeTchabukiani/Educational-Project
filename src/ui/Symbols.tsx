@@ -12,13 +12,15 @@ function Text({ x, y, a, b, anchor = 'start' }: { x: number; y: number; a: strin
   return <text x={x * U} y={y * U} textAnchor={anchor}><tspan className="ref">{a}</tspan>{b && <tspan x={anchor === 'middle' ? undefined : x * U} dy={anchor === 'middle' ? 0 : 17} dx={anchor === 'middle' ? 6 : 0}>{b}</tspan>}</text>;
 }
 /** "1CLRn" → 1CLR ხაზით ზემოდან: ასეთი ფეხი დაბალი დონით მუშაობს. */
+/** კვების ფეხთან ელემენტის ნახატი თუ ახლოსაა, წარწერა კორპუსის გარეთ იწერება. */
+const tight = (def: string, y: number) => defOf(def).graphics.some((g) => g.t === 'poly' && g.pts.some(([a, b]) => Math.abs(a) < 1.8 && Math.abs(b - y) < 5));
 export const pinText = (id: string) => (/^NC/.test(id) ? { t: 'NC', bar: false } : /[A-Z0-9]n$/.test(id) ? { t: id.slice(0, -1), bar: true } : { t: id, bar: false });
 /** მიკროსქემის ფეხების სახელები მართკუთხედის შიგნით და ნომრები გარეთ. */
 function PinNames({ def, sch }: { def: string; sch: Placed }) {
   return <>{defOf(def).pins.map((q) => {
     const rad = (q.dir * Math.PI) / 180, out = at(sch, q.x, q.y), edge = at(sch, q.x + Math.cos(rad) * q.length, q.y + Math.sin(rad) * q.length), d: XY = [Math.sign(edge[0] - out[0]), Math.sign(edge[1] - out[1])], { t, bar } = pinText(q.id), X = edge[0] * U, Y = edge[1] * U, power = q.x === 0;
     const number = d[0] ? <text x={X - d[0] * 4} y={Y - 3} textAnchor={d[0] > 0 ? 'end' : 'start'} className="pinno">{q.number}</text> : <text x={X + 4} y={Y - d[1] * 8 + 4} className="pinno">{q.number}</text>;
-    const name = d[0] ? <text x={X + d[0] * 5} y={Y + 4} textAnchor={d[0] > 0 ? 'start' : 'end'} className="pinname" textDecoration={bar ? 'overline' : undefined}>{t}</text> : power ? <text x={X} y={Y + (d[1] > 0 ? 14 : -5)} textAnchor="middle" className="pinname">{t}</text> : <text transform={`translate(${X + 4} ${Y + d[1] * 5}) rotate(-90)`} textAnchor={d[1] > 0 ? 'end' : 'start'} className="pinname" textDecoration={bar ? 'overline' : undefined}>{t}</text>;
+    const name = d[0] ? <text x={X + d[0] * 5} y={Y + 4} textAnchor={d[0] > 0 ? 'start' : 'end'} className="pinname" textDecoration={bar ? 'overline' : undefined}>{t}</text> : power ? <text x={tight(def, q.y) ? X - 5 : X} y={tight(def, q.y) ? Y - d[1] * 8 + 4 : Y + (d[1] > 0 ? 14 : -5)} textAnchor={tight(def, q.y) ? 'end' : 'middle'} className="pinname">{t}</text> : <text transform={`translate(${X + 4} ${Y + d[1] * 5}) rotate(-90)`} textAnchor={d[1] > 0 ? 'end' : 'start'} className="pinname" textDecoration={bar ? 'overline' : undefined}>{t}</text>;
     return <g key={q.id}>{number}{name}</g>;
   })}</>;
 }

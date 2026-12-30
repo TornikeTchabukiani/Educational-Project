@@ -19,7 +19,7 @@ import { createServer } from 'vite';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), shots = process.env.SHOTS, wanted = process.argv.slice(2), page0 = process.env.PAGE ?? pathToFileURL(resolve(root, 'dist/index.html')).href;
 if (shots) mkdirSync(shots, { recursive: true });
 const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } }), load = (p) => vite.ssrLoadModule(p);
-const { experiments } = await load('/src/lab/experiments.ts'), { solutions } = await load('/src/lab/solutions.ts'), { Bench } = await load('/src/lab/bench.ts'), { labItems } = await load('/src/lab/items.ts'), { rigs, isRig, paramOf } = await load('/src/lab/rigs.ts'), { TABLE, MAG } = await load('/src/lab/types.ts'), Y0 = TABLE.y;
+const { experiments } = await load('/src/lab/experiments.ts'), { solutions } = await load('/src/lab/solutions.ts'), { Bench } = await load('/src/lab/bench.ts'), { labItems } = await load('/src/lab/items.ts'), { labParts } = await load('/src/lab/parts.ts'), { rigs, isRig, paramOf } = await load('/src/lab/rigs.ts'), { TABLE, MAG } = await load('/src/lab/types.ts'), Y0 = TABLE.y;
 
 /** იგივე Bench, რომელიც ყველა გარე მოქმედებას იწერს. */
 class Tape extends Bench {
@@ -29,7 +29,7 @@ class Tape extends Bench {
 const taped = {
   move: (b, [def, x, z, n = 0]) => ({ def, n, x, z, from: [b.get(def, n).x, b.get(def, n).z] }), set: (b, [def, c, n = 0]) => ({ def, n, c }), par: (b, [def, c, n = 0]) => ({ def, n, c }), log: (b, [def, n = 0]) => ({ def, n }), add: (b, [def, x, z]) => ({ def, x, z }), remove: (b, [q]) => ({ def: q.def, n: b.all(q.def).indexOf(q) }),
   layers: (b, [c]) => ({ c }), mark: (b, [q]) => ({ def: q.def, n: 0, x: q.x, z: q.z }), fire: () => ({ def: 'particle', n: 0 }), drop: () => ({ def: 'pipe', n: 0 }), pass: (b, [speed]) => ({ def: 'coil', n: 0, speed }), droplet: () => ({ def: 'millikan', n: 0 }), wait: (b, [, until]) => ({ until: !!until }),
-  act: (b, [def, i]) => ({ def, n: 0, text: rigs[def].acts[i].text(paramOf(rigs[def], b.get(def)), b.state(def)) }),
+  act: (b, [def, i]) => ({ def, n: 0, i, text: rigs[def].acts[i].text(paramOf(rigs[def], b.get(def)), b.state(def)) }),
 };
 for (const [k, f] of Object.entries(taped)) Tape.prototype[k] = function (...a) { return this.note({ k, ...f(this, a) }, () => Bench.prototype[k].apply(this, a)); };
 
@@ -52,6 +52,18 @@ async function play(e) {
     const q = await item(o.def, o.n ?? 0); if (!q) { say(`${o.def} მაგიდაზე აღარ არის`); return; } if ((await single()) && (await card.count())) return; if (picked === q.uuid && (await card.count())) return;
     for (let i = 0; i < 3; i++) { await close(); const p = await spot(q.x, q.z, high(q)); await clear(p); await pg.mouse.click(...(q.def === 'cage' && !q.lift ? await spot(q.x + 8, q.z, 38) : p)); await sleep(200); if (await card.count()) { picked = q.uuid; return; } } if (shots) await pg.screenshot({ path: resolve(shots, `${e.id}-pick.png`) }); say(`${o.def} ვერ მოინიშნა`);
   }; let picked = '';
+  /** დანადგარის ის ნაწილი, რომელსაც მოქმედება ეკუთვნის: კურსორს ვატარებთ, სანამ მისი სახელი არ გამოჩნდება. */
+  const named2 = (h, k) => h === k.name || (!!k.role && ['ანოდი', 'კათოდი'].includes(h) && (h === 'კათოდი') === (k === labParts.bath.right));
+  const maps = {}, side = async (def, own) => {
+    const k = Object.values(labParts[def] ?? {}).find(own); if (!labParts[def]) return; if (!k) return say(`${def}: ამ მოქმედებას არც ერთი ნაწილი არ ფლობს`); if ((await card.count()) && named2(await card.locator('h2').innerText(), k)) return;
+    const press = async (p) => { await clear(p); await pg.mouse.click(...p); await sleep(150); return (await card.count()) && named2(await card.locator('h2').innerText(), k); };
+    if (maps[k.name] && (await press(maps[k.name]))) return;
+    // ერთი გავლა ყველა ნაწილის ადგილს პოულობს, რომ ცივდება თუ იმუხტება რამე, დრო აღარ დაიკარგოს
+    const found = await pg.evaluate(() => { const c = document.querySelector('.stage canvas'), r = c.getBoundingClientRect(), all = {}; for (let y = r.y + 40; y < r.bottom - 10; y += 8) for (let x = r.x + 10; x < r.right - 10; x += 8) { if (document.elementFromPoint(x, y) !== c) continue; c.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true })); if (c.title) (all[c.title] ??= []).push([x, y]); } return all; });
+    for (const [name, l] of Object.entries(found)) maps[name] = l[Math.floor(l.length / 2)]; const spots = found[k.name] ?? [];
+    for (const n of [0.5, 0.25, 0.75]) { const p = spots[Math.floor(spots.length * n)]; if (!p) break; if (await press(p)) { maps[k.name] = p; return; } }
+    say(`${def}: ნაწილი „${k.name}“ ვერ მოინიშნა`);
+  };
   const button = async (t, exact = true) => { await card.getByRole('button', { name: t, exact }).first().click({ timeout: 45000 }); await sleep(120); };
   const slide = async (name, v) => { await card.locator('label.range', { hasText: name }).first().locator('input').fill(String(v)); await sleep(120); };
   const param = async (def, key, v) => { const x = labItems[def].params.find((p) => p.key === key); if (x.options) await card.locator('.field', { hasText: x.name }).getByRole('button', { name: x.options.find(([k]) => k === v)[1], exact: true }).click(); else await slide(x.name, v); await sleep(120); };
@@ -64,8 +76,8 @@ async function play(e) {
       else if (k === 'ground') await button(v ? 'თითის შეხება' : 'თითის მოცილება'); else if (k === 'lift') { await button(v ? 'აწევა' : 'დაშვება'); await sleep(900); }
       else if (k === 'head') await slide('თავის შემობრუნება', v); else if (k === 'speed') await slide('საწყისი სიჩქარე', v); else if (k === 'q2') await slide('მოძრავი ბურთულის მუხტი', v);
       else if (k === 'q' && o.def === 'balance') { if (Math.abs(v - q.q / 2) < 0.01) await button('უძრავის მუხტის განახევრება'); else await slide('უძრავი ბურთულის მუხტი', v); } else if (k === 'q' && o.def === 'particle') await button(v < 0 ? 'ელექტრონი' : 'პროტონი'); else if (k === 'q' && !labItems[o.def].charge) await button('განმუხტვა'); else if (k === 'q') await slide('მუხტი', Math.round(v)); else say(`უცნობი ცვლილება ${k}`); } },
-    async par(o) { await pick(o); for (const [k, v] of Object.entries(o.c)) await param(o.def, k, v); },
-    async log(o) { await pick(o); await button('გაზომვის ჩაწერა'); }, async mark(o) { await act.move(o); await pick(o); await button('წერტილის მონიშვნა'); }, async act(o) { await pick(o); await button(o.text); await sleep(200); },
+    async par(o) { await pick(o); for (const [k, v] of Object.entries(o.c)) { await side(o.def, (x) => x.params?.includes(k)); await param(o.def, k, v); } },
+    async log(o) { await pick(o); await side(o.def, (x) => x.record); await button('გაზომვის ჩაწერა'); }, async mark(o) { await act.move(o); await pick(o); await button('წერტილის მონიშვნა'); }, async act(o) { await pick(o); await side(o.def, (x) => x.acts?.includes(o.i)); await button(o.text); await sleep(200); },
     async fire(o) { await pick(o); await button('გაშვება'); await sleep(o.time * 1000 + 500); }, async drop(o) { await pick(o); await button('მაგნიტის ჩაგდება'); await card.getByRole('button', { name: 'მაგნიტის ჩაგდება' }).waitFor({ timeout: 60000 }); await sleep(200); },
     async pass(o) { await pick(o); await card.locator('.chips').getByRole('button', { name: String(o.speed), exact: true }).click(); await button('მაგნიტის გატარება'); await sleep(400); await pg.waitForFunction(() => [...document.querySelectorAll('.labobj button')].some((b) => b.textContent === 'მაგნიტის გატარება' && !b.disabled), undefined, { timeout: 60000 }); },
     async layers(o) { for (const [k, v] of Object.entries(o.c)) { const h = pg.locator('.labshowhead[aria-expanded=false]'); if (await h.count()) { await h.click(); await sleep(300); } const all = await pg.evaluate(() => [...document.querySelectorAll('.labshow label')].map((x) => x.textContent)); const i = all.findIndex((t) => t === (names.find(([n]) => n === k) ?? [])[1]); if (i < 0) say(`ფენა ${k} სიაში არ არის`); else await pg.locator('.labshow label').nth(i).locator('input').setChecked(v); await sleep(600); } },
@@ -73,7 +85,7 @@ async function play(e) {
     async remove(o) { await pick(o); await button('წაშლა'); picked = ''; },
     async choose(o) { await pick(o); const scope = pg.locator('.labscope'), line = card.locator('[role=status]'); for (let i = 0; i < 80 && (await line.innerText()).includes('აირჩიეთ'); i++) { const r = await scope.boundingBox(); await pg.mouse.click(r.x + r.width * (0.1 + 0.8 * Math.random()), r.y + r.height * (0.15 + 0.7 * Math.random())); } },
     async droplet(o) { await pick(o); const line = card.locator('[role=status]'); await act.choose(o); let lo = 0, hi = 600; for (let i = 0; i < 12; i++) { const m = Math.round((lo + hi) / 2); await slide('ფირფიტების ძაბვა', m); const t = await line.innerText(); if (t.includes('გაჩერდა')) break; if (t.includes('ეშვება')) lo = m; else hi = m; } const w = card.getByRole('button', { name: 'ჩაწერა', exact: true }); if (await w.isEnabled()) await w.click(); await sleep(200); },
-    async wait(o) { await sleep(o.until ? Math.min(90000, o.time * 2500 + 1000) : Math.min(30000, o.time * 1000)); },
+    async wait(o) { await sleep(o.until ? Math.min(90000, o.time * (e.id === 'cryo' ? 1100 : 2500) + (e.id === 'cryo' ? 0 : 1000)) : Math.min(30000, o.time * 1000)); },
   };
   const names = (await load('/src/ui/labParts.tsx')).layerNames;
   await pg.goto(`${page0}#lab`); await sleep(900); await pg.locator('.labbar .labrow button').last().click(); await pg.locator('.labcard', { has: pg.getByText(e.title, { exact: true }) }).click(); await sleep(900);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { labItems } from '../src/lab/items';
-import { isRig, rigs, type RigState } from '../src/lab/rigs';
+import { labParts, type LabPart } from '../src/lab/parts';
+import { isRig, paramOf, rigs, type RigDef, type RigState } from '../src/lab/rigs';
 import type { LabDef, LabItem } from '../src/lab/types';
 
 /** მოდელის არც ერთი ნაწილი ჰაერში არ უნდა დარჩეს: ყველა ერთმანეთს და საბოლოოდ მაგიდას უნდა ეხებოდეს, პარამეტრების ნებისმიერ მნიშვნელობაზე. */
@@ -38,4 +39,13 @@ describe('მოდელის ნაწილები ჰაერში ა�
       if (isRig(def)) for (let i = 0; i < 60; i++) u.rig(q, s, 0.1); u.pipe?.(q); u.beam?.(q); u.wire?.(p.current ?? 0, 2, 1); u.leaf?.(40, 1); u.bob?.(6, 3); const l = floating(g); expect(l.length, `${d.name} ${JSON.stringify(p)} ${JSON.stringify(extra)}: ${l.slice(0, 5).join('; ')}`).toBeLessThanOrEqual(flying(def, s));
     }
   }, 60000);
+  it('დანადგარის ყოველ ნაწილს სახელი, ახსნა და საკუთარი ფორმა აქვს', () => {
+    for (const [def, parts] of Object.entries(labParts) as [RigDef, Record<string, LabPart>][]) {
+      const g = makeItem({ def, uuid: 'x' }), seen = new Set<string>(), nameless: string[] = []; g.traverse((o) => { if (o.userData.part && !o.userData.part.startsWith('w:')) seen.add(o.userData.part); let k: THREE.Object3D | null = o; while (k && !k.userData.part) k = k.parent; if (o instanceof THREE.Mesh && !k) nameless.push(o.geometry.type); });
+      expect([...seen].sort()).toEqual(Object.keys(parts).sort()); expect(nameless, def).toEqual([]);
+      const all = Object.values(parts), rig = rigs[def], p = paramOf(rig, {}), own = (f: (x: LabPart) => (string | number)[] | undefined) => all.flatMap((x) => f(x) ?? []).sort();
+      expect(own((x) => x.params)).toEqual(rig.params.map((x) => x.key).sort()); expect(own((x) => x.acts)).toEqual((rig.acts ?? []).map((_, n) => n)); expect(all.filter((x) => x.record)).toHaveLength(rig.row ? 1 : 0); for (const [k, x] of Object.entries(parts)) { if (!x.ghost) { expect(x.home, k).toBeDefined(); expect(x.half, k).toBeDefined(); } for (const t of Object.keys(x.touch ?? {})) { let ok = false; g.traverse((o) => { ok ||= o.userData.touch === t; }); expect(ok, t).toBe(true); } }
+      for (const x of all) { expect(x.about.length).toBeGreaterThan(40); if (x.reads) expect(x.reads(p, { ...rig.init }).length, x.name).toBeGreaterThan(0); }
+    }
+  });
 });

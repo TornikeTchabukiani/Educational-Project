@@ -387,10 +387,10 @@ const DdsAnalysis = () => <Analysis title="ანალიზი: როგო�
 
 const scanTime = (p: Params): Result => {
   const x = steps(p.f / 5, p.f * 2, 150), T = (f: number, n: number) => (p.m * 1e6) / (n * f), line = (n: number, name: string, color: string, dashed?: boolean) => ({ name, x, y: x.map((f) => T(f, n)), color, dashed });
-  return { chart: { series: [line(p.n, `${p.n} არხი`, SIM), line(p.n * 2, `${p.n * 2} არხი`, FORMULA, true)], xLabel: 'ამოკითხვის სიხშირე, Hz', yLabel: 'ჩანაწერის სიგრძე, s', format: (v) => eng(v, 's'), xFormat: (v) => eng(v, 'Hz') },
-    rows: [['ჩანაწერის სიგრძე', eng(T(p.f, p.n), 's')], ['ორ ამოკითხვას შორის', eng(1 / p.f, 's')], ['სიგნალი, რომელსაც სანდოდ აჩვენებს', `${eng(p.f / 4, 'Hz')}-მდე`]] };
+  return { chart: { series: [line(p.n, `${p.n} არხი`, SIM), line(p.n * 2, `${p.n * 2} არხი`, FORMULA, true)], xLabel: 'სინჯების სიხშირე, Hz', yLabel: 'ჩანაწერის სიგრძე, s', format: (v) => eng(v, 's'), xFormat: (v) => eng(v, 'Hz') },
+    rows: [['ჩანაწერის სიგრძე', eng(T(p.f, p.n), 's')], ['ორ სინჯს შორის', eng(1 / p.f, 's')], ['სიგნალი, რომელსაც სანდოდ აჩვენებს', `${eng(p.f / 4, 'Hz')}-მდე`]] };
 };
-const ScanAnalysis = () => <Analysis title="ანალიზი: რამდენ ხანს ეყოფა ხელსაწყოს მეხსიერება?" intro="ამოკითხვის სიხშირე გაზარდე და დააკვირდი, როგორ მოკლდება ჩანაწერი. ერთი და იგივე მეხსიერება ან ზუსტ დროს იძლევა, ან გრძელ ჩანაწერს." params={[P('m', 'მეხსიერება, Mbit', '', 16, 1, 512), P('n', 'არხების რაოდენობა', '', 8, 1, 16), P('f', 'ამოკითხვის სიხშირე', 'Hz', 2.4e7, 1e5, 5e8)]} compute={scanTime} />;
+const ScanAnalysis = () => <Analysis title="ანალიზი: რამდენ ხანს ეყოფა ხელსაწყოს მეხსიერება?" intro="სინჯების სიხშირე გაზარდე და დააკვირდი, როგორ მოკლდება ჩანაწერი. ერთი და იგივე მეხსიერება ან ზუსტ დროს იძლევა, ან გრძელ ჩანაწერს." params={[P('m', 'მეხსიერება, Mbit', '', 16, 1, 512), P('n', 'არხების რაოდენობა', '', 8, 1, 16), P('f', 'სინჯების სიხშირე', 'Hz', 2.4e7, 1e5, 5e8)]} compute={scanTime} />;
 
 const loading = (p: Params): Result => {
   const x = steps(2, 8, 140).map((e) => 10 ** e), err = (r: number, m: number) => (100 * r) / (r + m);

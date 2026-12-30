@@ -496,6 +496,6 @@ export function outline(o: THREE.Object3D, w0 = 0.42) {
   m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${key};`); };
   m.customProgramCacheKey = () => `outline${key}`; made.set(key, m); return m; };
   const list: THREE.Mesh[] = [];
-  o.traverse((q) => { if (q instanceof THREE.Mesh && !q.userData.mark && !q.userData.hull && /* გამჭვირვალე მინაში გარსი უკნიდან გამოჩნდებოდა */ !((q.material as THREE.Material).transparent && (q.material as THREE.Material).opacity < 0.5)) list.push(q); });
+  o.traverse((q) => { if (q instanceof THREE.Mesh && (!q.userData.mark || q.userData.pick) && !q.userData.hull && /* გამჭვირვალე მინაში გარსი უკნიდან გამოჩნდებოდა */ !((q.material as THREE.Material).transparent && (q.material as THREE.Material).opacity < 0.5)) list.push(q); });
   return list.map((q) => { const h = new THREE.Mesh(q.geometry, hull(q.getWorldScale(new THREE.Vector3()).x / (o.getWorldScale(new THREE.Vector3()).x || 1) || 1)); h.userData.hull = true; h.raycast = () => {}; q.add(h); return h; });
 }

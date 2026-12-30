@@ -539,6 +539,8 @@ const defs: ComponentDef[] = [
 ];
 
 export const library = new Map(defs.map((d) => [d.id, d]));
+/** პანელში საჩვენებელი კომპონენტები. */
+export const offered = [...library.values()].filter((d) => !d.retired);
 export function defOf(id: string): ComponentDef {
   const d = library.get(id);
   if (!d) throw new Error(`უცნობი კომპონენტი: ${id}`);

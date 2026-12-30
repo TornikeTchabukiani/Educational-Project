@@ -3,7 +3,7 @@ import { chapters, type Chapter, type Page } from '../content/chapters';
 import { guides } from '../content/guides';
 import { mathChapters } from '../content/mathematics';
 import { titles } from '../content/titles';
-import { library } from '../model/library';
+import { offered } from '../model/library';
 import { Contents } from './Contents';
 import { visit } from './Learn';
 
@@ -36,7 +36,7 @@ export function Reference({ id }: { id?: string }) {
         <section key={c.title}><h2>{k + 1}. {c.title}</h2><p className="about">{c.about}</p>
           <ol className="index" style={{ counterReset: `n ${start}` }}>{c.pages.map((e) => <li key={e.id}><a href={`#reference/${e.id}`}>{titles[e.id] ?? e.title}{e.circuit && <small className="tag">წრედი</small>}</a><span>{e.summary}</span></li>)}</ol></section>); })}
       {shown === divisions[0] && <section><h2>როგორ მუშაობს კომპონენტი?</h2><p className="about">აქ სახელოსნოს ნებისმიერი კომპონენტისა და ხელსაწყოს მუშაობის პრინციპს იპოვი.</p>
-        <dl className="parts">{[...new Set([...library.values()].map((d) => d.group))].map((g) => [g, [...library.values()].filter((d) => d.group === g)] as const).map(([g, list]) => <div key={g}><dt>{g}</dt><dd>{list.map((d) => <a key={d.id} href={`#reference/${d.article}`}>{d.name}</a>)}</dd></div>)}
+        <dl className="parts">{[...new Set(offered.map((d) => d.group))].map((g) => [g, offered.filter((d) => d.group === g)] as const).map(([g, list]) => <div key={g}><dt>{g}</dt><dd>{list.map((d) => <a key={d.id} href={`#reference/${d.article}`}>{d.name}</a>)}</dd></div>)}
           <div><dt>ხელსაწყოები</dt><dd>{tools.map(([k, name]) => <a key={k} href={`#reference/${guides[k]}`}>{name}</a>)}</dd></div></dl></section>}
     </div>
   );

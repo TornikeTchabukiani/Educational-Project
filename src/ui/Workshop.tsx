@@ -3,7 +3,7 @@ import { strToU8, zipSync } from 'fflate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toKicad } from '../kicad/export';
 import { alignBend, bendIndex, boards, defaultLeads, fits, freeSpot, HOME, LEFT, lostOn, resize, rightOf, holeOf, nearestHole, newJumper, occupied, middle, placeAt, rotate, seat, shift, turnOf, twoRow, wireColors, type Hole } from '../model/board';
-import { defaults, defOf, eng, isSource, library } from '../model/library';
+import { defaults, defOf, eng, isSource, offered } from '../model/library';
 import { activeView, isGround, onBoard } from '../model/connect';
 import { chipGroups } from '../model/chips';
 import { actual } from '../model/real';
@@ -445,7 +445,7 @@ export function Workshop() {
         {missing.length > 0 && !running && <section className="tray"><h2>{drawing ? 'დაფიდან სქემაზე' : 'სქემიდან დაფაზე'}</h2><p>{drawing ? 'დაფაზე დევს, სქემაზე ჯერ არ არის:' : 'სქემაზეა, დაფაზე ჯერ არ დევს:'}</p><div className="chips">{missing.map((q) => <button key={q.uuid} aria-pressed={tool.k === 'place' && tool.id === q.uuid} title={defOf(q.def).name} onPointerDown={(e) => pick(e, q.def, q.uuid)}>{q.ref}</button>)}</div>
           {drawing && <button className="wide" onClick={() => { store.edit(layOut(store.get().project)); requestAnimationFrame(() => sheetPane.current?.fit()); }}>ყველას განლაგება</button>}</section>}
         {level !== 'child' && <input className="find" type="search" aria-label="კომპონენტის ძებნა" placeholder="ძებნა, მაგ. 595" value={find} onChange={(e) => setFind(e.target.value.slice(0, 40))} />}
-        {groups.map((g) => { const word = level === 'child' ? '' : find.trim().toLowerCase(), list = [...library.values()].filter((d) => d.group === g && (d.basic || level !== 'child') && (!word || `${d.name} ${d.valueText(defaults(d))}`.toLowerCase().includes(word))), open = group === g || !!word; return list.length > 0 && (
+        {groups.map((g) => { const word = level === 'child' ? '' : find.trim().toLowerCase(), list = offered.filter((d) => d.group === g && (d.basic || level !== 'child') && (!word || `${d.name} ${d.valueText(defaults(d))}`.toLowerCase().includes(word))), open = group === g || !!word; return list.length > 0 && (
           <section key={g}><h2><button aria-expanded={open} onClick={() => { const n = open ? '' : g; setGroup(n); remember('wredebi.group', n); }}><i>{open ? '▾' : '▸'}</i>{g}<small>{list.length}</small></button></h2>
             {open && <div className={list[0].box ? 'rows' : ''}>{list.map((d) => (
               <button key={d.id} title={d.box ? d.description.hobby : undefined} aria-label={d.box ? d.name : undefined} disabled={running} aria-pressed={tool.k === 'place' && tool.def === d.id} onPointerDown={(e) => pick(e, d.id)} onKeyDown={(e) => { if (e.key === 'Enter') { if (isSource(d.id) && !drawing) addSource.current(d.id); else setTool({ k: 'place', def: d.id, rot: 0 }); } }}>

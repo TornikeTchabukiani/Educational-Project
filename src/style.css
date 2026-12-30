@@ -103,7 +103,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 .pager{flex-wrap:nowrap}.pager a{flex:1 1 0;min-width:0}.pager>span{display:none}
 @media(max-width:520px){.pager{flex-direction:column}.pager a{flex:none}}
 nav .short{display:none}@media(max-width:1000px){nav .long{display:none}nav .short{display:inline}}
-.lab .palette h2{font-size:14px;margin:10px 4px 6px}.lab .segmented{display:flex;margin:0}.lab .segmented button{padding:6px 12px}
+.lab .palette h2{font-size:14px;margin:10px 4px 6px}.lab .shelf{margin:0 -10px 8px;padding:2px 10px 12px;background:#eef5f1;border-bottom:1px solid var(--line)}.lab .segmented{display:flex;margin:0}.lab .segmented button{padding:6px 12px}
 .labtags{position:absolute;inset:0;overflow:hidden;pointer-events:none}.labtags span{position:absolute;top:0;left:0;white-space:nowrap;font-size:13px;font-weight:600;line-height:1.5;padding:1px 9px;border-radius:9px;background:#17231fe6;color:#fff;font-variant-numeric:tabular-nums}.labtags .pos{background:#b3231f}.labtags .neg{background:#1f4f94}
 .workshop.lab{grid-template:auto minmax(0,1fr)/var(--l) minmax(0,1fr)}.lab .palette{grid-row:2}.lab .center{grid-row:2;display:flex;flex-direction:column}.lab .stage{flex:1;min-height:0}
 .labrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lab .fine{margin:0}
@@ -227,3 +227,5 @@ main:has(.reading){max-width:1400px}.reading{--text:720px;--wide:1060px}.page{mi
 form.row input{border:1px solid var(--line);border-radius:7px;padding:8px 11px;font:inherit}
 .screen.off{text-align:center;padding:0 16px}
 .leadrow *{margin:0}.leadrow{min-height:32px}.leads>.lead{justify-self:start}.leadrow input:not([type=checkbox]){border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}.leadrow .icon{margin-left:auto}.lead b{padding-left:8px}
+.latch.wide{width:min(100%,640px)}.cpu{display:flex;flex-wrap:wrap;gap:12px 28px;margin:12px 0;align-items:flex-start}.cpu table{flex:1 1 340px;font-size:15px;margin:0}.cpu td,.cpu th{padding:4px 8px}.cpu tr[data-now]{background:#dcefe6}.cpu select{padding:3px 6px;margin-right:6px;font-size:14px}.cpu code{font-variant-numeric:tabular-nums}.cpu dl{flex:0 1 210px;margin:0;display:grid;gap:10px}.cpu dt{font-size:13px;color:var(--soft)}.cpu dd{margin:0;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.states{grid-template-columns:repeat(8,minmax(0,1fr))}@media(max-width:520px){.states.mem{grid-template-columns:repeat(4,minmax(0,1fr))}}

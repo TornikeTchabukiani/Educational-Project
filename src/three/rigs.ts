@@ -5,6 +5,8 @@ import { Spark } from './spark';
 import { body, looks, partOfDay } from './bot';
 import { fields } from './fields';
 import { media } from './media';
+import { kits } from '../lab/kit';
+import { Stage } from './stage';
 import { ball, box, brass, cyl, dark, deck, foot, mesh, metal, plastic, std } from './kit';
 
 const RED = '#cf2a20', BLUE = '#2463b5', copper = () => std('#c77b43', 0.3, 0.75), steel = () => std('#8f979c', 0.35, 0.8);
@@ -205,4 +207,7 @@ const models: Record<RigDef, (g: THREE.Group) => Live> = {
   },
 };
 /** ხელსაწყოს მოდელი; userData.rig ყოველ კადრში მდგომარეობას ასახავს. */
-export function makeRig(def: RigDef, g: THREE.Group) { const live = models[def](g), rig = rigs[def]; g.userData.rig = (q: LabItem, s: RigState, dt: number) => live(paramOf(rig, q), s, dt); g.userData.rig({ uuid: '', def, x: 0, z: 0, rot: 0, q: 0 }, { ...rig.init }, 0); }
+export function makeRig(def: RigDef, g: THREE.Group) {
+  const live = models[def](g), rig = rigs[def], turns: THREE.Object3D[] = []; g.traverse((o) => { if (o.userData.turn) turns.push(o); }); const stage = kits[def] ? (g.userData.stage = new Stage(def, g)) : undefined;
+  g.userData.rig = (q: LabItem, s: RigState, dt: number) => { const p = paramOf(rig, q); live(p, s, dt); for (const o of turns) { const x = rig.params.find((k) => k.key === o.userData.turn)!; o.rotation.z = 2.4 - (4.8 * (p(x.key) - x.min)) / (x.max - x.min); } return stage?.update(q, dt, s); }; g.userData.rig({ uuid: '', def, x: 0, z: 0, rot: 0, q: 0 }, { ...rig.init }, 0);
+}

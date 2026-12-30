@@ -215,11 +215,13 @@ const power = (max: number, breakAt: number): Limit[] => [
   { label: 'შებრუნებული კვება', unit: 'V', value: (r) => Math.max(0, volts(r, 'GND', 'VCC')), max: () => 0.5, breakAt: 2, tau: 0.5, fix: 'კვების პლიუსი და მინუსი ერთმანეთში აგერიათ. ფეხების ნომრები სქემაზე შეამოწმეთ.' },
 ];
 
+/** სახელოსნოს სია: მუშაობს სტატიის წრედში ან ცალკე თემას სჭირდება. დანარჩენი მხოლოდ ძველი ფაილებისთვის ინახება. */
+const kept = new Set('00 02 04 05 08 10 14 32 86 125 245 4066 74 112 164 165 175 573 574 595 160 163 193 393 4017 4060 138 139 148 151 157 4051 4511 85 283'.split(' ').map((n) => `hc${n}`).concat('ne555'));
 export const chipDefs: ComponentDef[] = chips.map((c) => {
   const pins = c.pins.split(' '), logic = logicOf(c, pins), outs = new Set(logic.drives.map((d) => d.pin)), n = pins.length, timer = c.id === 'ne555', drives = [...outs];
   const pro: ParamDef[] = [{ key: 'iMax', label: 'გამოსავლის მაქს. დენი', unit: 'A', default: timer ? 0.2 : 0.025, min: 1e-3, max: 1, level: 'hobby' }], inputs = logic.senses.map((s) => s.a).filter((p) => !p.startsWith('_') && p !== 'GND');
   return {
-    id: c.id, article: c.article, name: `${c.value} · ${c.name}`, refPrefix: 'U', group: c.group, box: true, ...draw(c, pins, outs),
+    id: c.id, article: c.article, name: `${c.value} · ${c.name}`, refPrefix: 'U', group: c.group, box: true, ...(kept.has(c.id) ? {} : { retired: true }), ...draw(c, pins, outs),
     description: { child: c.child, hobby: c.hobby, pro: c.pro ?? `${c.hobby} მოდელი: გადართვის ზღვარი კვების ${c.schmitt ? '55% აღმავალი და 32% დაღმავალი სიგნალისთვის' : 'ნახევარია'}, გამოსავალი წინაღობა 45 Ω, დაყოვნება 10 ns. შესავლის დამცავი დიოდები და წრფივი რეჟიმი გათვალისწინებული არ არის. ჩართვისას ტრიგერები 0-შია.` },
     params: pro, footprint: `Package_DIP:DIP-${n}_W7.62mm`, trust: 'typical', source: `${c.value}-ის ქცევითი მოდელი ტიპური პარამეტრებით`,
     place: { kind: 'rigid', chip: true, pins: Object.fromEntries(pins.map((p, i) => [p === 'NC' ? `NC${i + 1}` : p, [i < n / 2 ? [i * G, 0] : [(n - 1 - i) * G, -3 * G]]])) },

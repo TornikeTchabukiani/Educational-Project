@@ -10,6 +10,8 @@ import { MAG, SIZE as S, TABLE as T, type LabDef, type LabItem, type LabProject 
 import { ball, box, brass, cyl, dark, foot, mesh, metal, plastic, std } from './kit';
 import { dispose, outline } from './parts';
 import { makeRig } from './rigs';
+import { labParts } from '../lab/parts';
+import type { Stage } from './stage';
 import { Spark } from './spark';
 import type { Bot } from './bot';
 import { lights } from './scene';
@@ -26,6 +28,10 @@ function weave(a: string, b: string, n: number) {
 /** თითი, რომელიც გამტარს ამიწებს. */
 function addFinger(g: THREE.Group, x: number, y: number) { const finger = new THREE.Group(), skin = std('#e2ab86', 0.75); finger.add(mesh(ball(0.75), skin), mesh(cyl(0.75, 5.5), skin, 0, 2.75)); finger.position.set(x, y, -0.6); finger.rotation.set(-0.35, 0, -0.55); finger.visible = false; g.add(finger); g.userData.finger = finger; }
 const UP = new THREE.Vector3(0, 1, 0);
+/** მინა ან სითხე, რომლის მიღმაც სხვა საგანი ჩანს. */
+const thin = (o: THREE.Mesh) => { const m = o.material as THREE.Material; return m.transparent && m.opacity < 0.6; };
+/** ერთ ჭურჭელში დგანან თუ არა. */
+const inside = (a: THREE.Object3D, b: THREE.Object3D) => { const top = (o: THREE.Object3D | null): THREE.Object3D | null => { while (o && !o.userData.part) o = o.parent; return o; }, p = top(a)?.userData.part, q = top(b)?.userData.part; return p === q || Object.values(labParts).some((l) => l[q] && (l[q].seat === p || (l[q].seat && l[q].seat === l[p]?.seat))); };
 export function makeItem(q: Pick<LabItem, 'def' | 'uuid'>): THREE.Group {
   const g = new THREE.Group(); g.userData.uuid = q.uuid; if (isRig(q.def)) { g.userData.def = q.def; makeRig(q.def, g); return g; }
   switch (q.def) {
@@ -156,12 +162,13 @@ function ribbon(seg: number[], color: string, w: number, y: number, order: numbe
 }
 export const FORCE = '#7a3f98';
 
+export interface Hit { id: string; height: number; part?: string; /** სადენის კლემა. */ term?: string; /** ღილაკი ან სახელური. */ touch?: string }
 export class LabScene {
   readonly canvas: HTMLCanvasElement; readonly controls: OrbitControls;
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(30, 1, 5, 3000);
   private items = new THREE.Group(); private field = new THREE.Group(); private marks = new THREE.Group(); private ghostBox = new THREE.Group(); private built = new Map<string, THREE.Group>();
   private plus = signTexture(true); private minus = signTexture(false); private signs: THREE.Sprite[] = []; private signBox = new THREE.Group();
-  private hull: THREE.Mesh[] = []; private chosen?: string; private ray = new THREE.Raycaster(); private ro: ResizeObserver; private mode: 'top' | 'angle' = 'angle';
+  private hull: THREE.Mesh[] = []; private edges: THREE.LineSegments[] = []; private piece?: string; private chosen?: string; private ray = new THREE.Raycaster(); private ro: ResizeObserver; private mode: 'top' | 'angle' = 'angle';
   private project?: LabProject; private solved?: Solved; private motion?: Motion; private field2?: Magnetics; private liftNow = new Map<string, number>(); private arrows: { box: THREE.Group; shaft: THREE.Mesh; tip: THREE.Mesh }[] = []; private arrowBox = new THREE.Group(); private bitBox = new Map<string, THREE.InstancedMesh>(); private flightBox = new Map<string, { n: number; dot: THREE.Mesh; path?: THREE.Mesh }>(); private flashes: { o: THREE.Object3D; t: number; step: (left: number, dt: number) => void }[] = []; private fieldSig = ''; private fieldTimer = 0; private last = performance.now(); private leafNow = new Map<string, number>();
   /** ყოველი კადრის შემდეგ: წარწერების ადგილის გასაახლებლად. */ onFrame?: (dt: number) => void;
 
@@ -212,11 +219,11 @@ export class LabScene {
       if (o.userData.finger) o.userData.finger.visible = !!q.ground; if (o.userData.head) o.userData.head.rotation.y = -((q.head ?? 0) * Math.PI) / 180;
       if (o.userData.arrow) { const [ex, ez] = fieldAt(solved.sources, q.x / 100, q.z / 100), e = Math.hypot(ex, ez); o.userData.arrow(e < 50 ? 0 : Math.min(16, 3 + 3.2 * Math.log10(1 + e / 800) * 2), Math.atan2(ez, ex) - (q.rot * Math.PI) / 180); }
     }
-    this.markers(); this.charges(); this.layers(); this.pushes(forces); this.select(this.chosen);
+    this.markers(); this.charges(); this.layers(); this.pushes(forces); this.select(this.chosen, this.piece);
   }
   private animate(dt: number) {
     const k = 1 - Math.exp(-dt * 7);
-    for (const q of this.project?.items ?? []) { const o = this.built.get(q.uuid); if (!o) continue; if (isRig(q.def)) { o.userData.rig(q, this.motion?.rigs[q.uuid] ?? rigs[q.def].init, dt); continue; } if (o.userData.leaf) o.userData.leaf(leafAngle(this.solved?.leaves.get(q.uuid) ?? 0), k); if (o.userData.arm) o.userData.arm.rotation.y = ((this.motion?.arms[q.uuid]?.angle ?? restAngle) * Math.PI) / 180; if (o.userData.needle) o.userData.needle.rotation.y = (-((this.motion?.needles[q.uuid]?.angle ?? -90) - q.rot) * Math.PI) / 180; if (o.userData.hand) { const c = this.motion?.coils[q.uuid], v = param(q, 'mode') ? param(q, 'current') / 2 : Math.tanh((c?.emf ?? 0) / 0.12); o.userData.hand.rotation.z = -v * 1.05; } if (o.userData.pipe) o.userData.pipe(q, this.motion?.falls[q.uuid]?.t); if (o.userData.lift) { const y = this.liftNow.get(q.uuid) ?? (q.lift ? 1 : 0), n = y + ((q.lift ? 1 : 0) - y) * k; this.liftNow.set(q.uuid, n); o.userData.lift.position.y = n * 24; if (q.lift) o.userData.solid.layers.enable(0); else o.userData.solid.layers.disableAll(); }
+    for (const q of this.project?.items ?? []) { const o = this.built.get(q.uuid); if (!o) continue; if (isRig(q.def)) { if (o.userData.rig(q, this.motion?.rigs[q.uuid] ?? rigs[q.def].init, dt) && q.uuid === this.chosen) this.select(this.chosen, this.piece); continue; } if (o.userData.leaf) o.userData.leaf(leafAngle(this.solved?.leaves.get(q.uuid) ?? 0), k); if (o.userData.arm) o.userData.arm.rotation.y = ((this.motion?.arms[q.uuid]?.angle ?? restAngle) * Math.PI) / 180; if (o.userData.needle) o.userData.needle.rotation.y = (-((this.motion?.needles[q.uuid]?.angle ?? -90) - q.rot) * Math.PI) / 180; if (o.userData.hand) { const c = this.motion?.coils[q.uuid], v = param(q, 'mode') ? param(q, 'current') / 2 : Math.tanh((c?.emf ?? 0) / 0.12); o.userData.hand.rotation.z = -v * 1.05; } if (o.userData.pipe) o.userData.pipe(q, this.motion?.falls[q.uuid]?.t); if (o.userData.lift) { const y = this.liftNow.get(q.uuid) ?? (q.lift ? 1 : 0), n = y + ((q.lift ? 1 : 0) - y) * k; this.liftNow.set(q.uuid, n); o.userData.lift.position.y = n * 24; if (q.lift) o.userData.solid.layers.enable(0); else o.userData.solid.layers.disableAll(); }
       if (o.userData.bob) { const w = this.motion?.swings[q.uuid], a = (q.rot * Math.PI) / 180, x = w?.x ?? 0, z = w?.z ?? 0; o.userData.bob(x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)); } }
     this.papers(); this.particles(); for (const f of this.flashes) { f.t -= dt; if (f.t > 0) f.step(f.t, dt); else { f.o.removeFromParent(); dispose(f.o); } } this.flashes = this.flashes.filter((f) => f.t > 0);
   }
@@ -290,19 +297,43 @@ export class LabScene {
   /** ეკვიპოტენციური წირის საფეხური, V: წარწერისთვის. */
   step(): number | undefined { if (!this.solved || !this.project?.layers.levels) return undefined; const s = levelSet(potentialGrid(this.solved.sources, 2)); return s.length ? s[s.length - 1] / 10 : undefined; }
 
-  select(uuid?: string) { this.chosen = uuid; for (const h of this.hull) h.removeFromParent(); (this.hull[0]?.material as THREE.Material | undefined)?.dispose(); const o = uuid ? this.built.get(uuid) : undefined; this.hull = o ? outline(o, this.project?.items.find((q) => q.uuid === uuid)?.def === 'balance' ? 0.13 : isRig(o.userData.def ?? '') ? 0.1 : 0.3) : []; }
+  select(uuid?: string, piece?: string) {
+    this.chosen = uuid; this.piece = piece; for (const h of [...this.hull, ...this.edges]) h.removeFromParent(); (this.hull[0]?.material as THREE.Material | undefined)?.dispose(); for (const e of this.edges) { e.geometry.dispose(); (e.material as THREE.Material).dispose(); } this.edges = [];
+    const o = uuid ? this.built.get(uuid) : undefined, def = this.project?.items.find((q) => q.uuid === uuid)?.def;
+    // რამდენიმე ნაწილისგან შედგენილ დანადგარში მხოლოდ არჩეული ნაწილი ინიშნება
+    if (o && def && labParts[def]) {
+      const own: THREE.Object3D[] = []; if (piece) o.traverse((q) => { if (q.userData.part === piece) own.push(q); }); this.hull = own.flatMap((q) => outline(q, 0.12));
+      for (const q of own) q.traverse((m) => { if (!(m instanceof THREE.Mesh) || m.userData.mark || m.userData.hull || !thin(m)) return; const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 30), new THREE.LineBasicMaterial({ color: '#ff8a00', toneMapped: false })); e.raycast = () => {}; m.add(e); this.edges.push(e); });
+      return;
+    }
+    this.hull = o ? outline(o, this.project?.items.find((q) => q.uuid === uuid)?.def === 'balance' ? 0.13 : isRig(o.userData.def ?? '') ? 0.1 : 0.3) : [];
+  }
   private ghostKey = '';
   ghost(q?: LabItem, ok = true) {
     const key = q ? `${q.def}${ok}` : ''; if (key !== this.ghostKey) { this.ghostKey = key; dispose(this.ghostBox); this.ghostBox.clear(); if (q) { const g = makeItem(q); g.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = false; const m = o.material as THREE.MeshStandardMaterial; m.transparent = true; m.opacity = Math.min(m.opacity, 0.55); if (!ok) { m.map = null; m.color.set('#e02d20'); } } }); this.ghostBox.add(g); } }
     if (q) { this.ghostBox.position.set(q.x, 0, q.z); this.ghostBox.rotation.y = (-q.rot * Math.PI) / 180; }
   }
+  /** დანადგარის ნაწილების სცენა: ხელით აღება, სადენი, ჩასხმა. */
+  stage(id: string): Stage | undefined { return this.built.get(id)?.userData.stage; }
+  /** კურსორის წერტილი კამერისკენ მიბრუნებულ სიბრტყეზე, რომელიც დანადგარის მოცემულ წერტილზე გადის. აბრუნებს დანადგარის კოორდინატებს. */
+  reachAt(id: string, x: number, y: number, height: number): THREE.Vector3 | undefined { const o = this.built.get(id); if (!o) return undefined; this.aim(x, y); const p = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3()); return p ? o.worldToLocal(p) : undefined; }
+  /** კურსორი დანადგარის ამ ნაწილზე დგას. */
+  aimed(id: string, part: string, x: number, y: number) { this.aim(x, y); return !!this.stage(id)?.aimed(part, this.ray.ray); }
   private aim(x: number, y: number) { const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.camera); }
   inside(x: number, y: number) { return document.elementFromPoint(x, y) === this.canvas; }
   /** წერტილი მოცემულ სიმაღლეზე, სმ. */
   pointAt(x: number, y: number, height = Y0): [number, number] | undefined { this.aim(x, y); const q = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3()); return q ? [q.x, q.z] : undefined; }
   /** საგანი კურსორთან და სიმაღლე, რომელზეც ის დავიჭირეთ. */
-  hit(x: number, y: number): { id: string; height: number } | undefined {
-    this.aim(x, y); const h = this.ray.intersectObjects(this.items.children, true)[0]; let o: THREE.Object3D | null = h?.object ?? null; while (o && !o.userData.uuid) o = o.parent; return o ? { id: o.userData.uuid, height: Math.max(0, h.point.y) } : undefined;
+  hit(x: number, y: number): Hit | undefined {
+    // უხილავი ნაწილი არ ინიშნება; გამონაკლისია კლემის გარშემო მდგარი სფერო, რომელიც სადენის ბოლოს დაჭერას აადვილებს
+    const seen = (o: THREE.Object3D | null): boolean => { if (o?.userData.term) o = o.parent; while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+    this.aim(x, y); const all = this.ray.intersectObjects(this.items.children, true).filter((q) => seen(q.object)), h = all[0]; if (!h) return undefined;
+    const seek = (o: THREE.Object3D | null, key: 'uuid' | 'part' | 'term' | 'touch'): string | undefined => { while (o && !(key in o.userData)) o = o.parent; return o?.userData[key]; }, id = seek(h.object, 'uuid'); if (!id) return undefined;
+    // მინისა და სითხის მიღმა მდგარი ნაწილი უპირატესია; ჭურჭელს ვირჩევთ, როცა მის უკან მხოლოდ ქვესადგამი ან სხვა საგანია
+    const own = all.filter((q) => seek(q.object, 'uuid') === id), solid = own.find((q) => !thin(q.object as THREE.Mesh)), back = solid && seek(solid.object, 'part'), veil = own.slice(0, solid ? own.indexOf(solid) : undefined).map((q) => seek(q.object, 'part')), inner = veil.find((k) => k && k !== veil[0]);
+    // ხელი მხოლოდ იმ ღილაკს ან კლემას ეხება, რომელსაც წინ არაფერი ფარავს
+    const height = Math.max(0, h.point.y), term = seek(own[0].object, 'term') ?? (own[0].object.userData.end as string | undefined), touch = solid === own[0] || own[0].object.userData.grab ? seek(own[0].object, 'touch') : undefined;
+    return { id, height, term, touch, part: !veil.length ? back : solid && inside(own[0].object, solid.object) ? back : (inner ?? veil[0]) };
   }
   /** წერტილის ადგილი ეკრანზე, კანვასის კუთხიდან პიქსელებში. */
   screen(x: number, y: number, z: number): [number, number] { const v = new THREE.Vector3(x, y, z).project(this.camera); return [((v.x + 1) / 2) * this.host.clientWidth, ((1 - v.y) / 2) * this.host.clientHeight]; }
@@ -325,4 +356,16 @@ export function labThumbnails(show: (all: Record<string, string>) => void, first
     const next = () => { const d = left.shift(); if (!d) { close(); close = () => {}; return; } try { draw(d); show({ ...pictures }); } catch { /* ამ საგანს პანელში მხოლოდ სახელი ექნება */ } timer = window.setTimeout(next, 30); }; timer = window.setTimeout(next, 60);
   } catch { /* WebGL-ის გარეშე პანელი ტექსტით რჩება */ }
   return () => { clearTimeout(timer); close(); close = () => {}; };
+}
+
+const partPictures: Record<string, string> = {};
+/** თაროზე დადებული ნაწილების სურათები; გასაღებია „დანადგარი/ნაწილი“. */
+export function partThumbnails(def: LabDef): Record<string, string> {
+  const all = labParts[def]; if (!all || Object.keys(all).every((k) => all[k].ghost || partPictures[`${def}/${k}`])) return partPictures;
+  try {
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(168, 120); r.toneMapping = THREE.ACESFilmicToneMapping; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1.4, 1, 1000), g = makeItem({ uuid: 'x', def }), stage = g.userData.stage as Stage; lights(scene, r); scene.add(g);
+    for (const k of Object.keys(all)) if (!all[k].ghost) { for (const o of g.children) o.visible = o === stage.parts.get(k)!.outer; const s = stage.parts.get(k)!, d = Math.max(s.size.x, s.size.y * 1.35, s.size.z) * 2.4 + 4; const at = s.c.clone().add(s.outer.position); cam.position.copy(at).add(new THREE.Vector3(-0.35, 0.42, 1).normalize().multiplyScalar(d)); cam.lookAt(at); r.render(scene, cam); partPictures[`${def}/${k}`] = r.domElement.toDataURL(); }
+    dispose(g); r.dispose(); r.forceContextLoss();
+  } catch { /* WebGL-ის გარეშე პანელი ტექსტით რჩება */ }
+  return { ...partPictures };
 }

@@ -16,7 +16,7 @@ describe('სქემისა და დაფის შედარება'
   it.each(all)('%s: სწორ დაფაზე შენიშვნა არ არის', (_, p) => { expect(compare(p)).toEqual([]); });
   it.each(all)('%s: მინიშნებებით დაფა სადენების გარეშე ბოლომდე აეწყობა', (_, p) => {
     let q: Project = { ...p, jumpers: [] }, n = 0;
-    for (; n < 30; n++) { const w = compare(q)[0]; if (!w) break; expect(w.k).toBe('wire'); expect(w.wire).toBeDefined(); q = { ...q, jumpers: [...q.jumpers, newJumper(w.wire![0], w.wire![1], '')] }; }
+    for (; n < 90; n++) { const w = compare(q)[0]; if (!w) break; expect(w.k).toBe('wire'); expect(w.wire).toBeDefined(); q = { ...q, jumpers: [...q.jumpers, newJumper(w.wire![0], w.wire![1], '')] }; }
     expect(compare(q)).toEqual([]); expect(n).toBeLessThanOrEqual(Math.max(p.jumpers.length, 0) + p.instruments.length + 2);
   });
   it('შებრუნებული რეზისტორი შეცდომა არ არის, შუქდიოდი კი არის', () => {
