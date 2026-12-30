@@ -1,3 +1,4 @@
+import type { Snap } from '../feedback/shot';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -76,7 +77,7 @@ export class BoardScene {
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.shadowMap.enabled = true; this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.canvas = this.renderer.domElement; host.prepend(this.canvas);
+    this.canvas = this.renderer.domElement; (this.canvas as Snap).snap = () => this.renderer.render(this.scene, this.camera); host.prepend(this.canvas);
     this.scene.background = new THREE.Color('#b9c8c2'); this.sun = lights(this.scene, this.renderer);
     const table = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), std('#6f8a80', 0.95)); table.receiveShadow = true;
     this.scene.add(table, this.board, this.items, this.overlay, this.ghostBox, this.probes, this.lead);

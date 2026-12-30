@@ -25,7 +25,7 @@ function texts(): Plugin {
   const load = (d: string) => Object.fromEntries((readdirSync(new URL(`./${d}`, import.meta.url), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => `${d}/${f.replaceAll('\\', '/')}`).sort().map((f) => [f, readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')]));
   const make = () => `window.gonieriTexts=${JSON.stringify(extract(load('src'), load('tests'), (code, tsx) => parseAst(code, { lang: tsx ? 'tsx' : 'ts' })))}`, code = make();
   return {
-    name: 'texts', config: () => ({ define: { __TEXTS__: JSON.stringify(createHash('md5').update(code).digest('hex').slice(0, 10)) } }),
+    name: 'texts', config: () => ({ define: { __BUILD__: JSON.stringify(`${new Date().toISOString().slice(0, 10)} ${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)}`), __TEXTS__: JSON.stringify(createHash('md5').update(code).digest('hex').slice(0, 10)) } }),
     generateBundle() { this.emitFile({ type: 'asset', fileName: 'texts.js', source: code }); },
     configureServer(server) { server.middlewares.use('/texts.js', (_, res) => { res.setHeader('Content-Type', 'text/javascript'); res.end(make()); }); },
   };

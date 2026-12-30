@@ -6,6 +6,8 @@ import { createRoot } from 'react-dom/client';
 import { About } from './content/About';
 import { BigScreen } from './ui/BigScreen';
 import { Editor } from './edit/Editor';
+import { Feedback } from './feedback/Feedback';
+import { watch } from './feedback/trail';
 import { usePhone } from './ui/device';
 import { Home } from './ui/Home';
 import { SiteMap } from './ui/SiteMap';
@@ -34,10 +36,12 @@ function App() {
       <header>
         <a className="brand" href="#home">გონიერი</a>
         <nav>{(Object.keys(pages) as (keyof typeof pages)[]).map((k) => <a key={k} href={`#${k}`} aria-label={pages[k][0]} aria-current={k === page ? 'page' : undefined}><span className="long">{pages[k][0]}</span><span className="short">{pages[k][1]}</span></a>)}</nav>
+        <Feedback />
       </header>
       <div id="editbar" />
       {phone && (page === 'workshop' || page === 'lab') ? <main><BigScreen lab={page === 'lab'} /></main> : page === 'workshop' || page === 'lab' ? <main className="full">{page === 'lab' ? <Lab /> : <Workshop />}</main> : page === 'home' ? <main className="full"><Home /></main> : <main>{page === 'map' ? <SiteMap /> : page === 'reference' ? <Reference id={id} /> : <About />}</main>}
     </>
   );
 }
+watch();
 createRoot(document.getElementById('root')!).render(<><App /><Editor /></>);

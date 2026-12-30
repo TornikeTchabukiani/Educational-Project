@@ -13,6 +13,7 @@ import { makeRig } from './rigs';
 import { labParts } from '../lab/parts';
 import { kits, setupOf } from '../lab/kit';
 import { supply } from './media';
+import type { Snap } from '../feedback/shot';
 import { Stage } from './stage';
 import { Spark } from './spark';
 import type { Bot } from './bot';
@@ -176,13 +177,16 @@ export class LabScene {
 
   constructor(private host: HTMLElement, theme?: Theme) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true }); this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.shadowMap.enabled = true; this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.canvas = this.renderer.domElement; host.prepend(this.canvas); this.scene.background = new THREE.Color('#c4ccd0'); lights(this.scene, this.renderer);
+    this.canvas = this.renderer.domElement; (this.canvas as Snap).snap = () => this.redraw(); host.prepend(this.canvas); this.scene.background = new THREE.Color('#c4ccd0'); lights(this.scene, this.renderer);
     const top = mesh(new THREE.PlaneGeometry(2 * T.w, 2 * T.d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tableTop(), roughness: 0.75 }), 0, 0.02), slab = mesh(box(2 * T.w + 3, 3, 2 * T.d + 3), std('#8a5f3c', 0.6), 0, -1.52); top.castShadow = false;
     this.low = !!theme; this.room = new Room(this.scene, T.d, theme); this.clock();
     this.scene.add(slab, top, this.items, this.signBox, this.arrowBox, this.field, this.marks, this.ghostBox);
     this.controls = new OrbitControls(this.camera, this.canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.05, minDistance: 30, maxDistance: 700 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('angle');
-    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; if (now - this.minute > 60000) { this.minute = now; this.clock(); } this.room.step(); this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.renderer.render(this.scene, this.camera); if (this.bot) { this.bot.update(dt); this.bot.render(this.renderer, host.clientWidth, host.clientHeight); } });
+    this.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.paused) return; if (now - this.minute > 60000) { this.minute = now; this.clock(); } this.room.step(); this.controls.update(); this.onFrame?.(dt); this.animate(dt); this.redraw(dt); });
+  }
+  private redraw(dt = 0) {
+    this.renderer.render(this.scene, this.camera); if (this.bot) { this.bot.update(dt); this.bot.render(this.renderer, this.host.clientWidth, this.host.clientHeight); }
   }
   /** ხუთკუნჭულა მხოლოდ ლაბორატორიის გვერდზეა. */ bot?: Bot;
   /** სტატიაში ცდა ეკრანს მიღმა არ იხატება. */ paused = false;
