@@ -1,10 +1,10 @@
 import { SEGMENTS, segmentShapes } from '../model/segments';
 import * as THREE from 'three';
 import { waveAt } from '../engine/circuit';
-import { holeOf, HOME } from '../model/board';
+import { holeOf, HOME, LEFT, rightOf } from '../model/board';
 import { eng, isSource, ledColors, defOf } from '../model/library';
 import { socket } from './media';
-import type { Jumper, Part, Point } from '../model/types';
+import type { BoardSize, Jumper, Part, Point } from '../model/types';
 
 /** დაფის სისქე; ყველა ზომა მილიმეტრებშია. */
 export const H = 8.5;
@@ -262,17 +262,20 @@ const tube = (path: THREE.Curve<V3>, r: number, color: string, per = 0.7) => mes
 const lay = (q: Point, y: number) => new THREE.Vector3(q[0], H + y, q[1]);
 
 /** დაფის მარჯვნივ მდგომ წყაროს მომჭერები სარკისებურად აქვს, რომ პლიუსი დაფასთან ახლოს იყოს და სადენები არ გადაიკვეთოს. */
-const facing = (x: number) => (x > 45 ? -1 : 1);
+const facing = (x: number) => (x > edge + 3.7 ? -1 : 1);
+/** დაფის მარჯვენა კიდე; მოწყობილობის სადენები მის გარშემო გადის. */
+let edge = rightOf('half');
 /** წყაროს სადენი მომჭერიდან ხვრელამდე. მონიშვნისთვის და მოღუნვისთვის ახსოვს, რომელ კონტაქტს ეკუთვნის. */
 function cord(g: THREE.Group, p: Part, pin: string, from: V3, out: V3, color: string) {
   (g.userData.posts ??= {})[pin] = [out.x, out.z] satisfies Point;
   if (!p.board[pin]?.length) return;
   const to = at(p.board[pin][0]), via = p.via?.[pin] ?? [], peak = up(to, 7 + from.distanceTo(to) * 0.06);
   // დაფის გვერდით მდგომი წყაროდან სადენი სწორი კუთხით გადის; უკანა ზოლისკენ ის დაფასა და წყაროს შორის მიუყვება
-  const beside = Math.abs(from.x) > 45 && Math.abs(p.at?.[1] ?? 0) < 40, P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), side = Math.sign(from.x), front = from.z + (pin === '-' ? 5 : 2.5), gap = side * (pin === '-' ? 43.6 : 46);
+  const beside = (from.x < LEFT - 3.7 || from.x > edge + 3.7) && Math.abs(p.at?.[1] ?? 0) < 40, rim = (out: number) => (from.x < 0 ? LEFT - out : edge + out), P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), front = from.z + (pin === '-' ? 5 : 2.5), gap = rim(pin === '-' ? 2.35 : 4.75);
   // ჯერ მაგიდაზე მიდის, შემდეგ კი დაფის კიდესთან ადის; ზედხედში მოწყობილობის ზედაპირს მიუყვება
-  const low = from.y > 8 ? from.y : 1.6, edge = side * 44;
-  const tidy = to.z > from.z + 1.5 ? [P(from.x, low, to.z), P(edge, low, to.z), P(edge, H + 4, to.z)] : [P(from.x, low, front), P(gap, low, front), P(gap, H + 4, to.z)];
+  const low = from.y > 8 ? from.y : 1.6, brink = rim(2.75);
+  // ორი ხელსაწყოს შემთხვევაში უკანას სადენი წინას არ გადაუვლის
+  const tidy = to.z > from.z + 1.5 && (p.at?.[1] ?? 0) >= 0 ? [P(from.x, low, to.z), P(brink, low, to.z), P(brink, H + 4, to.z)] : [P(from.x, low, front), P(gap, low, front), P(gap, H + 4, to.z)];
   const path = via.length ? bentPath([from, out, ...via.map((q) => lay(q, 4)), up(to, 4), under(to)]) : beside ? bentPath([from, ...tidy, up(to, 4), under(to)]) : new THREE.CatmullRomCurve3([from, out, out.clone().lerp(peak, 0.6), peak, up(to, 1), under(to)], false, 'catmullrom', 0.35);
   const m = tube(path, 0.75, color, 1); m.userData.pin = pin; g.add(m);
 }
@@ -415,7 +418,8 @@ function pinMarks(p: Part, pose: Pose) {
   return g;
 }
 
-export function makePart(p: Part, pose: Pose = 'angle', marked = true): THREE.Group {
+export function makePart(p: Part, pose: Pose = 'angle', marked = true, size?: BoardSize): THREE.Group {
+  edge = rightOf(size);
   const h = (pin: string, n = 0) => at(p.board[pin][n]);
   const g = ((): THREE.Group => {
     if (defOf(p.def).box) return dipChip(p);

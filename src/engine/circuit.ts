@@ -68,7 +68,8 @@ export class Circuit {
   tune(els: Placed[], vt = this.vt) { this.vt = vt; if (els.length !== this.els.length || els.some((e, i) => e.key !== this.els[i].key)) this.setElements(els); else { this.els = els; this.chips = els.filter((e) => e.k === 'G'); } }
   /** რომელი გასაღებები მუშაობს: ხელსაწყოები და ტესტები კითხულობს. */
   logic(key: string): Memory | undefined { return this.memory.get(key); }
-  private gates(): boolean { let moved = false; for (const e of this.chips) if (update(e.logic, this.memory.get(e.key)!, (n) => this.v(e.node[n]))) moved = true; return moved; }
+  /** single: თუ გამოსავლები დიდხანს ვერ მყარდება, ისინი სათითაოდ იცვლება. ნამდვილ ლაჩშიც ერთი ელემენტი ყოველთვის უფრო სწრაფია. */
+  private gates(single = false): boolean { let moved = false; for (const e of this.chips) if (update(e.logic, this.memory.get(e.key)!, (n) => this.v(e.node[n]), single)) { moved = true; if (single) break; } return moved; }
 
   /** ვარვარა ძაფის ტემპერატურა, K. */
   heat(key: string): number { return this.state.get(key)?.x1 ?? 0; }
@@ -79,7 +80,7 @@ export class Circuit {
   /** მუდმივი რეჟიმი: კონდენსატორი გაწყვეტილია, კოჭა მხოლოდ თავისი წინაღობაა. */
   operatingPoint(): boolean {
     // ლოგიკური მიკროსქემების მდგომარეობა ძაბვებს ცვლის, ძაბვები კი მდგომარეობას, ამიტომ ორივე ერთმანეთის მიყოლებით ითვლება
-    for (let k = 0; ; k++) { if (!this.rest()) return false; if (!this.chips.length || k > 200 || !this.gates()) return true; }
+    for (let k = 0; ; k++) { if (!this.rest()) return false; if (!this.chips.length || k > 200 || !this.gates(k > 40)) return true; }
   }
   private rest(): boolean {
     if (this.newton(0)) { this.commit(0); return true; }
@@ -125,7 +126,7 @@ export class Circuit {
         let first = 1; probe().forEach((m, i) => { if (m > 0 && before[i] <= 0) first = Math.min(first, -before[i] / (m - before[i])); });
         if (first < 0.995) { this.x = x; this.state = state; this.time = time; this.lastH = last; if (!this.advance(Math.max(least, Math.min(d, d * first * 1.001)))) return false; }
       }
-      if (this.gates()) { busy++; this.lastH = 0; this.grow = DELAY; } else this.grow = this.grow <= DELAY ? Math.max(1e-6 < h ? 1e-6 : h / 16, DELAY * 2) : this.grow * 2.3;
+      if (this.gates(busy > 12)) { busy++; this.lastH = 0; this.grow = DELAY; } else this.grow = this.grow <= DELAY ? Math.max(1e-6 < h ? 1e-6 : h / 16, DELAY * 2) : this.grow * 2.3;
       if (this.grow > h) this.grow = Infinity;
     }
     return true;

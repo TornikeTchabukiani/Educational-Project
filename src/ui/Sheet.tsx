@@ -8,6 +8,7 @@ import { addWire, anchors, bounds, boxOf, elbow, insertInline, segments, sheetOf
 import type { Meter, Part, Project } from '../model/types';
 import { newId } from '../model/uuid';
 import { channelColors } from '../three/scene';
+import { leadColors } from '../three/pod';
 import { display } from './Instruments';
 import { store } from './store';
 import { GroundArt, MeterArt, PartArt, path, U } from './Symbols';
@@ -194,7 +195,7 @@ export function Sheet(props: Props) {
     for (const w of sheet.wires) { const n = con.netOfHole(spot(w.from)), len = Math.abs(w.from[0] - w.to[0]) * 1.5 + Math.abs(w.from[1] - w.to[1]); if (len > (best.get(n)?.len ?? 0)) best.set(n, { at: [(w.from[0] + w.to[0]) / 2, (w.from[1] + w.to[1]) / 2], len }); }
     return [...best].map(([n, b]) => ({ n, at: b.at, text: [n, tags?.get(n)].filter(Boolean).join(' = ') })).filter((q) => !own.has(q.n));
   }, [showNets, tags, sheet, con]);
-  const probes = v.instruments.flatMap((q) => (q.kind === 'spectrum' || q.kind === 'lcr' ? ([[q.red, '+'], [q.black, '−']] as const).flatMap(([at, t]) => (at ? [{ at: spotAt(at), t: `${q.kind === 'lcr' ? 'LC' : 'Sp'}${t}`, c: channelColors[2] }] : [])) : q.kind === 'scope' ? q.channels.flatMap((c, i) => (c.source === 'V' ? [[c.red, `${i + 1}+`], [c.black, `${i + 1}−`]] : [[project.parts.find((x) => x.uuid === c.part)?.sch && spot([project.parts.find((x) => x.uuid === c.part)!.sch!.x, project.parts.find((x) => x.uuid === c.part)!.sch!.y]), `${i + 1}A`]]).filter(([at]) => at).map(([at, t]) => ({ at: spotAt(at as string), t: t as string, c: channelColors[i] }))) : []));
+  const probes = v.instruments.flatMap((q) => (q.kind === 'spectrum' || q.kind === 'lcr' ? ([[q.red, '+'], [q.black, '−']] as const).flatMap(([at, t]) => (at ? [{ at: spotAt(at), t: `${q.kind === 'lcr' ? 'LC' : 'Sp'}${t}`, c: channelColors[2] }] : [])) : q.kind === 'logic' ? [...q.channels.map((c, i) => ({ at: c.red, t: `D${i}`, c: leadColors[i] })), { at: q.black, t: 'GND', c: '#c3cbc7' }].flatMap((x) => (x.at ? [{ ...x, at: spotAt(x.at) }] : [])) : q.kind === 'scope' ? q.channels.flatMap((c, i) => (c.source === 'V' ? [[c.red, `${i + 1}+`], [c.black, `${i + 1}−`]] : [[project.parts.find((x) => x.uuid === c.part)?.sch && spot([project.parts.find((x) => x.uuid === c.part)!.sch!.x, project.parts.find((x) => x.uuid === c.part)!.sch!.y]), `${i + 1}A`]]).filter(([at]) => at).map(([at, t]) => ({ at: spotAt(at as string), t: t as string, c: channelColors[i] }))) : []));
   const T = `translate(${view.x} ${view.y}) scale(${view.k})`, grid = U * view.k;
   return (
     <div className={`sheet${tool.k !== 'select' ? ' aiming' : ''}`} ref={host}>

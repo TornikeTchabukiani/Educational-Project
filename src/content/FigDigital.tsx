@@ -28,13 +28,13 @@ export const BusFig = () => <Figure h={250} label="ორი ბუფერი 
   }} note={(v) => ['სადენზე მხოლოდ პირველი ბუფერის სიგნალი გადის, მეორე კი თითქოს მოხსნილია.', 'ახლა სადენს მეორე ბუფერი იკავებს.', 'არცერთი ბუფერი არ მუშაობს, ამიტომ სადენის ძაბვას არავინ განსაზღვრავს. ასეთ დროს რეზისტორი გვეხმარება.', 'როდესაც სიგნალები ერთმანეთისგან განსხვავდება, ერთი ბუფერი სადენს პლიუსს უერთებს, მეორე კი მინუსს და მათში დიდი დენი გადის.'][Math.round(v.m)]} />;
 
 const data = (k: number) => (rnd(Math.floor(k * 0.77) + 3) > 0.5 ? 1 : 0);
-/** ტრიგერი ფრონტზე იმახსოვრებს, საკეტი კი მაღალი დონის დროს შესავალს იმეორებს. */
-export const FlipFig = () => <Figure h={270} label="ტრიგერის სიგნალები დროში" knobs={[{ key: 'k', label: 'რა დევს სქემაზე', min: 0, max: 1, def: 0, options: ['ტრიგერი', 'საკეტი'] }]}
+/** ტრიგერი ფრონტზე იმახსოვრებს, ლაჩი კი მაღალი დონის დროს შესავალს იმეორებს. */
+export const FlipFig = () => <Figure h={270} label="ტრიგერის სიგნალები დროში" knobs={[{ key: 'k', label: 'რა დევს სქემაზე', min: 0, max: 1, def: 0, options: ['ტრიგერი', 'ლაჩი'] }]}
   draw={(p, t, v) => {
     const latch = v.k > 0.5, off = t * 1.5, D = (k: number) => data(k), C = (k: number) => (((k % 4) + 4) % 4 >= 2 ? 1 : 0), edge = (k: number) => k - ((((k - 2) % 4) + 4) % 4), Q = (k: number) => (latch ? (C(k) ? D(k) : D(edge(k) + 1)) : D(edge(k) - 1));
     wave(p, 'D', 60, D, off, ink.minus, 90, 620, 24); wave(p, latch ? 'E' : 'CLK', 145, C, off, ink.orange, 90, 620, 24); wave(p, 'Q', 235, Q, off, ink.green, 90, 620, 24);
     const w = 530 / 24; for (let k = Math.floor(off); k < off + 25; k++) if (((k % 4) + 4) % 4 === 2) { const x = 90 + (k - off) * w; if (x < 92 || x > 618) continue; if (latch) p.shape([[x, 25], [Math.min(620, x + 2 * w), 25], [Math.min(620, x + 2 * w), 240], [x, 240]], ink.orange, 0.1); else p.line(x, 25, x, 240, { color: ink.orange, w: 1.4, dash: [4, 5] }); }
-  }} note={(v) => (v.k > 0.5 ? 'ფერად მონაკვეთებში საკეტი გახსნილია და Q შესავალ D-ს იმეორებს. დაკეტვის შემდეგ ბოლო მნიშვნელობა ინახება.' : 'D ნებისმიერ დროს იცვლება, Q კი მხოლოდ წყვეტილ ხაზებზე, ანუ CLK სიგნალის აღმავალი ფრონტის დროს.')} />;
+  }} note={(v) => (v.k > 0.5 ? 'ფერად მონაკვეთებში ლაჩი გახსნილია და Q შესავალ D-ს იმეორებს. დაკეტვის შემდეგ ბოლო მნიშვნელობა ინახება.' : 'D ნებისმიერ დროს იცვლება, Q კი მხოლოდ წყვეტილ ხაზებზე, ანუ CLK სიგნალის აღმავალი ფრონტის დროს.')} />;
 
 export const ShiftFig = () => <Figure h={230} label="ბიტები წანაცვლების რეგისტრში" knobs={[{ key: 's', label: 'იმპულსების სიხშირე', min: 0.4, max: 2, def: 0.8, step: 0.1, show: (x) => eng(x, 'Hz') }]}
   draw={(p, _, v) => {
@@ -46,7 +46,7 @@ export const ShiftFig = () => <Figure h={230} label="ბიტები წა�
 
 export const CountFig = () => <Figure h={320} label="ორობითი მთვლელის გამოსავლები"
   draw={(p, t) => {
-    const off = t * 2, now = Math.floor(off + 16), C = (k: number) => 1 - (k & 1), N = (k: number) => (((k >> 1) % 16) + 16) % 16;
+    const off = t * 2, now = Math.floor(off + 16), C = (k: number) => k & 1, N = (k: number) => (((k >> 1) % 16) + 16) % 16;
     wave(p, 'CLK', 48, C, off, ink.orange, 80, 480, 32); ['QA', 'QB', 'QC', 'QD'].forEach((q, i) => wave(p, q, 108 + i * 58, (k) => bits(N(k))[i], off, [ink.plus, ink.minus, ink.green, ink.purple][i], 80, 480, 32)); p.line(280, 10, 280, 292, { color: ink.text, w: 1.6, dash: [5, 5] });
     const n = N(now); bits(n).forEach((b, i) => lamp(p, 540, 98 + i * 58, !!b, '', [ink.plus, ink.minus, ink.green, ink.purple][i])); [1, 2, 4, 8].forEach((x, i) => p.text(`· ${x}`, 578, 98 + i * 58, { size: 17 })); p.text(`= ${n}`, 560, 36, { size: 30, bold: true, color: ink.text });
   }} note="ყოველი შემდეგი გამოსავალი ორჯერ უფრო ნელა იცვლება. თუ ერთიანებს 1, 2, 4 და 8 წონებით შევკრებთ, იმპულსების რაოდენობას მივიღებთ." />;

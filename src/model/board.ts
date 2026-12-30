@@ -1,12 +1,17 @@
 import { newId } from './uuid';
-import type { ComponentDef, Jumper, Part, Point, Project } from './types';
+import type { BoardSize, ComponentDef, Jumper, Part, Point, Project } from './types';
 import { isSource, library } from './library';
 
 /**
- * 400-ხვრელიანი სამაკეტო დაფა, ზომები მილიმეტრებში.
- * ხვრელები: "a1".."j30", კვების ზოლები: "FP1".."FN25" (წინა +/−) და "BP1".."BN25" (უკანა +/−).
+ * სამაკეტო დაფა, ზომები მილიმეტრებში. სამი ზომა ერთსა და იმავე ბადეზე დევს: პირველი სვეტი ყოველთვის ერთ ადგილასაა,
+ * დიდი დაფა კი მხოლოდ მარჯვნივ გრძელდება. ამიტომ ხვრელის კოორდინატი დაფის ზომაზე დამოკიდებული არ არის.
+ * ხვრელები: "a1".."j63", კვების ზოლები: "FP1".."FN50" (წინა +/−) და "BP1".."BN50" (უკანა +/−).
  */
-export const PITCH = 2.54, COLS = 30, RAIL = 25;
+export const PITCH = 2.54;
+export const boards: Record<BoardSize, { cols: number; rail: number; holes: number; name: string }> = { mini: { cols: 17, rail: 0, holes: 170, name: 'მცირე' }, half: { cols: 30, rail: 25, holes: 400, name: 'საშუალო' }, full: { cols: 63, rail: 50, holes: 830, name: 'დიდი' } };
+/** დაფის მარცხენა და მარჯვენა კიდე. */
+export const LEFT = -41.25, rightOf = (s: BoardSize = 'half') => LEFT + boards[s].cols * PITCH + 6.3;
+const COLS = boards.full.cols, RAIL = boards.full.rail;
 const ROWS = 'abcdefghij';
 const RAILS = ['FP', 'FN', 'BP', 'BN'] as const;
 /** წინა მხარეს მინუსი გარეთაა: მარცხნივ მდგომი წყაროს ორი სადენი ასე პარალელურად ჯდება. */
@@ -17,9 +22,13 @@ export interface Hole { id: string; x: number; z: number; strip: string }
 export const holes: Hole[] = [];
 for (const row of ROWS) for (let n = 1; n <= COLS; n++) {
   const k = ROWS.indexOf(row);
-  holes.push({ id: `${row}${n}`, x: (n - 1 - (COLS - 1) / 2) * PITCH, z: (k < 5 ? 5.5 - k : -(k - 3.5)) * PITCH, strip: `${k < 5 ? 'front' : 'back'}${n}` });
+  holes.push({ id: `${row}${n}`, x: (n - 15.5) * PITCH, z: (k < 5 ? 5.5 - k : -(k - 3.5)) * PITCH, strip: `${k < 5 ? 'front' : 'back'}${n}` });
 }
 for (const r of RAILS) for (let n = 1; n <= RAIL; n++) holes.push({ id: `${r}${n}`, x: (n - 1 + Math.floor((n - 1) / 5) - 14) * PITCH, z: railZ[r], strip: r });
+const sized = new Map<BoardSize, Hole[]>(), sets = new Map<BoardSize, Set<string>>();
+/** ამ ზომის დაფის ხვრელები. */
+export function holesOn(s: BoardSize = 'half'): Hole[] { let l = sized.get(s); if (!l) { const { cols, rail } = boards[s]; l = holes.filter((h) => (/^[FB]/.test(h.id) ? +h.id.slice(2) <= rail : +h.id.slice(1) <= cols)); sized.set(s, l); sets.set(s, new Set(l.map((h) => h.id))); } return l; }
+export const isOn = (id: string, s: BoardSize = 'half') => { holesOn(s); return sets.get(s)!.has(id); };
 const byId = new Map(holes.map((h) => [h.id, h]));
 function group<T, K>(list: T[], key: (t: T) => K): Map<K, T[]> {
   const m = new Map<K, T[]>();
@@ -37,14 +46,14 @@ export const isHole = (id: string) => byId.has(id);
 export const stripOf = (id: string) => holeOf(id).strip;
 export const stripHoles = (id: string) => byStrip.get(stripOf(id))!;
 
-export function nearestHole(x: number, z: number, tolerance = 1.7): Hole | undefined {
+export function nearestHole(x: number, z: number, tolerance = 1.7, size: BoardSize = 'half'): Hole | undefined {
   let best: Hole | undefined, d = tolerance * tolerance;
-  for (const h of holes) { const q = (h.x - x) ** 2 + (h.z - z) ** 2; if (q < d) { d = q; best = h; } }
+  for (const h of holesOn(size)) { const q = (h.x - x) ** 2 + (h.z - z) ** 2; if (q < d) { d = q; best = h; } }
   return best;
 }
 
 /** კონტაქტების ხვრელები, თუ პირველი კონტაქტი anchor-ში ჩაჯდება. */
-export function placeAt(def: ComponentDef, anchor: Hole, rot: number): Part['board'] | undefined {
+export function placeAt(def: ComponentDef, anchor: Hole, rot: number, size: BoardSize = 'half'): Part['board'] | undefined {
   const pl = def.place;
   if (pl.kind === 'leads') return undefined;
   const turn = ([x, z]: [number, number]): [number, number] => { for (let r = 0; r < rot % 360; r += 90) [x, z] = [z, -x]; return [x, z]; };
@@ -54,7 +63,7 @@ export function placeAt(def: ComponentDef, anchor: Hole, rot: number): Part['boa
     out[pin] = [];
     for (const o of list) {
       const [dx, dz] = turn(o);
-      const h = nearestHole(anchor.x + dx, anchor.z + dz, pl.kind === 'rigid' ? 0.3 : 1.5);
+      const h = nearestHole(anchor.x + dx, anchor.z + dz, pl.kind === 'rigid' ? 0.3 : 1.5, size);
       if (!h) return undefined;
       out[pin].push(h.id);
     }
@@ -71,29 +80,29 @@ export function shorts(def: ComponentDef, board: Part['board']): boolean {
 export const twoRow = (def: ComponentDef) => def.place.kind === 'rigid' && Object.values(def.place.pins).flat().some(([, z]) => z !== 0);
 export function middle(board: Part['board']): Point { const l = Object.values(board).flat().map(holeOf), x = l.map((h) => h.x), z = l.map((h) => h.z); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...z) + Math.max(...z)) / 2]; }
 /** კომპონენტის შემობრუნების კუთხე იმის მიხედვით, რომელ ხვრელებში დგას. */
-export const turnOf = (def: ComponentDef, board: Part['board']) => { const key = Object.values(board).flat().join(), pin = def.place.kind === 'rigid' ? Object.keys(def.place.pins)[0] : ''; return [0, 90, 180, 270].find((r) => { const b = placeAt(def, holeOf(board[pin][0]), r); return b && Object.keys(board).map((k) => b[k]).flat().join() === key; }) ?? 0; };
+export const turnOf = (def: ComponentDef, board: Part['board']) => { const key = Object.values(board).flat().join(), pin = def.place.kind === 'rigid' ? Object.keys(def.place.pins)[0] : ''; return [0, 90, 180, 270].find((r) => { const b = placeAt(def, holeOf(board[pin][0]), r, 'full'); return b && Object.keys(board).map((k) => b[k]).flat().join() === key; }) ?? 0; };
 /**
  * ორრიგიანი კომპონენტის ადგილი: კორპუსის შუა წერტილი კურსორთან ყველაზე ახლოს დგება, ფეხები კი ისეთ
  * ხვრელებში, რომლებიც ერთმანეთთან შეერთებული არ არის. მიკროსქემა ამიტომ ყოველთვის დაფის შუა ღარზე ჯდება.
  */
-export function seat(def: ComponentDef, at: Point, rot: number, far = 32): Part['board'] | undefined {
+export function seat(def: ComponentDef, at: Point, rot: number, far = 32, size: BoardSize = 'half'): Part['board'] | undefined {
   for (const r of [rot, rot + 90, rot + 180, rot + 270].map((v) => v % 360)) {
     let best: Part['board'] | undefined, d = far;
-    for (const h of holes) { if (Math.hypot(h.x - at[0], h.z - at[1]) > far + 25) continue; const b = placeAt(def, h, r); if (!b || shorts(def, b)) continue; const [x, z] = middle(b), k = Math.hypot(x - at[0], z - at[1]); if (k < d - 1e-6) { d = k; best = b; } }
+    for (const h of holesOn(size)) { if (Math.hypot(h.x - at[0], h.z - at[1]) > far + 25) continue; const b = placeAt(def, h, r, size); if (!b || shorts(def, b)) continue; const [x, z] = middle(b), k = Math.hypot(x - at[0], z - at[1]); if (k < d - 1e-6) { d = k; best = b; } }
     if (best) return best;
   }
   return undefined;
 }
 
 /** კომპონენტის გადატანა ისე, რომ ფორმა შეინარჩუნოს. */
-export function shift(def: ComponentDef, board: Part['board'], from: Hole, to: Hole): Part['board'] | undefined {
+export function shift(def: ComponentDef, board: Part['board'], from: Hole, to: Hole, size: BoardSize = 'half'): Part['board'] | undefined {
   if (def.place.kind === 'leads') return undefined;
   const out: Part['board'] = {};
   for (const [pin, list] of Object.entries(board)) {
     out[pin] = [];
     for (const id of list) {
       const h = holeOf(id);
-      const q = nearestHole(h.x + to.x - from.x, h.z + to.z - from.z, def.place.kind === 'rigid' ? 0.3 : 1.5);
+      const q = nearestHole(h.x + to.x - from.x, h.z + to.z - from.z, def.place.kind === 'rigid' ? 0.3 : 1.5, size);
       if (!q) return undefined;
       out[pin].push(q.id);
     }
@@ -102,17 +111,17 @@ export function shift(def: ComponentDef, board: Part['board'], from: Hole, to: H
 }
 
 /** steps: რამდენი მართი კუთხით; ფეხებიანი კომპონენტი პირველი ფეხის გარშემო ტრიალდება. */
-export function rotate(def: ComponentDef, board: Part['board'], steps = 1): Part['board'] | undefined {
+export function rotate(def: ComponentDef, board: Part['board'], steps = 1, size: BoardSize = 'half'): Part['board'] | undefined {
   if (def.place.kind === 'leads') return undefined;
   // მყარი კორპუსი შუა წერტილის გარშემო ტრიალდება და ადგილზე რჩება
-  if (def.place.kind === 'rigid') return seat(def, middle(board), (turnOf(def, board) + 90) % 360, 6);
+  if (def.place.kind === 'rigid') return seat(def, middle(board), (turnOf(def, board) + 90) % 360, 6, size);
   const ids = Object.values(board).flat(), o = holeOf(ids[0]);
   const out: Part['board'] = {};
   for (const [pin, list] of Object.entries(board)) {
     out[pin] = [];
     for (const id of list) {
       const h = holeOf(id);
-      let [x, z] = [h.x - o.x, h.z - o.z]; for (let i = 0; i < steps; i++) [x, z] = [z, -x]; const q = nearestHole(o.x + x, o.z + z, 3.2);
+      let [x, z] = [h.x - o.x, h.z - o.z]; for (let i = 0; i < steps; i++) [x, z] = [z, -x]; const q = nearestHole(o.x + x, o.z + z, 3.2, size);
       if (!q) return undefined;
       out[pin].push(q.id);
     }
@@ -124,7 +133,7 @@ export function rotate(def: ComponentDef, board: Part['board'], steps = 1): Part
 export function idlePins(def: ComponentDef, board: Part['board']): string[] {
   if (def.place.kind !== 'rigid' || !def.place.chip || !board['IN-']) return [];
   const a = holeOf(board.OUT[0]), b = holeOf(board['V+'][0]);
-  return ['IN-', 'IN+', 'V-'].flatMap((pin) => { const h = holeOf(board[pin][0]), q = nearestHole(h.x + b.x - a.x, h.z + b.z - a.z, 0.3); return q ? [q.id] : []; });
+  return ['IN-', 'IN+', 'V-'].flatMap((pin) => { const h = holeOf(board[pin][0]), q = nearestHole(h.x + b.x - a.x, h.z + b.z - a.z, 0.3, 'full'); return q ? [q.id] : []; });
 }
 
 export function occupied(p: Project, except?: string): Map<string, string> {
@@ -138,16 +147,20 @@ export function occupied(p: Project, except?: string): Map<string, string> {
 export function defaultLeads(p: Project, at: Point = HOME): Part['board'] | undefined {
   const used = occupied(p), fed = new Set(p.parts.filter((q) => isSource(q.def)).flatMap((q) => Object.values(q.board).flat().map(stripOf))), busy = new Set([...used.keys()].map(stripOf));
   const near = (list: Hole[]) => list.sort((a, b) => Math.abs(a.x - at[0]) - Math.abs(b.x - at[0]) || a.x - b.x);
-  const rail = (r: string) => (fed.has(r) ? undefined : near(holes.filter((h) => h.strip === r && !used.has(h.id)))[0]?.id), back = at[1] < 0;
-  const row = (r: string) => near(holes.filter((h) => h.id[0] === r && !busy.has(h.strip))).slice(0, 2).sort((a, b) => b.x - a.x).map((h) => h.id);
+  const rail = (r: string) => (fed.has(r) ? undefined : near(holesOn(p.size).filter((h) => h.strip === r && !used.has(h.id)))[0]?.id), back = at[1] < 0;
+  const row = (r: string) => near(holesOn(p.size).filter((h) => h.id[0] === r && !busy.has(h.strip))).slice(0, 2).sort((a, b) => b.x - a.x).map((h) => h.id);
   const pairs = [[rail('FP'), rail('FN')], [rail('BP'), rail('BN')]]; if (back) pairs.reverse();
   for (const [a, b] of [...pairs, row(back ? 'j' : 'a'), row(back ? 'a' : 'j')]) if (a && b) return { '+': [a], '-': [b] };
   return undefined;
 }
 /** დაფის გარშემო ადგილები მოწყობილობებისთვის; პირველი ყოველთვის დაფის მარცხნივაა. */
-const spots: Point[] = [[-67, 0], [69, 0], [-22, 68], [28, 68], [-22, -68], [28, -68], [-67, 68], [69, 68], [-67, -68], [69, -68]];
-export const HOME = spots[0];
+const places: Point[] = [[-67, 0], [69, 0], [-22, 68], [28, 68], [-22, -68], [28, -68], [-67, 68], [69, 68], [-67, -68], [69, -68]];
+export const HOME = places[0];
+/** დაფის მარჯვნივ მდგომი მოწყობილობა კიდესთან ერთად გადაიწევს. */
+const beyond = (s?: BoardSize) => rightOf(s) - rightOf('half');
+const spotsOf = (s?: BoardSize) => places.map(([x, z]): Point => [x > 45 ? x + beyond(s) : x, z]);
 export function freeSpot(p: Project): Point {
+  const spots = spotsOf(p.size);
   const taken = p.parts.filter((q) => isSource(q.def) && Object.keys(q.board).length).map((q) => q.at ?? HOME);
   return spots.find(([x, z]) => taken.every(([a, b]) => Math.hypot(a - x, b - z) > 40)) ?? [-67 - 45 * (taken.length - spots.length + 1), 0];
 }
@@ -170,11 +183,19 @@ export function alignBend(q: Point, near: Point[]): Point {
 /** ჯდება თუ არა კომპონენტი: ხვრელები თავისუფალია და ფეხები საკმარისად სწვდება. */
 export function fits(p: Project, def: ComponentDef, board: Part['board'], except?: string): boolean {
   const ids = [...Object.values(board).flat(), ...idlePins(def, board)], used = occupied(p, except);
-  if (new Set(ids).size !== ids.length || ids.some((h) => used.has(h))) return false;
+  if (new Set(ids).size !== ids.length || ids.some((h) => used.has(h) || !isOn(h, p.size))) return false;
   if (def.place.kind !== 'flex') return !shorts(def, board);
   const [a, b] = def.place.pins.map((q) => holeOf(board[q][0]));
   const d = Math.hypot(a.x - b.x, a.z - b.z);
   return d >= def.place.min - 0.1 && d <= def.place.max + 0.1;
+}
+
+/** ხვრელები, რომლებიც დაკავებულია და ახალ დაფაზე აღარ იქნება. */
+export const lostOn = (p: Project, size: BoardSize) => [...occupied(p).keys(), ...p.instruments.flatMap((q) => (q.kind === 'scope' ? q.channels.flatMap((c) => [c.red, c.black]) : q.kind === 'logic' ? [q.black, ...q.channels.map((c) => c.red)] : [q.red, q.black]))].filter((h): h is string => !!h && !isOn(h, size));
+/** დაფის შეცვლა. წრედი ადგილზე რჩება, მარჯვნივ მდგომი მოწყობილობები კი ახალ კიდესთან მიდის. */
+export function resize(p: Project, size: BoardSize): Project {
+  const d = rightOf(size) - rightOf(p.size), { size: _, ...rest } = p;
+  return { ...rest, ...(size === 'half' ? {} : { size }), parts: p.parts.map((q) => { if (!q.at || q.at[0] <= rightOf(p.size)) return q; const { via: __, ...bare } = q; return { ...bare, at: [q.at[0] + d, q.at[1]] as Point }; }) };
 }
 
 export const wireColors = ['#c62f2f', '#22262b', '#2463b5', '#2f8f45', '#e0a11b', '#e2711d', '#7a3f98', '#f2f2ee'];

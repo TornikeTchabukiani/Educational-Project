@@ -1,38 +1,40 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { COLS, HOME, PITCH as P, holeOf, holes, nearestHole, placeAt, stripHoles, type Hole } from '../model/board';
+import { boards, HOME, LEFT, PITCH as P, holeOf, holesOn, isOn, nearestHole, placeAt, rightOf, stripHoles, type Hole } from '../model/board';
 import { clampPin } from '../engine/simulation';
 import { defOf, defaults, isSource, library } from '../model/library';
 import { boardView } from '../model/connect';
-import type { Instrument, Point, Project } from '../model/types';
+import type { BoardSize, Instrument, Point, Project } from '../model/types';
+import { makePod, podSpot } from './pod';
 import { H, char, dispose, makeJumper, makePart, outline, type Pose, type SupplyState } from './parts';
 
-const W = 82.5, D = 54.5;
 const std = (color: string, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
 
-function printed() {
-  const c = document.createElement('canvas'); c.width = 2475; c.height = 1635;
-  const g = c.getContext('2d')!, k = 30, px = (x: number) => (x + W / 2) * k, pz = (z: number) => (z + D / 2) * k;
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#4b493f'; g.font = '600 42px sans-serif';
-  for (const row of 'abcdefghij') for (const s of [-1, 1]) g.fillText(row, px(s * 15.6 * P), pz(holeOf(`${row}1`).z));
-  for (let n = 1; n <= COLS; n += n === 1 ? 4 : 5) for (const row of ['a', 'j']) { const q = holeOf(`${row}${n}`); g.fillText(String(n), px(q.x), pz(q.z + (row === 'a' ? 2 : -2))); }
-  for (const [row, off] of [['FP', -1.7], ['FN', 1.7], ['BP', -1.7], ['BN', 1.7]] as const) {
-    const z = holeOf(`${row}1`).z; g.fillStyle = row[1] === 'P' ? '#c62f2f' : '#2b5c9e'; g.fillRect(px(-37), pz(z + off) - 4, 74 * k, 8);
-    g.font = '700 58px sans-serif'; for (const s of [-1, 1]) g.fillText(row[1] === 'P' ? '+' : '−', px(s * 39.3), pz(z));
+/** დაფის სიგანე და სიღრმე. მცირე დაფას კვების ზოლები არ აქვს, ამიტომ ვიწროა. */
+const bulk = (s: BoardSize) => ({ W: rightOf(s) - LEFT, D: boards[s].rail ? 54.5 : 35, cx: (LEFT + rightOf(s)) / 2 });
+function printed(size: BoardSize) {
+  const { W, D, cx } = bulk(size), k = size === 'full' ? 24 : 30, u = k / 30, c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(D * k);
+  const g = c.getContext('2d')!, px = (x: number) => (x - LEFT) * k, pz = (z: number) => (z + D / 2) * k;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#4b493f'; g.font = `600 ${42 * u}px sans-serif`;
+  for (const row of 'abcdefghij') for (const s of [-1, 1]) g.fillText(row, px(cx + s * (boards[size].cols / 2 + 0.6) * P), pz(holeOf(`${row}1`).z));
+  for (let n = 1; n <= boards[size].cols; n += n === 1 ? 4 : 5) for (const row of ['a', 'j']) { const q = holeOf(`${row}${n}`); g.fillText(String(n), px(q.x), pz(q.z + (row === 'a' ? 2 : -2))); }
+  if (boards[size].rail) for (const [row, off] of [['FP', -1.7], ['FN', 1.7], ['BP', -1.7], ['BN', 1.7]] as const) {
+    const z = holeOf(`${row}1`).z; g.fillStyle = row[1] === 'P' ? '#c62f2f' : '#2b5c9e'; g.fillRect(px(LEFT + 4.25), pz(z + off) - 4 * u, (W - 8.5) * k, 8 * u);
+    g.font = `700 ${58 * u}px sans-serif`; for (const s of [-1, 1]) g.fillText(row[1] === 'P' ? '+' : '−', px(cx + s * (W / 2 - 1.95)), pz(z));
   }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.y = H + 0.02;
+  m.rotation.x = -Math.PI / 2; m.position.set(cx, H + 0.02, 0);
   return m;
 }
-function makeBoard() {
-  const g = new THREE.Group(), body = std('#f4f1e8', 0.55), half = (D - 3.2) / 2;
-  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, half), body); b.position.set(0, H / 2, s * (1.6 + half / 2)); b.receiveShadow = b.castShadow = true; g.add(b); }
-  const mid = new THREE.Mesh(new THREE.BoxGeometry(W, H - 3, 3.2), body); mid.position.y = (H - 3) / 2; g.add(mid);
+function makeBoard(size: BoardSize) {
+  const { W, D, cx } = bulk(size), holes = holesOn(size), g = new THREE.Group(), body = std('#f4f1e8', 0.55), half = (D - 3.2) / 2;
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, half), body); b.position.set(cx, H / 2, s * (1.6 + half / 2)); b.receiveShadow = b.castShadow = true; g.add(b); }
+  const mid = new THREE.Mesh(new THREE.BoxGeometry(W, H - 3, 3.2), body); mid.position.set(cx, (H - 3) / 2, 0); g.add(mid);
   const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), std('#2a2926', 0.9), holes.length);
   holes.forEach((h, i) => inst.setMatrixAt(i, new THREE.Matrix4().setPosition(h.x, H + 0.03, h.z)));
-  g.add(inst, printed());
+  g.add(inst, printed(size));
   return g;
 }
 export function lights(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
@@ -40,7 +42,7 @@ export function lights(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   scene.environment = env.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.4; env.dispose();
   const sun = new THREE.DirectionalLight('#fff6e6', 1.9); sun.position.set(-45, 120, 55); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 300 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
-  scene.add(sun);
+  scene.add(sun, sun.target); return sun;
 }
 
 export const channelColors = ['#f2c230', '#3cc8e8', '#e76bd0', '#7ddb62'];
@@ -66,14 +68,18 @@ export class BoardScene {
   private hintSig = '';
   private lead = new THREE.Group();
   private leadSig = '';
+  private sun: THREE.DirectionalLight;
+  private size: BoardSize = 'half';
+  private pod = false;
+  private board = makeBoard('half');
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.shadowMap.enabled = true; this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.canvas = this.renderer.domElement; host.prepend(this.canvas);
-    this.scene.background = new THREE.Color('#b9c8c2'); lights(this.scene, this.renderer);
+    this.scene.background = new THREE.Color('#b9c8c2'); this.sun = lights(this.scene, this.renderer);
     const table = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), std('#6f8a80', 0.95)); table.receiveShadow = true;
-    this.scene.add(table, makeBoard(), this.items, this.overlay, this.ghostBox, this.probes, this.lead);
+    this.scene.add(table, this.board, this.items, this.overlay, this.ghostBox, this.probes, this.lead);
     this.controls = new OrbitControls(this.camera, this.canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.03, minDistance: 30, maxDistance: 500 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('top');
@@ -84,9 +90,11 @@ export class BoardScene {
     const turned = this.mode !== v, top = v === 'top'; this.mode = v;
     // ზედხედი თითქმის პარალელური პროექციაა, რომ მაღალი კომპონენტი ხვრელს არ ასცდეს
     // კადრში დაფაც ეტევა და მის გარშემო მდგომი ყველა მოწყობილობაც
-    let [x0, x1, z0, z1] = [-42, 42, -28, 28]; const devices = this.project?.parts.filter((q) => isSource(q.def)) ?? [];
+    let [x0, x1, z0, z1] = [LEFT - 0.75, rightOf(this.size) + 0.75, -28, 28]; const devices = this.project?.parts.filter((q) => isSource(q.def)) ?? [];
     for (const [[x, z], d] of devices.length ? devices.map((q) => [q.at ?? HOME, q.def === 'cell-liion' ? 12 : 0] as const) : [[HOME, 0] as const]) { x0 = Math.min(x0, x - 21); x1 = Math.max(x1, x + 21); z0 = Math.min(z0, z - 27 - d); z1 = Math.max(z1, z + 32 + d); }
+    if (this.pod) z1 = Math.max(z1, 82);
     const { aspect } = this.camera, k = Math.max(1, (x1 - x0 + 17) / 79 / aspect, (z1 - z0 + 18) / (top ? 79 : 92)), cx = (x0 + x1) / 2, cz = z1 - z0 > 70 ? (z0 + z1) / 2 : 0;
+    const reach = Math.max(75, (x1 - x0) / 2 + 12); this.sun.position.set(cx - 45, 120, 55); this.sun.target.position.set(cx, 0, 0); Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, far: 200 + reach }); this.sun.shadow.camera.updateProjectionMatrix();
     this.camera.fov = top ? 8 : 30; this.camera.updateProjectionMatrix();
     this.controls.maxDistance = top ? 3000 : 900;
     this.controls.target.set(cx, top ? 4 : 12, top ? cz : cz + 2);
@@ -99,9 +107,12 @@ export class BoardScene {
   }
 
   setProject(all: Project) {
-    const p = boardView(all); this.project = p;
+    const p = boardView(all), size = all.size ?? 'half'; this.project = p;
+    const pod = p.instruments.some((q) => q.kind === 'logic');
+    if (size !== this.size) { this.board.removeFromParent(); dispose(this.board); this.size = size; this.board = makeBoard(size); this.scene.add(this.board); this.view(this.mode); }
+    if (pod !== this.pod) { this.pod = pod; this.view(this.mode); }
     const want = new Map<string, { sig: string; make: () => THREE.Group }>();
-    for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board, q.at, q.via]), make: () => makePart(q, this.mode) });
+    for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board, q.at, q.via, isSource(q.def) && size]), make: () => makePart(q, this.mode, true, size) });
     for (const j of p.jumpers) want.set(j.uuid, { sig: JSON.stringify(j), make: () => makeJumper(j) });
     for (const [id, b] of this.built) if (want.get(id)?.sig !== b.sig) { b.obj.removeFromParent(); dispose(b.obj); this.built.delete(id); }
     for (const [id, w] of want) if (!this.built.has(id)) { const obj = w.make(); this.items.add(obj); this.built.set(id, { sig: w.sig, obj }); }
@@ -129,7 +140,7 @@ export class BoardScene {
     if (sig === this.hintSig) return;
     this.hintSig = sig; dispose(this.overlay); this.overlay.clear();
     const disc = (id: string, r: number, color: string, y: number) => { const h = holeOf(id), m = new THREE.Mesh(new THREE.CircleGeometry(r, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.9 })); m.position.set(h.x, y, h.z); m.renderOrder = 5; this.overlay.add(m); };
-    if (hole) { for (const h of stripHoles(hole)) disc(h.id, 0.75, '#37d08a', H + 0.06); disc(hole, 1.15, '#ff8a00', H + 0.08); }
+    if (hole) { for (const h of stripHoles(hole)) if (isOn(h.id, this.size)) disc(h.id, 0.75, '#37d08a', H + 0.06); disc(hole, 1.15, '#ff8a00', H + 0.08); }
     for (const id of handles) disc(id, 1.3, '#ff8a00', H + 0.1);
     for (const [x, z] of bends) for (const [r, color] of [[1.7, '#ff8a00'], [1.05, '#fff']] as const) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, toneMapped: false })); m.position.set(x, H + 3, z); m.renderOrder = r > 1.5 ? 6 : 7; this.overlay.add(m); }
   }
@@ -147,7 +158,7 @@ export class BoardScene {
     if (sig === this.ghostSig) return;
     this.ghostSig = sig; dispose(this.ghostBox); this.ghostBox.clear();
     if (!project) return;
-    const g = 'def' in project ? makePart(project, this.mode) : makeJumper(project);
+    const g = 'def' in project ? makePart(project, this.mode, true, this.size) : makeJumper(project);
     g.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.mark) { o.castShadow = false; const m = o.material as THREE.MeshStandardMaterial; m.transparent = true; m.opacity = 0.6; if (!ok) { m.color.set('#e02d20'); m.map = null; } } });
     this.ghostBox.add(g);
   }
@@ -157,6 +168,7 @@ export class BoardScene {
     let n = 0;
     for (const q of list) {
       if (q.kind === 'meter') { n++; this.probe(q.red, '#d8261c', String(n), 1); this.probe(q.black, '#1a1c1f', String(n), -1); }
+      else if (q.kind === 'logic') this.probes.add(makePod(q, podSpot(q, this.project?.parts.flatMap((x) => (isSource(x.def) ? [x.at ?? HOME] : [])) ?? [])));
       else if (q.kind !== 'scope') { const t = q.kind === 'lcr' ? 'LC' : 'Sp'; this.probe(q.red, '#d8261c', t, 1); this.probe(q.black, '#1a1c1f', t, -1); }
       else q.channels.forEach((c, i) => {
         if (c.source === 'V') { this.probe(c.red, channelColors[i], `${i + 1}+`, 1); this.probe(c.black, channelColors[i], `${i + 1}−`, -1); }
@@ -187,7 +199,7 @@ export class BoardScene {
   holeAt(clientX: number, clientY: number, tolerance = 1.7): Hole | undefined {
     this.aim(clientX, clientY);
     const q = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -H), new THREE.Vector3());
-    return q ? nearestHole(q.x, q.z, tolerance) : undefined;
+    return q ? nearestHole(q.x, q.z, tolerance, this.size) : undefined;
   }
   /** წერტილი დაფის ზედაპირის ოდნავ ზემოთ, სადაც მოღუნული სადენი გადის. */
   pointAt(clientX: number, clientY: number): Point | undefined {

@@ -22,11 +22,11 @@ import { piezo, superconductor, thermo } from '../src/content/MediaSolid';
 import { ohmLaw } from '../src/content/Ohm';
 import { semiconductors } from '../src/content/Semiconductor';
 import { standard } from '../src/content/Standard';
-import type { Project } from '../src/model/types';
+import type { BoardSize, Project } from '../src/model/types';
 import { compare } from '../src/model/check';
 import { connections } from '../src/model/connect';
 import { drawings, withSheet } from '../src/content/schematics';
-import { alignBend, bendIndex, defaultLeads, fits, freeSpot, holeOf, holes, placeAt, seat, shorts, turnOf, twoRow, rotate, shift, stripHoles } from '../src/model/board';
+import { alignBend, bendIndex, boards, holesOn, isOn, lostOn, resize, rightOf, defaultLeads, fits, freeSpot, holeOf, holes, placeAt, seat, shorts, turnOf, twoRow, rotate, shift, stripHoles } from '../src/model/board';
 import { computeAll } from '../src/content/Analysis';
 import { colorCode } from '../src/three/parts';
 import { defOf, isSource, library } from '../src/model/library';
@@ -35,10 +35,20 @@ import { parseValue } from '../src/ui/Num';
 import { parseProject } from '../src/ui/store';
 
 describe('სამაკეტო დაფა', () => {
-  it('400 ხვრელი, სწორი ზოლებით', () => {
-    expect(holes).toHaveLength(400);
+  it('დაფის სამი ზომა, სწორი ზოლებით', () => {
+    expect(holes).toHaveLength(830); for (const [k, b] of Object.entries(boards)) expect(holesOn(k as BoardSize), k).toHaveLength(b.holes);
+    expect(isOn('a31')).toBe(false); expect(isOn('a31', 'full')).toBe(true); expect(isOn('BP1', 'mini')).toBe(false); expect(isOn('j17', 'mini')).toBe(true);
     expect(stripHoles('c7').map((h) => h.id).sort()).toEqual(['a7', 'b7', 'c7', 'd7', 'e7']);
     expect(holeOf('e1').z - holeOf('f1').z).toBeCloseTo(7.62);
+  });
+  it('დაფის ზომის შეცვლისას წრედი ადგილზე რჩება', () => {
+    const p = circuits.led, big = resize(p, 'full'); expect(big.size).toBe('full'); expect(big.parts.map((q) => q.board)).toEqual(p.parts.map((q) => q.board)); expect(resize(big, 'half')).toEqual(p);
+    expect(lostOn(p, 'full')).toEqual([]); expect(lostOn(p, 'mini').length).toBeGreaterThan(0); expect(lostOn(circuits.synccount, 'half').length).toBeGreaterThan(0);
+    const two = circuits.sources, moved = resize(two, 'full'); expect(moved.parts[1].at![0] - two.parts[1].at![0]).toBeCloseTo(rightOf('full') - rightOf('half'));
+    expect(parseProject(JSON.stringify(big)).size).toBe('full'); expect(parseProject(JSON.stringify(p)).size).toBeUndefined(); expect(() => parseProject(JSON.stringify({ ...circuits.fsm, size: undefined }))).toThrow();
+  });
+  it('კვების ბლოკი და გენერატორი დაფის სხვადასხვა მხარეს დგას', () => {
+    for (const [k, p] of Object.entries(circuits)) { const s = p.parts.find((q) => q.def === 'supply'), g = p.parts.find((q) => q.def === 'generator'); if (s && g) expect(((s.at?.[0] ?? -67) > 0) !== ((g.at?.[0] ?? -67) > 0), k).toBe(true); }
   });
   it('ყოველი კომპონენტი ეტევა, ტრიალდება და გადაიტანება', () => {
     // ლოგიკური მიკროსქემები მხოლოდ კორპუსის ზომით განსხვავდება: თითო ზომიდან ერთი მოწმდება
@@ -126,7 +136,7 @@ describe('წყაროები, მოღუნული სადენე�
     expect(new Set(order).size).toBe(order.length);
     for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
     for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, points, machines, safety, biot, earthfield, motional, eddy, threephase, motors, acpower, lamp, liquids, plasma, vacuum, superconductor, thermo, piezo, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...logic, ...combo, ...digital, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
-    for (const [key, p] of Object.entries(circuits)) { const id = ({ potseries: 'series', emf: 'sources', twolamps: 'coil', opendrain: 'buffers', display: 'decoders', voting: 'multiplexer', adder2: 'adders' } as Record<string, string>)[key] ?? key; expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
+    for (const [key, p] of Object.entries(circuits)) { const id = ({ potseries: 'series', emf: 'sources', twolamps: 'coil', opendrain: 'buffers', display: 'decoders', voting: 'multiplexer', adder2: 'adders', runner: 'registers', mod6: 'synccount' } as Record<string, string>)[key] ?? key; expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
     expect(chapters.map((c) => c.title)).toEqual(['ელექტრული მოვლენები: ელემენტარული მუხტიდან ელექტრულ წრედამდე', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'დენი სხვადასხვა გარემოში', 'ნახევარგამტარები', 'ციფრული ელექტრონიკა: ლოგიკა', 'ციფრული ელექტრონიკა: მეხსიერება, თვლა და დრო', 'ხელსაწყოები და სიმულაცია']);
   });
   it('ახალი გრაფიკების რიცხვები ხელით გამოთვლილს ემთხვევა', () => {

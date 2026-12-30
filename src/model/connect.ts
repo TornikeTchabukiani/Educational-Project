@@ -28,6 +28,7 @@ export const sheetView = (p: Project): Project => ({
   ...p, source: 'schematic', parts: p.parts.filter((q) => q.sch),
   instruments: p.instruments.flatMap((q): Instrument[] => {
     if (q.kind === 'scope') return [{ ...q, channels: q.channels.map((c) => ({ ...c, red: c.sred, black: c.sblack })) }];
+    if (q.kind === 'logic') return [{ ...q, black: q.sblack, channels: q.channels.map((c) => ({ ...c, red: c.sred })) }];
     if (q.kind !== 'meter') return [{ ...q, red: q.sred, black: q.sblack }];
     if (!q.sch) return [];
     const [red, black] = meterPins(q.sch); return [{ ...q, red: spot(red), black: spot(black) }];

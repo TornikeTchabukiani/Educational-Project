@@ -136,7 +136,10 @@ export type Window = 'hann' | 'rect' | 'flat';
 export interface Analyzer { kind: 'spectrum'; uuid: string; red?: string; black?: string; sred?: string; sblack?: string; to: number; log: boolean; window: Window; average: number }
 /** LC მეტრი: გამორთულ წრედში ორ წერტილს შორის წინაღობას f სიხშირეზე ზომავს. */
 export interface Lcr { kind: 'lcr'; uuid: string; red?: string; black?: string; sred?: string; sblack?: string; f: number; as: 'auto' | 'L' | 'C' }
-export type Instrument = Meter | Scope | Analyzer | Lcr;
+/** ლოგიკური ანალიზატორი: რვა სადენი და საერთო GND. level ძაბვაა, რომლის ზემოთაც 1 იკითხება. */
+export interface LogicLead { id: string; /** მომხმარებლის დარქმეული სახელი. */ name?: string; /** შედის თუ არა რიცხვში. */ bus?: boolean; red?: string; sred?: string }
+export interface LogicScan { kind: 'logic'; uuid: string; channels: LogicLead[]; black?: string; sblack?: string; span: number; /** რომელი არხის ფრონტს ელოდება; -1 ნიშნავს, რომ პირობა არ არის. */ trigger: number; edge: 'up' | 'down'; level: number; base: 2 | 10 | 16 }
+export type Instrument = Meter | Scope | Analyzer | Lcr | LogicScan;
 
 export interface Net { name: string; pins: { part: string; pin: string }[] }
 /** სქემის სადენი: ერთი ჰორიზონტალური ან ვერტიკალური მონაკვეთი. */
@@ -170,12 +173,15 @@ export interface Conditions {
   drain: number;
 }
 
+export type BoardSize = 'mini' | 'half' | 'full';
 export interface Project {
   format: 'electro-project';
   version: 2;
   uuid: string; title: string;
   /** რომელი ხედიდან ითვლება შეერთებები. მეორე ხედი მას ედარება. */
   source: 'board' | 'schematic';
+  /** სამაკეტო დაფის ზომა; თუ არ წერია, დაფა 400-ხვრელიანია. */
+  size?: BoardSize;
   parts: Part[]; jumpers: Jumper[];
   instruments: Instrument[];
   schematic?: SchematicView;

@@ -51,8 +51,8 @@ export function margins(g: Logic, m: Memory, v: Volt): number[] {
   if (m.on) for (const s of g.senses) { const x = level(s, g, v); out.push(m.sense[s.id] ? s.lo - x : x - s.hi); } else for (const _ of g.senses) out.push(-1);
   return out;
 }
-/** ახალი მდგომარეობა ძაბვების მიხედვით; true, თუ რომელიმე გამოსავალი შეიცვალა. */
-export function update(g: Logic, m: Memory, v: Volt): boolean {
+/** ახალი მდგომარეობა ძაბვების მიხედვით; true, თუ რომელიმე გამოსავალი შეიცვალა. single: მხოლოდ ერთი გამოსავალი იცვლება, ამიტომ ორი ერთმანეთზე შეკრული ელემენტი უსასრულოდ აღარ ირხევა. */
+export function update(g: Logic, m: Memory, v: Volt, single = false): boolean {
   const u = v(g.vp) - v(g.vn), was = m.on; m.on = m.on ? u >= g.vmin * 0.95 : u > g.vmin;
   if (m.on) {
     for (const s of g.senses) { const x = level(s, g, v); m.sense[s.id] = m.sense[s.id] ? x >= s.lo : x > s.hi; }
@@ -71,6 +71,7 @@ export function update(g: Logic, m: Memory, v: Volt): boolean {
       if (!moved) break;
     }
     const drives = g.drives.map((d) => (d.oe && !is(d.oe) ? -1 : is(d.on) ? (d.open ? -1 : 1) : 0)), ties = g.ties.map((t) => is(t.on));
+    if (single) { const i = drives.findIndex((x, k) => x !== m.drives[k]); if (i >= 0) { m.drives = m.drives.map((x, k) => (k === i ? drives[i] : x)); return true; } }
     const changed = drives.some((x, i) => x !== m.drives[i]) || ties.some((x, i) => x !== m.ties[i]); m.drives = drives; m.ties = ties; return changed;
   }
   if (!was && m.drives.every((x) => x === -1) && !m.ties.includes(true)) return false;

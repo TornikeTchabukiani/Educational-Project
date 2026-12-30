@@ -2,13 +2,13 @@ import { newId } from '../model/uuid';
 import { strToU8, zipSync } from 'fflate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toKicad } from '../kicad/export';
-import { alignBend, bendIndex, defaultLeads, fits, freeSpot, HOME, holeOf, nearestHole, newJumper, occupied, middle, placeAt, rotate, seat, shift, turnOf, twoRow, wireColors, type Hole } from '../model/board';
+import { alignBend, bendIndex, boards, defaultLeads, fits, freeSpot, HOME, LEFT, lostOn, resize, rightOf, holeOf, nearestHole, newJumper, occupied, middle, placeAt, rotate, seat, shift, turnOf, twoRow, wireColors, type Hole } from '../model/board';
 import { defaults, defOf, eng, isSource, library } from '../model/library';
 import { activeView, isGround, onBoard } from '../model/connect';
 import { chipGroups } from '../model/chips';
 import { actual } from '../model/real';
 import { bounds, flipped, insertInline, layOut, moveItems, removeItems, sheetOf, turned } from '../model/sheet';
-import type { Instrument, Jumper, Level, Meter, Part, Point, Project } from '../model/types';
+import type { Instrument, Jumper, Level, LogicScan, Meter, Part, Point, Project } from '../model/types';
 import { compare, inspect, type Issue } from '../model/check';
 import { BoardScene, thumbnails } from '../three/scene';
 import { Check } from './Check';
@@ -41,7 +41,7 @@ const flat = (h: string): Point => { const q = holeOf(h); return [q.x, q.z]; };
 const levels: Record<Level, [name: string, text: string]> = {
   child: ['საწყისი', 'ძირითადი კომპონენტები, მარტივი ახსნები, მხოლოდ მთავარი პარამეტრები და მულტიმეტრი.'],
   hobby: ['საშუალო', 'ყველა კომპონენტი, დასაშვები ზღვრები და დატვირთვა, ოსცილოსკოპი, SPICE, KiCad.'],
-  pro: ['მაღალი', 'დამატებით: მოდელის პარამეტრები (β, ESR, γ და სხვა), მათი წყარო და შეზღუდვები.'],
+  pro: ['მაღალი', 'დამატებით: მოდელის პარამეტრები (β, ESR, γ და სხვა), მათი წყარო და შეზღუდვები, LC მეტრი, სპექტრისა და ლოგიკური ანალიზატორი.'],
 };
 const remember = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* არ არის აუცილებელი */ } return null; };
 const groups = ['წყაროები', 'პასიური', 'ნახევარგამტარი', 'მიკროსქემები', ...chipGroups, 'ბგერა', 'მართვა'];
@@ -131,7 +131,7 @@ export function Workshop() {
     if (t.k === 'place' || t.k === 'meter' || t.k === 'ground') return setTool({ ...t, rot: (t.rot + 90) % 360 });
     if (p.source === 'schematic') { if (id) store.edit(moveItems(p, new Set([id]), turned)); return; }
     const q = p.parts.find((x) => x.uuid === id); if (!q || !onBoard(q)) return;
-    for (let i = 1; i < 4; i++) { const board = rotate(defOf(q.def), q.board, i); if (board && fits(p, defOf(q.def), board, id)) return setPart(q.uuid, { board }); }
+    for (let i = 1; i < 4; i++) { const board = rotate(defOf(q.def), q.board, i, p.size); if (board && fits(p, defOf(q.def), board, id)) return setPart(q.uuid, { board }); }
     setMessage('ამ ადგილას კომპონენტის შემობრუნება ვერ ხერხდება, რადგან ხვრელები დაკავებულია ან ფეხები ვერ სწვდება.');
   }, [setPart]);
 
@@ -157,7 +157,7 @@ export function Workshop() {
   /** ყველა მოქმედება დაფაზე: განთავსება, გადატანა, სადენი, შუპები, ჩამრთველები. */
   useEffect(() => {
     const el = host.current!, S = () => scene.current;
-    const candidate = (def: string, h: Hole | undefined, at: Point | undefined, rot: number) => { const d = defOf(def), board = twoRow(d) ? at && Math.abs(at[0]) < 45 && Math.abs(at[1]) < 32 ? seat(d, at, rot) : undefined : h && placeAt(d, h, rot), p = live.current.project; return board && { board, ok: fits(p, d, board) }; };
+    const candidate = (def: string, h: Hole | undefined, at: Point | undefined, rot: number) => { const p = live.current.project, d = defOf(def), board = twoRow(d) ? at && at[0] > LEFT - 4 && at[0] < rightOf(p.size) + 4 && Math.abs(at[1]) < 32 ? seat(d, at, rot, 32, p.size) : undefined : h && placeAt(d, h, rot, p.size); return board && { board, ok: fits(p, d, board) }; };
     const place = (x: number, y: number) => {
       const t = live.current.tool; if (t.k !== 'place') return false;
       if (isSource(t.def)) { addSource.current(t.def, t.id); return true; }
@@ -188,6 +188,11 @@ export function Workshop() {
       }
       if (!hole) return false;
       const put = <T extends { red?: string; black?: string }>(x: T): T => ({ ...x, [a.side]: hole });
+      if (q.kind === 'logic') {
+        const now: LogicScan = a.side === 'black' ? { ...q, black: hole } : { ...q, channels: q.channels.map((c) => (c.id === a.channel ? { ...c, red: hole } : c)) }; setInstruments(list.map((x) => (x === q ? now : x)));
+        const fresh = a.side === 'black' ? !q.black : !q.channels.find((c) => c.id === a.channel)?.red, rest = fresh ? now.channels.find((c) => !c.red) : undefined; setTool(a.side === 'red' && !now.black ? { k: 'probe', aim: { id: q.uuid, side: 'black' } } : rest ? { k: 'probe', aim: { id: q.uuid, channel: rest.id, side: 'red' } } : { k: 'select' });
+        setMessage(rest ? `შემდეგია D${now.channels.indexOf(rest)}. თუ მეტი სადენი აღარ გჭირდებათ, Esc დააჭირეთ.` : ''); return true;
+      }
       const next = q.kind !== 'scope' ? put(q) : { ...q, channels: q.channels.map((c) => (c.id === a.channel ? put(c) : c)) };
       setInstruments(list.map((x) => (x === q ? next : x)));
       const pair = next.kind !== 'scope' ? next : next.channels.find((c) => c.id === a.channel);
@@ -279,10 +284,10 @@ export function Workshop() {
         const q = p.parts.find((z) => z.uuid === d.id), j = p.jumpers.find((z) => z.uuid === d.id);
         // გადატანისას მანძილი კურსორის გზით ითვლება და არა უახლოესი ხვრელებით, ამიტომ კომპონენტი ზუსტად იქ ჯდება, სადაც მიიტანეს
         const free2 = d.k === 'move' ? s.pointAt(e.clientX, e.clientY) : undefined, base = d.k === 'move' && q && holeOf(Object.values(q.board).flat()[0]), rows = free2 && q && twoRow(defOf(q.def)) ? free2 : undefined;
-        const to = rows ? holeOf('e1') : base && free2 ? nearestHole(base.x + free2[0] - d.grab.x, base.z + free2[1] - d.grab.z, 4) : hole ?? s.holeAt(e.clientX, e.clientY, 4); if (!to) return;
+        const to = rows ? holeOf('e1') : base && free2 ? nearestHole(base.x + free2[0] - d.grab.x, base.z + free2[1] - d.grab.z, 4, p.size) : hole ?? s.holeAt(e.clientX, e.clientY, 4); if (!to) return;
         if (d.k === 'move') d.moved = true;
         if (q) {
-          const def = defOf(q.def), board = rows && d.k === 'move' ? (([x, z]) => seat(def, [x + rows[0] - d.grab.x, z + rows[1] - d.grab.z], turnOf(def, q.board)))(middle(q.board)) : base ? shift(def, q.board, base, to) : Object.fromEntries(Object.entries(q.board).map(([k, v]) => [k, v.map((h) => (d.k === 'leg' && h === d.hole ? to.id : h))]));
+          const def = defOf(q.def), board = rows && d.k === 'move' ? (([x, z]) => seat(def, [x + rows[0] - d.grab.x, z + rows[1] - d.grab.z], turnOf(def, q.board), 32, p.size))(middle(q.board)) : base ? shift(def, q.board, base, to, p.size) : Object.fromEntries(Object.entries(q.board).map(([k, v]) => [k, v.map((h) => (d.k === 'leg' && h === d.hole ? to.id : h))]));
           const ok = !!board && fits(p, def, board, d.id); d.next = ok ? board : undefined;
           if (board && new Set(Object.values(board).flat()).size > 1) s.ghost({ ...q, board }, ok);
         } else if (j) {
@@ -384,6 +389,11 @@ export function Workshop() {
   const aimSheet = (at?: string, item?: string) => {
     const t = live.current.tool; if (t.k !== 'probe') return; const a = t.aim, list = store.get().project.instruments, q = list.find((x) => x.uuid === a.id);
     if (q?.kind === 'spectrum' || q?.kind === 'lcr') { if (!at) return setMessage('სადენს ან ფეხს დააჭირეთ.'); const next = { ...q, [a.side === 'red' ? 'sred' : 'sblack']: at }; setInstruments(list.map((x) => (x === q ? next : x))); setMessage(''); return setTool(a.side === 'red' && !next.sblack ? { k: 'probe', aim: { ...a, side: 'black' } } : { k: 'select' }); }
+    if (q?.kind === 'logic') {
+      if (!at) return setMessage('სადენს ან ფეხს დააჭირეთ.');
+      const now: LogicScan = a.side === 'black' ? { ...q, sblack: at } : { ...q, channels: q.channels.map((c) => (c.id === a.channel ? { ...c, sred: at } : c)) }, fresh = a.side === 'black' ? !q.sblack : !q.channels.find((c) => c.id === a.channel)?.sred, rest = fresh ? now.channels.find((c) => !c.sred) : undefined; setInstruments(list.map((x) => (x === q ? now : x)));
+      setMessage(rest ? `შემდეგია D${now.channels.indexOf(rest)}. თუ მეტი სადენი აღარ გჭირდებათ, Esc დააჭირეთ.` : ''); return setTool(rest ? { k: 'probe', aim: { id: q.uuid, channel: rest.id, side: 'red' } } : { k: 'select' });
+    }
     if (q?.kind !== 'scope') return setTool({ k: 'select' });
     if (a.side === 'clamp' ? !item : !at) return setMessage(a.side === 'clamp' ? 'კომპონენტს დააჭირეთ.' : 'სადენს ან ფეხს დააჭირეთ.');
     setInstruments(list.map((x) => (x === q ? { ...q, channels: q.channels.map((c) => (c.id !== a.channel ? c : a.side === 'clamp' ? { ...c, part: item } : { ...c, [a.side === 'red' ? 'sred' : 'sblack']: at })) } : x))); setMessage('');
@@ -407,7 +417,7 @@ export function Workshop() {
   const guide = tool.k === 'trace' ? '' : tool.k === 'ground' ? 'იმ წერტილს დააჭირეთ, რომლის პოტენციალიც 0 V უნდა იყოს.' : tool.k === 'label' ? 'იმ სადენს ან ფეხს დააჭირეთ, რომელსაც სახელს არქმევთ. ერთნაირი სახელის მქონე წერტილები ერთმანეთთან შეერთებულია.' : tool.k === 'meter' ? 'სქემაზე მულტიმეტრის ადგილი მიუთითეთ. შემობრუნებისთვის R გამოიყენეთ.'
     : drawing && tool.k === 'place' ? 'სქემაზე კომპონენტის ადგილი მიუთითეთ. R კომპონენტს აბრუნებს, M სარკისებურად აბრუნებს, Esc კი მოქმედებას აუქმებს.' : drawing && tool.k === 'wire' ? 'ჯერ სადენის დასაწყისი მიუთითეთ, შემდეგ მოღუნვის ადგილები, ბოლოს კი ფეხი ან სადენი. Enter სადენს ასრულებს.' : drawing && tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.' : `სადენს დააჭირეთ, რომელსაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`)
     : tool.k === 'place' && twoRow(defOf(tool.def)) ? 'კომპონენტი დაფაზე მიიტანეთ და დააჭირეთ: ფეხები უახლოეს თავისუფალ რიგებში თავისით ჩაჯდება. R კომპონენტს აბრუნებს, Esc კი მოქმედებას აუქმებს.' : tool.k === 'place' ? 'ის ხვრელი აირჩიეთ, სადაც პირველი ფეხი უნდა ჩაჯდეს. R კომპონენტს აბრუნებს, Esc კი მოქმედებას აუქმებს.' : tool.k === 'wire' ? (tool.from ? `სადენი ${tool.from} ხვრელიდან იწყება. მეორე ხვრელი აირჩიეთ. თუ დაფის გარეთ ან Shift-ით დააჭერთ, სადენი იმ ადგილას მოიღუნება.` : 'ის ხვრელი აირჩიეთ, საიდანაც სადენი უნდა დაიწყოს.')
-    : tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.' : `ხვრელს დააჭირეთ, სადაც ${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი უნდა შეეხოს.`) : '';
+    : tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.' : `ხვრელს დააჭირეთ, სადაც ${leadOf(project, tool.aim) ?? `${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი`} უნდა შეეხოს.`) : '';
 
   return (
     <div className={`workshop pane-${pane}${running ? ' running' : ''}${left ? '' : ' noleft'}${right ? '' : ' noright'}`}>
@@ -471,12 +481,16 @@ export function Workshop() {
           onParams={(params) => setPart(part!.uuid, { params }, !running)} onControl={(control) => setPart(part!.uuid, { control }, false)} onRotate={turn} onRemove={() => remove()}
           onColor={(c) => store.edit({ ...project, jumpers: project.jumpers.map((j) => (j.uuid === selected ? { ...j, color: c } : j)) })} />
         <Instruments project={project} view={view3d} sheet={drawing} name={(at) => spotName(project, at)} draw={(id) => { setMessage(''); setTool({ k: 'meter', rot: 0, ...(id ? { id } : {}) }); }} snap={snap} speed={speed} scopeAllowed={level !== 'child'} pro={level === 'pro'} aim={tool.k === 'probe' ? tool.aim : undefined} setAim={(aim) => setTool(aim ? { k: 'probe', aim } : { k: 'select' })} edit={(list) => { const was = project.instruments, turned = list.find((q) => q.kind === 'meter' && q.mode[0] !== 'V' && was.some((x) => x.uuid === q.uuid && x.kind === 'meter' && x.mode[0] === 'V')); setInstruments(list); if (drawing && turned) store.edit(insertInline(store.get().project, turned.uuid), false); }} />
+        {!drawing && <section className="panel sizes"><h2>სამაკეტო დაფა</h2><div className="row" role="group" aria-label="დაფის ზომა">{(['mini', 'half', 'full'] as const).map((k) => { const { cols, holes, name } = boards[k], on = (project.size ?? 'half') === k; return <button key={k} disabled={running} aria-pressed={on} onClick={() => { if (on) return; const lost = lostOn(project, k); if (lost.length) return setMessage(`წრედი ამ დაფაზე არ ეტევა. ჯერ გაათავისუფლეთ ხვრელები: ${lost.slice(0, 6).join(', ')}${lost.length > 6 ? ' და სხვა' : ''}.`); setMessage(''); store.edit(resize(project, k)); }}><svg viewBox="0 0 66 26" aria-hidden="true"><rect x={33 - cols / 2} y={k === 'mini' ? 6 : 1} width={cols} height={k === 'mini' ? 14 : 24} rx="1.5" /><path d={`M${35 - cols / 2} 13h${cols - 4}`} /></svg>{name}<small>{holes} ხვრელი</small></button>; })}</div></section>}
         <RealPanel key={project.uuid} value={project.conditions} level={level} sheet={drawing} set={(c) => { const { conditions: _, ...rest } = store.get().project; store.edit(c ? { ...rest, conditions: c } : rest, !running); }} />
       </aside>
       <p className="phone-note">ტელეფონზე წრედის ნახვა და ჩართვა შეგიძლიათ. აწყობისთვის საიტი პლანშეტზე ან კომპიუტერზე გახსენით.</p>
     </div>
   );
 }
+
+/** ლოგიკური ანალიზატორის რომელი სადენი იდება. */
+const leadOf = (p: Project, a: Aim) => { const q = p.instruments.find((x) => x.uuid === a.id); return q?.kind === 'logic' ? (a.side === 'black' ? 'GND სადენი' : `D${q.channels.findIndex((c) => c.id === a.channel)} სადენი`) : undefined; };
 
 /** სქემის ელემენტის მოკლე პანელი. */
 function SheetPanel({ title, text, learn, onRotate, onRemove }: { title: string; text: string; learn?: string; onRotate?(): void; onRemove(): void }) {

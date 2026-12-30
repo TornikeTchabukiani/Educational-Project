@@ -3,6 +3,8 @@ import { Aliasing, AnalysisKinds, BoardInside, ClipGrip, CvCc, Dds, DualSlope, M
 import { Buck, IdealSources } from './FigSource';
 import { MeterRange } from './FigMore';
 import { F } from './Formula';
+import { Table } from './Logic';
+import { logicanalyzer } from './Scan';
 import { lcmeter, montecarlo, reality, spectrum } from './ProTools';
 import { battery, liion } from './Parts';
 import { Later, Ref } from './Text';
@@ -56,7 +58,11 @@ const breadboard: Entry = {
   body: <>
     <h2>რომელი ხვრელებია ერთმანეთთან შეერთებული?</h2>
     <BoardInside />
-    <p>სიმულატორის დაფას 400 ხვრელი აქვს. მის შუა ნაწილში 30 სვეტია და თითოეული ორ ნაწილად, a–e და f–j ხვრელებად არის გაყოფილი. ერთი ნაწილის ხუთი ხვრელი ერთმანეთთან შეერთებულია. დაფის კიდეებთან კვების გრძელი ზოლებია: წითელი პლიუსისთვის, ლურჯი კი მინუსისთვის. ფერები მხოლოდ შეთანხმებაა და პოლარობას თავად მიერთებული წყარო განსაზღვრავს.</p>
+    <p>დაფის შუა ნაწილი სვეტებად არის დაყოფილი, თითოეული სვეტი კი ორ ნაწილად, a–e და f–j ხვრელებად იყოფა. ერთი ნაწილის ხუთი ხვრელი ერთმანეთთან შეერთებულია. დაფის კიდეებთან კვების გრძელი ზოლებია: წითელი პლიუსისთვის, ლურჯი კი მინუსისთვის. ფერები მხოლოდ შეთანხმებაა და პოლარობას თავად მიერთებული წყარო განსაზღვრავს.</p>
+    <h2>რა ზომის დაფა უნდა ავირჩიოთ?</h2>
+    <p>დაფის ზომას ხვრელების რაოდენობით აღნიშნავენ. სახელოსნოში სამი ზომაა და დაფის შეცვლა ნებისმიერ დროს შეგიძლია. ზომის შეცვლისას წრედი ადგილზე რჩება, თუ ახალ დაფაზე ეტევა.</p>
+    <Table head={['დაფა', 'სვეტები', 'კვების ზოლები', 'რისთვის გამოდგება']} rows={[['170 ხვრელი', 17, 'არ აქვს', 'რამდენიმე კომპონენტი'], ['400 ხვრელი', 30, 'ორივე მხარეს', 'ერთი ან ორი მიკროსქემა'], ['830 ხვრელი', 63, 'ორივე მხარეს', 'რამდენიმე მიკროსქემა და ინდიკატორი']]} />
+    <p>ზედა და ქვედა კვების ზოლები ერთმანეთთან შეერთებული არ არის. თუ მიკროსქემები დაფის ორივე მხრიდან იკვებება, ზოლები ორი სადენით უნდა დააკავშირო.</p>
     <p>სახელოსნოში ხვრელს კურსორი მიუახლოვე და მასთან შეერთებული ხვრელები მწვანედ მოინიშნება.</p>
     <h2>როგორ ფიქსირდება გამომყვანი ხვრელში?</h2>
     <ClipGrip />
@@ -370,4 +376,4 @@ RS_C1_0 C1_s0 0 50m
   ],
 };
 
-export const devices: Entry[] = [workshop, breadboard, battery, liion, psu, siggen, multimeter, oscilloscope, reality, lcmeter, spectrum, simulator, spice, montecarlo];
+export const devices: Entry[] = [workshop, breadboard, battery, liion, psu, siggen, multimeter, oscilloscope, logicanalyzer, reality, lcmeter, spectrum, simulator, spice, montecarlo];

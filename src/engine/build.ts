@@ -58,6 +58,7 @@ export function build(p: Project, o: BuildOptions = {}): { els: Placed[]; con: C
   for (const q of o.instruments ?? []) {
     if (q.kind === 'meter') between(q.uuid, q.red, q.black, q.mode === 'R' ? { k: 'V', v: 0.3, r: 1000 } : { k: 'R', r: q.mode[0] === 'V' ? 1e7 : 0.1 });
     else if (q.kind === 'spectrum') between(q.uuid, q.red, q.black, { k: 'R', r: 1e6 });
+    else if (q.kind === 'logic') for (const c of q.channels) between(c.id, c.red, q.black, { k: 'R', r: 1e6 });
     else if (q.kind === 'scope') for (const c of q.channels) if (c.source === 'V') between(c.id, c.red, c.black, { k: 'R', r: 1e7 });
   }
   return { els, con };

@@ -1,11 +1,12 @@
 import { newId } from '../model/uuid';
 import { useSyncExternalStore } from 'react';
-import { HOME, isHole } from '../model/board';
+import { boards, HOME, isOn } from '../model/board';
 import { isSpot } from '../model/connect';
 import type { Placed, XY } from '../model/geometry';
 import { defaults, isSource, library } from '../model/library';
 import { measures } from '../model/types';
-import type { Analysis, Analyzer, Chance, Lcr, Channel, Conditions, Instrument, Level, Point, Project, SchematicView, SpiceSetup } from '../model/types';
+import { LEADS } from '../engine/scan';
+import type { LogicScan, LogicLead, BoardSize, Analysis, Analyzer, Chance, Lcr, Channel, Conditions, Instrument, Level, Point, Project, SchematicView, SpiceSetup } from '../model/types';
 
 const KEY = 'wredebi.project', LEVEL = 'wredebi.level', ORIGIN = 'wredebi.origin';
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -32,6 +33,8 @@ function migrate(j: any): any {
 export const spans = [1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10];
 
 /** ფაილის შემოწმება: უცნობ ან დაზიანებულ მონაცემს არ ვუშვებთ. */
+/** ახალი ლოგიკური ანალიზატორი მიუერთებელი სადენებით. */
+export const newLogic = (): LogicScan => ({ kind: 'logic', uuid: newId(), channels: Array.from({ length: LEADS }, () => ({ id: newId() })), span: 2, trigger: -1, edge: 'up', level: 2.5, base: 10 });
 export function parseProject(text: string): Project {
   const bad = (why: string) => new Error(`ფაილი ვერ გაიხსნა: ${why}`);
   let j: Partial<Project>;
@@ -39,6 +42,7 @@ export function parseProject(text: string): Project {
   if (j?.format !== 'electro-project' || !Array.isArray(j.parts) || !Array.isArray(j.jumpers)) throw bad('ეს პროექტის ფაილი არ არის.');
   if (j.version !== 2) throw bad('ფაილი პროგრამის უფრო ახალ ვერსიაშია შექმნილი.');
   if (j.parts.length > 300 || j.jumpers.length > 400) throw bad('ძალიან ბევრი კომპონენტია.');
+  const size = Object.keys(boards).find((k): k is BoardSize => k === j.size) ?? 'half', isHole = (v: string) => isOn(v, size);
   const used = new Set<string>(), ids = new Set<string>();
   const id = (v: unknown) => { const s = String(v); if (typeof v !== 'string' || ids.has(s)) throw bad('კომპონენტების ნომრები დაზიანებულია.'); ids.add(s); return s; };
   const hole = (v: unknown) => { if (typeof v !== 'string' || !isHole(v) || used.has(v)) throw bad('კომპონენტების ადგილები დაზიანებულია.'); used.add(v); return v; };
@@ -63,6 +67,7 @@ export function parseProject(text: string): Project {
     const pair = (q: Analyzer | Lcr) => ({ ...(spot(q.red) ? { red: spot(q.red) } : {}), ...(spot(q.black) ? { black: spot(q.black) } : {}), ...(isSpot(q.sred) ? { sred: q.sred } : {}), ...(isSpot(q.sblack) ? { sblack: q.sblack } : {}) });
     if (q?.kind === 'spectrum') return [{ kind: 'spectrum', uuid: id(q.uuid), ...pair(q), to: typeof q.to === 'number' && q.to >= 100 && q.to <= 5e5 ? q.to : 5000, log: q.log === true, window: (['hann', 'rect', 'flat'] as const).find((w) => w === q.window) ?? 'hann', average: [1, 4, 16].includes(q.average) ? q.average : 1 }];
     if (q?.kind === 'lcr') return [{ kind: 'lcr', uuid: id(q.uuid), ...pair(q), f: [100, 1000, 10000, 100000].includes(q.f) ? q.f : 1000, as: (['auto', 'L', 'C'] as const).find((w) => w === q.as) ?? 'auto' }];
+    if (q?.kind === 'logic' && Array.isArray(q.channels)) return [{ kind: 'logic', uuid: id(q.uuid), channels: Array.from({ length: LEADS }, (_, i): LogicLead => { const c = q.channels[i]; return { id: c ? id(c.id) : newId(), ...(typeof c?.name === 'string' && c.name.trim() ? { name: c.name.trim().slice(0, 8) } : {}), ...(c?.bus === true ? { bus: true } : {}), ...(spot(c?.red) ? { red: spot(c.red) } : {}), ...(isSpot(c?.sred) ? { sred: c.sred } : {}) }; }), ...(spot(q.black) ? { black: spot(q.black) } : {}), ...(isSpot(q.sblack) ? { sblack: q.sblack } : {}), span: spans.includes(q.span) ? q.span : 2, trigger: Number.isInteger(q.trigger) && q.trigger >= -1 && q.trigger < LEADS ? q.trigger : -1, edge: q.edge === 'down' ? 'down' : 'up', level: [0.9, 1.4, 2.5].includes(q.level) ? q.level : 2.5, base: ([2, 10, 16] as const).find((b) => b === q.base) ?? 10 }];
     if (q?.kind !== 'scope' || !Array.isArray(q.channels)) return [];
     const channels = q.channels.slice(0, 4).map((c): Channel => ({ id: id(c.id), source: c.source === 'A' ? 'A' : 'V', red: spot(c.red), black: spot(c.black), part: own.has(c.part!) ? c.part : undefined, ...(isSpot(c.sred) ? { sred: c.sred } : {}), ...(isSpot(c.sblack) ? { sblack: c.sblack } : {}) }));
     return [{ kind: 'scope', uuid: id(q.uuid), view: q.view === 'xy' || q.view === 'fft' ? q.view : 'yt', span: spans.includes(q.span) ? q.span : 2, channels }];
@@ -73,7 +78,7 @@ export function parseProject(text: string): Project {
     grounds: list(raw.grounds).filter((g) => grid(g?.x) && grid(g.y)).map((g) => ({ uuid: id(g.uuid), x: g.x, y: g.y, ...([90, 180, 270].includes(g.rot!) ? { rot: g.rot } : {}) })),
     labels: list(raw.labels).filter((l) => grid(l?.x) && grid(l.y) && /^\w{1,20}$/.test(l.text)).map((l) => ({ uuid: id(l.uuid), x: l.x, y: l.y, text: l.text })),
   } : undefined, spice = setup(j.spice);
-  return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: j.source === 'schematic' ? 'schematic' : 'board', parts, jumpers, instruments, ...(schematic ? { schematic } : {}), ...(spice ? { spice } : {}), ...(conditions(j.conditions) ? { conditions: conditions(j.conditions) } : {}) };
+  return { format: 'electro-project', version: 2, uuid: String(j.uuid), title: String(j.title ?? 'წრედი').slice(0, 80), source: j.source === 'schematic' ? 'schematic' : 'board', ...(size === 'half' ? {} : { size }), parts, jumpers, instruments, ...(schematic ? { schematic } : {}), ...(spice ? { spice } : {}), ...(conditions(j.conditions) ? { conditions: conditions(j.conditions) } : {}) };
 }
 
 /** რეალური პირობები ფაილიდან. */

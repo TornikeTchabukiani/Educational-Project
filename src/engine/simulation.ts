@@ -12,6 +12,8 @@ export interface Trace { t: number[]; y: Map<string, number[]> }
 
 /** რეალურ წამში ამდენ სიმულაციურ ნაბიჯს ვაკეთებთ; გენერატორი უფრო წვრილ ნაბიჯს ითხოვს. */
 const STEPS_PER_SECOND = 1000;
+/** ვიბრაციის მომენტები: ლუწი რაოდენობა, ამიტომ კონტაქტი ბოლოს იმ მდგომარეობაში რჩება, რომელშიც მოსწავლემ დატოვა. */
+export const flips = (bounce: number, seed: number) => [0.12, 0.24, 0.4, 0.55, 0.75, 1].map((x, i) => bounce * Math.min(1, x + 0.06 * Math.sin(seed * 7.3 + i * 2.1) * (i < 5 ? 1 : 0)));
 /** ცვლადი ძაბვის ერთ პერიოდზე ნაბიჯების უმცირესი რაოდენობა. */
 const PER_PERIOD = 40;
 /** ოსცილოსკოპის მეხსიერება წერტილებში. */
@@ -75,6 +77,7 @@ export class Simulation {
     const changed = channels(project) !== channels(this.project);
     // მუხტი თავიდან მხოლოდ მაშინ ითვლება, თუ ის თავად შეცვალეს
     for (const q of project.parts) if (this.project.parts.find((x) => x.uuid === q.uuid)?.params.soc !== q.params.soc) this.charge.delete(q.uuid);
+    for (const q of project.parts) if (q.params.bounce > 0) { const was = this.project.parts.find((x) => x.uuid === q.uuid)?.control ?? 0, now = q.control ?? 0; if (was !== now) this.bounces.set(q.uuid, { to: now, at: this.circuit.time, flips: flips(q.params.bounce, ++this.presses), now }); }
     this.project = project; this.rebuild(); this.jolt = true;
     if (changed) this.watch();
   }
@@ -83,10 +86,18 @@ export class Simulation {
   private get drain() { return (this.project.conditions ?? ideal).drain; }
   /** დარჩენილი მუხტი, თუ დაცლა ითვლება. */
   left(uuid: string) { return this.drain ? this.charge.get(uuid) : undefined; }
+  /** ლითონის კონტაქტი შეხებისას ვიბრირებს: დაჭერის შემდეგ მდგომარეობა რამდენჯერმე იცვლება, სანამ დამყარდება. */
+  private bounces = new Map<string, { to: number; at: number; flips: number[]; now: number }>();
+  private presses = 0;
+  private bouncing(): boolean {
+    let changed = false; const t = this.circuit.time;
+    for (const [uuid, b] of this.bounces) { const n = b.flips.filter((f) => t - b.at >= f).length, now = n % 2 ? 1 - b.to : b.to; if (now !== b.now) { b.now = now; changed = true; } if (n === b.flips.length) this.bounces.delete(uuid); }
+    return changed;
+  }
   private rebuild() {
     // ომმეტრი მხოლოდ გამორთულ წრედში მუშაობს
     const instruments = this.project.instruments.filter((q) => q.kind !== 'meter' || q.mode !== 'R');
-    const { els, con } = build(this.project, { broken: this.broken, instruments, relays: this.relays, charge: this.drain ? this.charge : undefined });
+    const { els, con } = build(this.bounces.size ? { ...this.project, parts: this.project.parts.map((q) => { const b = this.bounces.get(q.uuid); return b ? { ...q, control: b.now } : q; }) } : this.project, { broken: this.broken, instruments, relays: this.relays, charge: this.drain ? this.charge : undefined });
     this.con = con; this.used = new Map(this.charge); this.circuit.tune(els, thermal((this.project.conditions ?? ideal).temp));
   }
   isBroken(uuid: string) { return this.broken.has(uuid); }
@@ -124,7 +135,7 @@ export class Simulation {
     // გადართვის შემდეგ კოჭის ძაბვა მიკროწამებში იცვლება, ამიტომ ნაბიჯი 1 µs-დან იზრდება
     if (this.jolt) { this.jolt = false; let done = 0; for (let k = 1e-6; done + k < h * 0.5; k *= 2) { if (!this.circuit.step(k)) { this.stuck = true; return; } done += k; this.record(); } h -= done; }
     if (!this.circuit.step(h)) { this.stuck = true; return; }
-    let changed = false;
+    let changed = this.bounces.size > 0 && this.bouncing();
     for (const part of this.project.parts) {
       const broken = this.broken.has(part.uuid), r = readPart(this.circuit, this.con, part, broken);
       this.readings.set(part.uuid, r);
@@ -207,7 +218,7 @@ export class Simulation {
 }
 
 /** ყველაფერი, რაც დროში იწერება: ოსცილოსკოპის არხები და სპექტრის ანალიზატორის შესავალი. */
-const listen = (p: Project): Channel[] => p.instruments.flatMap((q): Channel[] => (q.kind === 'scope' ? q.channels : q.kind === 'spectrum' ? [{ id: q.uuid, source: 'V', red: q.red, black: q.black }] : []));
+const listen = (p: Project): Channel[] => p.instruments.flatMap((q): Channel[] => (q.kind === 'scope' ? q.channels : q.kind === 'logic' ? q.channels.flatMap((c): Channel[] => (c.red && q.black ? [{ id: c.id, source: 'V', red: c.red, black: q.black }] : [])) : q.kind === 'spectrum' ? [{ id: q.uuid, source: 'V', red: q.red, black: q.black }] : []));
 
 /** კონტაქტი, რომელზეც დენის მომჭერი ედება: ტრანზისტორზე კოლექტორი, სხვაგან პირველი ფეხი. */
 export function clampPin(part: Part): string {

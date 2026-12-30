@@ -40,7 +40,7 @@ describe('ლოგიკური მიკროსქემები', () => 
     const b = bench('hc393'); b.set({}); pulse(b, '1CKn', 13); expect(b.num('1QA 1QB 1QC 1QD')).toBe(13); const e = bench('hc390'); e.set({}); pulse(e, '1CKBn', 7); expect(e.num('1QB 1QC 1QD')).toBe(2); const f = bench('hc4040'); f.set({}); pulse(f, 'CLKn', 300); expect(f.num('Q1 Q2 Q3 Q4 Q5 Q6 Q7 Q8 Q9 Q10')).toBe(300);
     const r = bench('hc4017'); r.set({}); for (let k = 1; k < 14; k++) { pulse(r, 'CLK'); expect(r.outs.filter((p) => /^Q/.test(p) && r.bit(p) === 1)).toEqual([`Q${k % 10}`]); expect(r.bit('CO')).toBe(k % 10 < 5 ? 1 : 0); }
   });
-  it('ტრიგერები, საკეტები და რეგისტრები', () => {
+  it('ტრიგერები, ლაჩები და რეგისტრები', () => {
     const d = bench('hc74'); d.set(ones('1CLRn 1PREn 2CLRn 2PREn')); d.set({ '1D': 1 }); expect(d.bit('1Q')).toBe(0); pulse(d, '1CLK'); expect([d.bit('1Q'), d.bit('1Qn')]).toEqual([1, 0]); d.set({ '1D': 0 }); expect(d.bit('1Q')).toBe(1); d.set({ '1CLRn': 0 }); expect(d.bit('1Q')).toBe(0);
     const j = bench('hc112'); j.set(ones('1CLRn 1PREn 1J 1K 1CLKn')); const seen = Array.from({ length: 4 }, () => { pulse(j, '1CLKn', 1, 1); return j.bit('1Q'); }); expect(seen).toEqual([1, 0, 1, 0]);
     const s = bench('hc595'), byte = 0b10110010; s.set(ones('SRCLRn')); for (let k = 7; k >= 0; k--) { s.set({ SER: (byte >> k) & 1 }); pulse(s, 'SRCLK'); } const all = 'QA QB QC QD QE QF QG QH'; expect(s.num(all)).toBe(0); pulse(s, 'RCLK'); expect(s.num(all)).toBe(byte); s.set({ OEn: 1 }); expect(s.bit('QA')).toBe(-1);

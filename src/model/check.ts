@@ -1,6 +1,6 @@
 import { SEGMENTS } from './segments';
 import { floating } from './chips';
-import { holes, occupied } from './board';
+import { type Hole, holesOn, occupied } from './board';
 import { boardView, connections, isGround, meterPins, onBoard, sheetView } from './connect';
 import { inside, same } from './geometry';
 import { defOf, isSource } from './library';
@@ -82,7 +82,7 @@ export function compare(p: Project): Issue[] {
 
   // გაწყვეტილი კვანძები: ზოლებს შორის უმოკლესი სადენები
   const bc = connections(view), used = occupied(p); for (const m of p.instruments) if (m.kind === 'meter') for (const h of [m.red, m.black]) if (h) used.set(h, 'შუპი');
-  const strips = new Map<string, typeof holes>(); for (const h of holes) if (!used.has(h.id)) { const n = bc.netOfHole(h.id); if (!strips.has(n)) strips.set(n, []); strips.get(n)!.push(h); }
+  const strips = new Map<string, Hole[]>(); for (const h of holesOn(p.size)) if (!used.has(h.id)) { const n = bc.netOfHole(h.id); if (!strips.has(n)) strips.set(n, []); strips.get(n)!.push(h); }
   const order = (n: string) => (n === 'VCC' ? 0 : n === 'GND' ? 1 : 2);
   for (const net of [...sc.nets].sort((a, b) => order(a.name) - order(b.name))) {
     const mine = pins.filter((q) => q.s === net.name), trees = [...new Set(mine.map((q) => q.b))].map((b) => [b]);
@@ -143,7 +143,8 @@ export function inspect(p: Project, ground = true): Finding[] {
     const far = [...left].filter((q) => defOf(q.def).pins.some((d) => touch.get(net(q, d.id))! > 1)); if (far.length) add('warn', `წყაროსთან არ არის დაკავშირებული: ${list(far)}.`, far);
   }
   // სადენის ბოლო, რომელიც არსად მიდის
-  const pins = anchors(p), tail = sheet.wires.flatMap((w) => [w.from, w.to].filter((e) => !pins.some((a) => same(a, e)) && !sheet.wires.some((x) => x !== w && inside(x.from, x.to, e))).map(() => w));
+  const probed = new Set(p.instruments.flatMap((q) => (q.kind === 'meter' ? [] : q.kind === 'scope' ? q.channels.flatMap((c) => [c.sred, c.sblack]) : q.kind === 'logic' ? [q.sblack, ...q.channels.map((c) => c.sred)] : [q.sred, q.sblack])));
+  const pins = anchors(p), tail = sheet.wires.flatMap((w) => [w.from, w.to].filter((e) => !probed.has(`@${e.join()}`) && !pins.some((a) => same(a, e)) && !sheet.wires.some((x) => x !== w && inside(x.from, x.to, e))).map(() => w));
   if (tail.length) add('warn', tail.length === 1 ? 'ერთი სადენის ბოლო არსად მიდის.' : `${tail.length} სადენის ბოლო არსად მიდის.`, tail);
   if (ground && sources.length && !sheet.grounds.length && !sheet.labels.some((l) => isGround(l.text))) add('info', `მიწის ნიშანი არ არის. ძაბვა ${(sources.find((q) => q.def === 'supply') ?? sources[0]).ref}-ის მინუსიდან ითვლება.`);
   return out.sort((a, b) => 'bad warn info'.indexOf(a.level) - 'bad warn info'.indexOf(b.level));
