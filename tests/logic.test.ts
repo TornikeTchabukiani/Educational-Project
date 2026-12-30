@@ -52,7 +52,7 @@ describe('ლოგიკური მიკროსქემები', () => 
     const d = bench('hc138'); d.set({ G1: 1, A: 1, C: 1 }); expect(d.outs.filter((p) => d.bit(p) === 0)).toEqual(['Y5']); const e = bench('hc147'); e.set(ones('I1n I2n I3n I4n I5n I6n I7n I8n I9n')); expect(e.num('An Bn Cn Dn')).toBe(15); e.set({ I3n: 0, I6n: 0 }); expect(15 - e.num('An Bn Cn Dn')).toBe(6);
     const m = bench('hc151'); m.set({ D6: 1, B: 1, C: 1 }); expect([m.bit('Y'), m.bit('Yn')]).toEqual([1, 0]);
     // ციფრების სეგმენტები: a=1, b=2, c=4, d=8, e=16, f=32, g=64
-    const seg = bench('hc4511'), want = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111]; seg.set(ones('LTn BIn')); want.forEach((w, k) => { seg.set({ A: k & 1, B: (k >> 1) & 1, C: (k >> 2) & 1, D: k >> 3 }); expect(seg.num('Sa Sb Sc Sd Se Sf Sg'), `ციფრი ${k}`).toBe(w); });
+    const seg = bench('hc4511'), want = [63, 6, 91, 79, 102, 109, 124, 7, 127, 103]; seg.set(ones('LTn BIn')); want.forEach((w, k) => { seg.set({ A: k & 1, B: (k >> 1) & 1, C: (k >> 2) & 1, D: k >> 3 }); expect(seg.num('Sa Sb Sc Sd Se Sf Sg'), `ციფრი ${k}`).toBe(w); });
     const a = bench('hc4051'); a.set({ A: 1, B: 1 }); expect(Math.abs(a.out('Z') - a.out('Y3'))).toBeLessThan(0.01); expect(Math.abs(a.out('Z') - a.out('Y4'))).toBeGreaterThan(0.05);
   });
 });

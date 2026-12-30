@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Simulation, type Detail, type Failure, type Trace } from '../engine/simulation';
+import { shine } from '../model/segments';
 import type { Project, Reading } from '../model/types';
 import type { BoardScene } from '../three/scene';
 
@@ -25,7 +26,8 @@ export function useSimulation(project: Project, running: boolean, speed: number,
         if (s.isBroken(p.uuid)) view?.burn(p.uuid);
         // თვალი სიკაშკაშეს არაწრფივად აღიქვამს, ამიტომ ფესვი
         else if (p.def === 'lamp') { const T = s.brightness(p.uuid); if (T !== undefined) view?.glow(p.uuid, T < 900 ? 0 : Math.min(1.35, (T / 2400) ** 7)); }
-        else if (p.def === 'led') { const i = s.brightness(p.uuid); if (i !== undefined) view?.glow(p.uuid, Math.min(1.3, Math.sqrt(i / p.params.iMax))); }
+        else if (p.def === 'led') { const i = s.brightness(p.uuid); if (i !== undefined) view?.glow(p.uuid, shine(i, p.params.iMax)); }
+        else if (p.def === 'sevenseg') { const l = s.segments(p.uuid); if (l) view?.segments(p.uuid, l.map((i) => shine(i, p.params.iMax))); }
         else if (p.def === 'relay') view?.control(p.uuid, s.relay(p.uuid));
         else if (p.def === 'generator' && show) view?.display(p.uuid, { v: 0, i: 0, on: true, limiting: false });
         else if (p.def === 'supply' && show && r) view?.display(p.uuid, { v: r.v['+'] - r.v['-'], i: Math.max(0, -r.i['+']), on: true, limiting: s.limiting.has(p.uuid) });

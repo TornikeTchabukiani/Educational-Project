@@ -28,7 +28,7 @@ function prim(g: Prim): string {
 
 function symbol(d: ComponentDef, prefix: string): string {
   const prop = (k: string, v: string, y: number, hide = false) => `(property ${q(k)} ${q(v)} (at 3.81 ${y} 0) ${font(hide ? ' (hide yes)' : ' (justify left)')})`;
-  return `(symbol ${q(prefix + d.id)} ${d.box ? '(pin_names (offset 0.762))' : '(pin_numbers hide) (pin_names (offset 0) hide)'} (exclude_from_sim no) (in_bom yes) (on_board yes)
+  return `(symbol ${q(prefix + d.id)} ${d.box || d.named ? '(pin_names (offset 0.762))' : '(pin_numbers hide) (pin_names (offset 0) hide)'} (exclude_from_sim no) (in_bom yes) (on_board yes)
     ${prop('Reference', d.refPrefix, 1.27)} ${prop('Value', d.id, -1.27)} ${prop('Footprint', d.footprint, 0, true)} ${prop('Datasheet', '~', 0, true)} ${prop('Description', d.description.hobby, 0, true)}
     (symbol ${q(`${d.id}_0_1`)} ${d.graphics.map(prim).join('\n      ')})
     (symbol ${q(`${d.id}_1_1`)} ${d.pins.map((p) => `(pin passive line (at ${p.x} ${p.y} ${p.dir}) (length ${p.length}) (name ${q(d.box && /[A-Z0-9]n$/.test(p.id) ? `~{${p.id.slice(0, -1)}}` : p.id)} ${font()}) (number ${q(p.number)} ${font()}))`).join('\n      ')})
@@ -76,7 +76,7 @@ export function toKicad(p: Project, name: string): Record<string, string> {
     const d = defOf(part.def), { sch } = part, x = mm(sch.x), y = mm(sch.y);
     const side = labelSide(d.id, sch), horizontal = side === 'top' || side === 'bottom', left = side === 'left';
     const chip = d.place.kind === 'rigid' && d.place.chip;
-    const text = (dy: number) => (chip ? `${round(x + 1.27)} ${round(y - (d.box ? d.pins.find((k) => k.id === 'VCC')!.y + 1.27 : 6.35) + dy)}` : horizontal ? `${x} ${round(y + (side === 'top' ? -6.35 : 5.08) + dy)}` : `${round(x + (left ? -5.08 : d.id === 'relay' ? 16.51 : 5.08))} ${round(y - 1.27 + dy)}`);
+    const text = (dy: number) => (d.named ? `${round(x - 5.08)} ${round(y - 13.97 + dy)}` : chip ? `${round(x + 1.27)} ${round(y - (d.box ? d.pins.find((k) => k.id === 'VCC')!.y + 1.27 : 6.35) + dy)}` : horizontal ? `${x} ${round(y + (side === 'top' ? -6.35 : 5.08) + dy)}` : `${round(x + (left ? -5.08 : d.id === 'relay' ? 16.51 : 5.08))} ${round(y - 1.27 + dy)}`);
     // KiCad წარწერას სიმბოლოსთან ერთად აბრუნებს, ამიტომ კუთხე და გასწორება უკუმიმართულებით იწერება
     const turn = sch.rot % 180 === 90 ? 90 : 0, back = (sch.rot === 180 || sch.rot === 90) !== !!sch.mirror, j = horizontal ? '' : ` (justify ${left !== back ? 'right' : 'left'})`;
     const prop = (k: string, v: string, at: string, hide = false) => `(property ${q(k)} ${q(v)} (at ${at}) ${font(hide ? ' (hide yes)' : j)})`;

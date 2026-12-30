@@ -88,7 +88,7 @@ export const connections = (p: Project): Connections => (p.source === 'schematic
 
 /** ფეხები, რომლებიც სქემაზე ჯერ არაფერთან არის მიერთებული. */
 export function loosePins(p: Project): XY[] {
-  const spare = (open: (q: XY) => boolean) => new Set(p.parts.filter((q) => q.sch && defOf(q.def).box).flatMap((q) => { const free = defOf(q.def).pins.filter((d) => open(pinAt(q, d.id))).map((d) => d.id), need = floating(q.def, free); return free.filter((id) => !need.includes(id)).map((id) => pinAt(q, id).join()); }));
+  const spare = (open: (q: XY) => boolean) => new Set(p.parts.filter((q) => q.sch && (defOf(q.def).box || q.def === 'sevenseg')).flatMap((q) => { const free = defOf(q.def).pins.filter((d) => open(pinAt(q, d.id))).map((d) => d.id), need = q.def === 'sevenseg' ? free.filter((id) => id !== 'dp') : floating(q.def, free); return free.filter((id) => !need.includes(id)).map((id) => pinAt(q, id).join()); }));
   const view = p.schematic, count = new Map<string, number>(), pins: XY[] = [];
   const add = (q: XY) => count.set(q.join(), (count.get(q.join()) ?? 0) + 1);
   for (const q of p.parts) if (q.sch) for (const d of defOf(q.def).pins) { const s = pinAt(q, d.id); pins.push(s); add(s); }

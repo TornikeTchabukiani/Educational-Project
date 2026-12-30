@@ -10,7 +10,7 @@ export function Schematic({ project, drawing, flip = [] }: { project: Project; d
   return (
     <figure className="schematic">
       <figcaption>ელექტრული სქემა</figcaption>
-      <svg viewBox={`${x0 * U} ${y0 * U} ${(x1 - x0) * U} ${(y1 - y0) * U}`} style={{ maxWidth: Math.min(700, (x1 - x0) * U) }} role="img" aria-label={`ელექტრული სქემა: ${project.parts.map((q) => q.ref).join(', ')}`}>
+      <svg viewBox={`${x0 * U} ${y0 * U} ${(x1 - x0) * U} ${(y1 - y0) * U}`} style={{ maxWidth: Math.min(980, (x1 - x0) * U) }} role="img" aria-label={`ელექტრული სქემა: ${project.parts.map((q) => q.ref).join(', ')}`}>
         {wires.map((w, i) => <path key={i} d={path(w)} />)}
         {dots(pins.map((p) => p.at), wires).map((p) => <circle key={p.join()} cx={p[0] * U} cy={p[1] * U} r="4" className="fill" />)}
         {project.parts.map((q) => <PartArt key={q.uuid} part={q} sch={placed(drawing.parts[q.ref], flip.includes(q.ref) ? 180 : 0)} />)}

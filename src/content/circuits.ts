@@ -1,16 +1,20 @@
 import type { MeterMode, Params, Part, Project } from '../model/types';
+import { holeOf, PITCH } from '../model/board';
 import { defaults, defOf } from '../model/library';
 
 type Row = [ref: string, def: string, board: Record<string, string>, params?: Params, control?: number];
 const uid = (circuit: number, n: number) => `5e1f0000-0000-4000-8000-${String(circuit).padStart(4, '0')}${String(n).padStart(8, '0')}`;
-const RED = '#c62f2f', BLACK = '#22262b', BLUE = '#2463b5', GREEN = '#2f8f45', YELLOW = '#e0a11b';
+const RED = '#c62f2f', BLACK = '#22262b', BLUE = '#2463b5', GREEN = '#2f8f45', YELLOW = '#e0a11b', ORANGE = '#e8742a', VIOLET = '#7a3f98', WHITE = '#e9e6dc';
 
-function make(no: number, title: string, rows: Row[], wires: [string, string, string][], meters: [MeterMode, string, string][] = []): Project {
+/** მოღუნვის წერტილი: ხვრელის სახელი ან „სვეტი/რიგი“, სადაც a რიგი 0-ია. */
+const bend = (q: string): [number, number] => { const [c, r] = q.split('/').map(Number), { x, z } = holeOf(q.includes('/') ? 'a1' : q); return q.includes('/') ? [x + (c - 1) * PITCH, z - r * PITCH] : [x, z]; };
+
+function make(no: number, title: string, rows: Row[], wires: [from: string, to: string, color: string, via?: string][], meters: [MeterMode, string, string][] = []): Project {
   const parts: Part[] = rows.map(([ref, def, board, over, control], i) => ({
     uuid: uid(no, i + 1), ref, def, params: { ...defaults(defOf(def)), ...over }, ...(control === undefined ? {} : { control }),
     board: Object.fromEntries(Object.entries(board).map(([k, v]) => [k, v.split(' ')])),
   }));
-  return { format: 'electro-project', version: 2, uuid: uid(no, 0), title, source: 'board', parts, jumpers: wires.map(([from, to, color], i) => ({ uuid: uid(no, 100 + i), from, to, color })),
+  return { format: 'electro-project', version: 2, uuid: uid(no, 0), title, source: 'board', parts, jumpers: wires.map(([from, to, color, via], i) => ({ uuid: uid(no, 100 + i), from, to, color, ...(via ? { via: via.split(' ').map(bend) } : {}) })),
     instruments: meters.map(([mode, red, black], i) => ({ kind: 'meter', uuid: uid(no, 200 + i), mode, red, black })) };
 }
 const V: Row = ['V1', 'supply', { '+': 'FP1', '-': 'FN1' }], VB: Row = ['V1', 'supply', { '+': 'BP1', '-': 'FN1' }], G: Row = ['G1', 'generator', { '+': 'FP1', '-': 'FN1' }];
@@ -125,6 +129,20 @@ export const circuits = {
     [['BP2', 'j2', RED], ['BP4', 'j5', RED], ['BP6', 'j8', RED], ['b2', 'b11', YELLOW], ['c11', 'g16', YELLOW], ['b5', 'b12', GREEN], ['c12', 'c14', GREEN], ['b8', 'b15', BLUE], ['c15', 'g15', BLUE], ['d13', 'b22', '#7a3f98'], ['d16', 'b23', '#7a3f98'], ['h17', 'c24', '#7a3f98'], ['BP9', 'j11', RED], ['BP16', 'j20', RED], ['a17', 'FN14', BLACK], ['a26', 'FN21', BLACK], ['a30', 'FN25', BLACK]]),
   opendrain: make(77, 'საერთო სადენი ღია გამოსავლებით', [VB, dip('U1', 'hc05', 12), sw('SW1', 4), sw('SW2', 7), pull('R1', 'a4', 'FN3'), pull('R2', 'a7', 'FN6'), ['R3', 'resistor', { 1: 'BP15', 2: 'e20' }, { resistance: 10000 }], ['R4', 'resistor', { 1: 'BP20', 2: 'e24' }, { resistance: 330 }], ['D1', 'led', { A: 'c24', K: 'c23' }]],
     [['BP4', 'j4', RED], ['BP6', 'j7', RED], ['b4', 'b12', YELLOW], ['b7', 'b14', GREEN], ['c13', 'c15', BLUE], ['a15', 'a20', BLUE], ['b20', 'b23', BLUE], ['BP10', 'j12', RED], ['a18', 'FN14', BLACK]], [['V', 'd20', 'FN17']]),
+  display: make(78, 'ციფრის ჩვენება: ჩამრთველები, დეკოდერი და ინდიკატორი', [VB, ...[1, 3, 5, 7].map((c, i): Row => [`SW${i + 1}`, 'switch', { 1: `f${c}`, 2: `e${c}` }, {}, i % 2]), dip('U1', 'hc4511', 9), pull('R1', 'a1', 'FN2'), pull('R2', 'a3', 'FN3'), pull('R3', 'a5', 'FN5'), pull('R4', 'a15', 'FN14'),
+    ...([['h22', 'h29'], ['i23', 'i30'], ['f17', 'd17'], ['f18', 'd18'], ['f19', 'd19'], ['g20', 'g27'], ['j21', 'j26']] as const).map(([a, b], i): Row => [`R${i + 5}`, 'resistor', { 1: a, 2: b }, { resistance: 330 }]),
+    ['DS1', 'sevenseg', { e: 'b26', d: 'b27', COM: 'b28 f28', c: 'b29', dp: 'b30', b: 'f30', a: 'f29', f: 'f27', g: 'f26' }]],
+    [['BP2', 'j1', RED], ['BP3', 'j3', RED], ['BP5', 'j5', RED], ['BP6', 'j7', RED], ['BP8', 'j9', RED], ['h9', 'FP7', RED, 'h8 a8'], ['a11', 'FP9', RED], ['a12', 'FP10', RED], ['a13', 'FN12', BLACK], ['a16', 'FN15', BLACK], ['a28', 'FN23', BLACK],
+      ['d1', 'd14', ORANGE], ['c3', 'c10', YELLOW], ['b5', 'b9', GREEN], ['a7', 'b15', BLUE],
+      ['i12', 'i22', RED], ['h13', 'h23', ORANGE], ['g14', 'g17', YELLOW], ['g15', 'g18', GREEN], ['g16', 'g19', BLUE], ['j10', 'j20', VIOLET], ['g11', 'f21', WHITE],
+      ['a17', 'a29', YELLOW, '17/-1.45 29/-1.45'], ['b18', 'a27', GREEN], ['a19', 'a26', BLUE]]),
+  voting: make(79, 'ცხრილი მულტიპლექსორით: სამიდან ორი', [V, dip('U1', 'hc151', 12), ...[22, 24, 26].map((c, i): Row => [`SW${i + 1}`, 'switch', { 1: `e${c}`, 2: `f${c}` }, {}, [1, 0, 1][i]]), pull('R1', 'j22', 'BN16'), pull('R2', 'j24', 'BN18'), pull('R3', 'j26', 'BN20'), ['R4', 'resistor', { 1: 'c16', 2: 'c6' }, { resistance: 330 }], ['D1', 'led', { A: 'a6', K: 'FN5' }]],
+    [['BP25', 'FP25', RED], ['BN24', 'FN24', BLACK], ['a22', 'FP18', RED], ['a24', 'FP20', RED], ['a26', 'FP22', RED], ['g22', 'g19', YELLOW], ['h24', 'h18', GREEN], ['i26', 'i17', BLUE],
+      ['a12', 'FP10', RED], ['a13', 'FN11', BLACK], ['a14', 'FN12', BLACK], ['a15', 'FN13', BLACK], ['a18', 'FN15', BLACK], ['a19', 'FN16', BLACK], ['j12', 'BP10', RED], ['j13', 'BN11', BLACK], ['j14', 'BP12', RED], ['j15', 'BP13', RED], ['j16', 'BP14', RED]]),
+  adder2: make(80, 'ორბიტიანი რიცხვების შემკრები', [VB, dip('U1', 'hc283', 13), ...[22, 24, 26, 28].map((c, i): Row => [`SW${i + 1}`, 'switch', { 1: `f${c}`, 2: `e${c}` }, {}, [1, 0, 0, 1][i]]), pull('R1', 'a22', 'FN18'), pull('R2', 'a24', 'FN20'), pull('R3', 'a26', 'FN22'), pull('R4', 'a18', 'FN15'),
+    ['R5', 'resistor', { 1: 'f2', 2: 'c2' }, { resistance: 330 }], ['R6', 'resistor', { 1: 'c13', 2: 'c6' }, { resistance: 330 }], ['R7', 'resistor', { 1: 'b16', 2: 'b11' }, { resistance: 330 }], ['D1', 'led', { A: 'a2', K: 'FN2' }], ['D2', 'led', { A: 'a6', K: 'FN5' }], ['D3', 'led', { A: 'a11', K: 'FN9' }]],
+    [['BP11', 'j13', RED], ['BP18', 'j22', RED], ['BP20', 'j24', RED], ['BP22', 'j26', RED], ['BP23', 'j28', RED], ['BN25', 'FN25', BLACK], ['BN12', 'j14', BLACK], ['BN13', 'j15', BLACK], ['BN14', 'j17', BLACK], ['BN15', 'j18', BLACK], ['a19', 'FN16', BLACK], ['a20', 'FN17', BLACK],
+      ['c22', 'c15', YELLOW], ['b24', 'b17', GREEN], ['d26', 'd14', ORANGE], ['a28', 'b18', BLUE], ['h16', 'h2', VIOLET]]),
 } satisfies Record<string, Project>;
 circuits.spectrum.instruments.push({ kind: 'spectrum', uuid: uid(68, 200), red: 'a10', black: 'FN7', to: 500, log: false, window: 'hann', average: 1 });
 circuits.lcmeter.instruments.push({ kind: 'lcr', uuid: uid(69, 200), red: 'b5', black: 'a9', f: 1000, as: 'auto' });

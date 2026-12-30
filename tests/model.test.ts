@@ -1,3 +1,4 @@
+import { combo } from '../src/content/Combo';
 import { describe, expect, it } from 'vitest';
 import { circuits } from '../src/content/circuits';
 import { basics } from '../src/content/Basics';
@@ -124,8 +125,8 @@ describe('წყაროები, მოღუნული სადენე�
     const order = chapters.flatMap((c) => c.pages.map((q) => q.id)), at = (id: string) => order.indexOf(id);
     expect(new Set(order).size).toBe(order.length);
     for (const q of chapters.flatMap((c) => c.pages)) for (const n of q.needs ?? []) { expect(at(n), `${q.id} → ${n}`).toBeGreaterThanOrEqual(0); expect(at(n), `${q.id} → ${n}`).toBeLessThan(at(q.id)); }
-    for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, points, machines, safety, biot, earthfield, motional, eddy, threephase, motors, acpower, lamp, liquids, plasma, vacuum, superconductor, thermo, piezo, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...logic, ...digital, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
-    for (const [key, p] of Object.entries(circuits)) { const id = ({ potseries: 'series', emf: 'sources', twolamps: 'coil', opendrain: 'buffers' } as Record<string, string>)[key] ?? key; expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
+    for (const e of [...basics, ...ohmLaw, ...direct, coulomb, field, gauss, work, potential, levels, points, machines, safety, biot, earthfield, motional, eddy, threephase, motors, acpower, lamp, liquids, plasma, vacuum, superconductor, thermo, piezo, ...capacitors, ...magnetism, ...semiconductors, ...standard, ...logic, ...combo, ...digital, ...devices, captypes, contacts, mosfet, pwm]) { expect(e.quiz.length, `${e.id}: კითხვები`).toBeGreaterThanOrEqual(5); expect(e.uses.length, `${e.id}: გამოყენება`).toBeGreaterThanOrEqual(3); }
+    for (const [key, p] of Object.entries(circuits)) { const id = ({ potseries: 'series', emf: 'sources', twolamps: 'coil', opendrain: 'buffers', display: 'decoders', voting: 'multiplexer', adder2: 'adders' } as Record<string, string>)[key] ?? key; expect(at(id), id).toBeGreaterThanOrEqual(0); for (const q of p.parts) expect(at(introduced[q.def]), `${id}: ${q.def}`).toBeLessThanOrEqual(at(id)); }
     expect(chapters.map((c) => c.title)).toEqual(['ელექტრული მოვლენები: ელემენტარული მუხტიდან ელექტრულ წრედამდე', 'კონდენსატორი', 'მაგნიტური მოვლენები', 'დენი სხვადასხვა გარემოში', 'ნახევარგამტარები', 'ციფრული ელექტრონიკა: ლოგიკა', 'ციფრული ელექტრონიკა: მეხსიერება, თვლა და დრო', 'ხელსაწყოები და სიმულაცია']);
   });
   it('ახალი გრაფიკების რიცხვები ხელით გამოთვლილს ემთხვევა', () => {

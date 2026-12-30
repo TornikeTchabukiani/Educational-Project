@@ -1,3 +1,4 @@
+import { SEGMENTS, segmentCurrents } from '../model/segments';
 import type { Channel, Instrument, Meter, Part, Project, Reading } from '../model/types';
 import type { Connections } from '../model/connect';
 import { defOf } from '../model/library';
@@ -90,6 +91,9 @@ export class Simulation {
   }
   isBroken(uuid: string) { return this.broken.has(uuid); }
   relay(uuid: string) { return this.relays.get(uuid) ?? 0; }
+  /** ინდიკატორის სეგმენტების საშუალო დენი წინა კადრის შემდეგ, a-დან dp-მდე. */
+  segments(uuid: string) { const l = this.faces.get(uuid); if (l) this.faces.delete(uuid); return l?.map((m) => m.mean); }
+  private faces = new Map<string, Mean[]>();
   /** შუქდიოდის საშუალო დენი წინა კადრის შემდეგ: სწრაფ ციმციმს თვალი საშუალოდ აღიქვამს. */
   brightness(uuid: string) { const m = this.light.get(uuid); if (m) this.light.delete(uuid); return m?.mean; }
   meters(): Map<string, number | undefined> {
@@ -126,6 +130,7 @@ export class Simulation {
       this.readings.set(part.uuid, r);
       if (part.def === 'supply') { if (-r.i['+'] > part.params.current * 0.99) this.limiting.add(part.uuid); else this.limiting.delete(part.uuid); }
       if (part.def === 'led') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(Math.max(0, r.i.A)); }
+      if (part.def === 'sevenseg') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = SEGMENTS.map(() => new Mean()))); segmentCurrents(r, !!part.params.type).forEach((i, k) => l[k].add(broken ? 0 : i)); }
       if (part.def === 'lamp') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.heat(`${part.uuid}:0`)); }
       if (this.drain && 'capacity' in part.params && !broken) changed = this.discharge(part, r, h) || changed;
       if (part.def === 'relay' && !broken) changed = this.armature(part, r, h) || changed;

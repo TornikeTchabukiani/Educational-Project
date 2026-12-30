@@ -3,7 +3,7 @@ import { F } from './Formula';
 import { gray, halves, letters, literals, minimize, product, signed, sum, type Bit, type Cell, type Term } from './logic';
 
 /* სავარჯიშოები, რომლებსაც მოსწავლე პირდაპირ უჯრებზე დაჭერით ავსებს. */
-const Box = ({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) => <figure className="figure bitlab" aria-label={label}>{children}{note && <figcaption>{note}</figcaption>}</figure>;
+export const Box = ({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) => <figure className="figure bitlab" aria-label={label}>{children}{note && <figcaption>{note}</figcaption>}</figure>;
 const hex = (v: number, n = 2) => v.toString(16).toUpperCase().padStart(n, '0'), minus = (v: number) => String(v).replace('-', '−');
 
 /** რვა ბიტი: ყოველ უჯრაზე დაჭერა მის მნიშვნელობას ცვლის. sign: უფროსი ბიტის წონა უარყოფითია. */

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { COLS, HOME, PITCH as P, holeOf, holes, nearestHole, stripHoles, type Hole } from '../model/board';
+import { COLS, HOME, PITCH as P, holeOf, holes, nearestHole, placeAt, stripHoles, type Hole } from '../model/board';
 import { clampPin } from '../engine/simulation';
 import { defOf, defaults, isSource, library } from '../model/library';
 import { boardView } from '../model/connect';
@@ -113,6 +113,7 @@ export class BoardScene {
   control(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.control?.(x); }
   display(uuid: string, s: SupplyState) { this.built.get(uuid)?.obj.userData.display?.(s); }
   glow(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.glow?.(x); }
+  segments(uuid: string, x: number[]) { this.built.get(uuid)?.obj.userData.segments?.(x); }
   burn(uuid: string) { const b = this.built.get(uuid); if (b && !b.sig.startsWith('!')) { b.obj.userData.glow?.(0); char(b.obj); b.sig = `!${b.sig}`; } }
 
   select(uuid?: string) {
@@ -230,7 +231,7 @@ export function thumbnails(): Record<string, string> {
     for (const d of library.values()) {
       // ლოგიკურ მიკროსქემებს პანელში სია აქვს და არა სურათები
       if (d.box) continue;
-      const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), board: d.place.kind === 'leads' ? {} : boards[d.id] ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
+      const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), board: d.place.kind === 'leads' ? {} : boards[d.id] ?? (d.place.kind === 'rigid' ? placeAt(d, holeOf('b13'), 0) : undefined) ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
       scene.add(g);
       const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
       cam.position.copy(c).add(new THREE.Vector3(-0.35, d.id === 'supply' || d.id === 'generator' ? 0.3 : d.id === 'relay' || isSource(d.id) ? 1.1 : 0.75, 1).normalize().multiplyScalar(s * (isSource(d.id) ? 1.9 : 2.05))); cam.lookAt(c);

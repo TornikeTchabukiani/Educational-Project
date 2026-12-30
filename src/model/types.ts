@@ -91,6 +91,8 @@ export interface ComponentDef {
   basic?: boolean;
   /** სიმბოლო მართკუთხედია, რომელზეც ფეხების სახელები და ნომრები წერია. */
   box?: boolean;
+  /** სიმბოლოზე ფეხების სახელები ჩანს, თუმცა ეს მიკროსქემა არ არის. */
+  named?: boolean;
   description: Record<Level, string>;
   params: ParamDef[]; pins: PinDef[]; graphics: Prim[];
   footprint: string; trust: Trust; source: string;

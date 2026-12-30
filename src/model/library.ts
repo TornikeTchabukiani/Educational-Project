@@ -1,4 +1,5 @@
 import { chipDefs } from './chips';
+import { SEGMENTS, segmentShapes } from './segments';
 import type { ComponentDef, El, Limit, ParamDef, Params, PinDef, Prim, Reading } from './types';
 
 export function eng(v: number, unit: string): string {
@@ -32,7 +33,7 @@ const two = (a: [string, string, string?], b: [string, string, string?], length:
   { id: a[0], number: a[1], label: a[2], x: 0, y: 5.08, dir: 270, length },
   { id: b[0], number: b[1], label: b[2], x: 0, y: -5.08, dir: 90, length },
 ];
-const G = 2.54;
+const G = 2.54, r3 = (v: number) => Math.round(v * 1000) / 1000;
 const heat = (max: (p: Params) => number, breakAt: number, tau: number, fix: string): Limit => ({ label: 'სიმძლავრე', unit: 'W', value: (r) => Math.abs(r.power), max, breakAt, tau, fix });
 const current = (pin: string, max: (p: Params) => number, breakAt: number, tau: number, fix: string): Limit => ({ label: 'დენი', unit: 'A', value: (r) => Math.abs(r.i[pin]), max, breakAt, tau, fix });
 /** ელემენტის გადატვირთვა: ის ცხელდება და მწყობრიდან გამოდის. */
@@ -332,6 +333,25 @@ const defs: ComponentDef[] = [
     ],
     valueText: (p) => `LED ${ledColors[p.color].latin}`,
     elements: (p) => { const c = ledColors[p.color]; return [{ k: 'D', a: 'A', b: '_j', is: ledIs(c), n: c.n, eg: c.vf + 0.5 }, { k: 'R', a: '_j', b: 'K', r: c.rs }]; },
+  },
+  {
+    id: 'sevenseg', article: 'decoders', name: '7-სეგმენტიანი ინდიკატორი', refPrefix: 'DS', group: 'ნახევარგამტარი', named: true,
+    description: {
+      child: 'ინდიკატორი შვიდი მანათობელი ხაზით ნებისმიერ ციფრს წერს.',
+      hobby: 'რვა შუქდიოდს ერთი საერთო ფეხი აქვს. საერთო კათოდიანი ინდიკატორის COM ფეხი მინუსს უერთდება, საერთო ანოდიანისა კი პლიუსს. ყოველ სეგმენტს საკუთარი რეზისტორი სჭირდება.',
+      pro: '5161AS (საერთო კათოდი) ან 5161BS (საერთო ანოდი). ყოველი სეგმენტი შოკლის მოდელია მიმდევრობითი წინაღობით. მე-3 და მე-8 ფეხი კორპუსის შიგნით შეერთებულია.',
+    },
+    params: [{ ...P('type', 'საერთო ფეხი', '', 0, 0, 1, 'child'), options: [{ value: 0, label: 'კათოდი (−)' }, { value: 1, label: 'ანოდი (+)' }] }, { ...P('color', 'ფერი', '', 0, 0, ledColors.length - 1, 'child'), options: ledColors.map((c, value) => ({ value, label: c.label })) }, P('iMax', 'სეგმენტის მაქსიმალური დენი', 'A', 0.02, 1e-3, 1)],
+    pins: [...SEGMENTS.map((s, i): PinDef => ({ id: s, number: { a: '7', b: '6', c: '4', d: '2', e: '1', f: '9', g: '10', dp: '5' }[s], ...(s === 'dp' ? { label: 'წერტილი' } : { label: `${s} სეგმენტი` }), x: -3 * G, y: r3((3 - i) * G), dir: 0, length: G })), { id: 'COM', number: '3', label: 'საერთო ფეხი', x: 0, y: -6 * G, dir: 90, length: G }],
+    graphics: (() => { const { bars, dot } = segmentShapes(4.4, 4.4, 0.75), put = ([x, y]: [number, number]): [number, number] => [r3(x + 1.6), r3(y - G / 2)]; return [{ t: 'rect', a: [-2 * G, 4 * G], b: [2 * G, -5 * G] }, ...SEGMENTS.slice(0, 7).map((s): Prim => ({ t: 'poly', pts: [...bars[s], bars[s][0]].map(put), fill: true })), { t: 'circle', c: put(dot), r: 0.4 }] as Prim[]; })(),
+    footprint: 'Display_7Segment:D1X8K', trust: 'typical', source: 'შუქდიოდის მოდელი, კორპუსი 5161-ის ზომებით',
+    place: { kind: 'rigid', pins: { e: [[0, 0]], d: [[G, 0]], COM: [[2 * G, 0], [2 * G, -6 * G]], c: [[3 * G, 0]], dp: [[4 * G, 0]], b: [[4 * G, -6 * G]], a: [[3 * G, -6 * G]], f: [[G, -6 * G]], g: [[0, -6 * G]] } },
+    limits: [
+      { label: 'სეგმენტის დენი', unit: 'A', value: (r) => Math.max(...SEGMENTS.map((s) => Math.abs(r.i[s] ?? 0))), max: (p) => p.iMax, breakAt: 3, tau: 0.15, fix: 'ყოველ სეგმენტთან მიმდევრობით რეზისტორი ჩართეთ, მაგალითად 330 Ω.' },
+      { label: 'შებრუნებული ძაბვა', unit: 'V', value: (r, p) => Math.max(0, ...SEGMENTS.map((s) => (p.type ? -1 : 1) * volt(r, 'COM', s))), max: () => 5, breakAt: 1.6, tau: 0.5, fix: 'საერთო ფეხის ტიპი შეამოწმეთ: კათოდი მინუსს უერთდება, ანოდი კი პლიუსს.' },
+    ],
+    valueText: (p) => (p.type ? '5161BS' : '5161AS'),
+    elements: (p) => { const c = ledColors[p.color]; return SEGMENTS.flatMap((s): El[] => [{ k: 'D', a: p.type ? 'COM' : s, b: `_${s}`, is: ledIs(c), n: c.n, eg: c.vf + 0.5 }, { k: 'R', a: `_${s}`, b: p.type ? s : 'COM', r: c.rs }]); },
   },
   {
     id: 'diode', article: 'diode', name: 'დიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',
