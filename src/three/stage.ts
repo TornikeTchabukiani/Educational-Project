@@ -11,8 +11,8 @@ import { mesh, std } from './kit';
  * და მოძრაობა რბილდება. ხელსაწყოს ხატვა და ფიზიკა არ იცვლება.
  */
 type V = THREE.Vector3;
-const COLOR: Record<Color, string> = { red: '#cf2a20', black: '#1b1e21', blue: '#2463b5', grey: '#30363a', hose: '#c9b38a' }, UP = new THREE.Vector3(0, 1, 0), R = 0.2;
-interface Station { outer: THREE.Group; inner: THREE.Group; body: THREE.Group; c: V; size: V; low: number; now: { x: number; y: number; z: number; a: number } }
+const COLOR: Record<Color, string> = { red: '#cf2a20', black: '#1b1e21', blue: '#2463b5', grey: '#30363a', hose: '#c9b38a', green: '#1f7a57', yellow: '#e0a818' }, UP = new THREE.Vector3(0, 1, 0), R = 0.2;
+interface Station { outer: THREE.Group; inner: THREE.Group; body: THREE.Group; axis: V; c: V; size: V; low: number; now: { x: number; y: number; z: number; a: number } }
 /** კლემა: ადგილი და შტეკერის მიმართულება. */
 interface End { at: V; out: V; bead?: number }
 /** საიდან იწყება მოქნილი სადენი. */
@@ -35,12 +35,12 @@ const laid = (pts: V[]) => { const n = pts.length * 8, list = new THREE.CatmullR
 
 export class Stage {
   readonly parts = new Map<string, Station>(); private cables = new Map<string, { o: THREE.Group; sig: string }>(); private rings = new Map<string, THREE.Group>(); private first = true;
-  private floor: number; private state: RigState = {}; hold?: Hold; /** სადენი, რომელსაც მოსწავლე ახლა აერთებს. */ rubber?: { from: string; to: V; term?: string }; /** კლემა კურსორის ქვეშ. */ hot?: string; private loose?: { o: THREE.Group; sig: string };
+  private floor: number; private state: RigState = {}; private val = (_: string) => 0; hold?: Hold; /** სადენი, რომელსაც მოსწავლე ახლა აერთებს. */ rubber?: { from: string; to: V; term?: string }; /** კლემა კურსორის ქვეშ. */ hot?: string; private loose?: { o: THREE.Group; sig: string };
   private stream?: THREE.Mesh; private flow?: { id: string; into: string; t: number; color: string }; private kit: Kit;
 
   constructor(private def: LabDef, private g: THREE.Group) {
-    const all = labParts[def]!, tagged: THREE.Object3D[] = [], walk = (o: THREE.Object3D) => { for (const k of o.children) { if (k.userData.part) tagged.push(k); walk(k); } }; walk(g); g.updateMatrixWorld(true); const back = g.matrixWorld.clone().invert(), frames = new Map<string, THREE.Group>(); this.kit = kitOf({ def }); this.floor = kits[def]?.floor ?? 0;
-    for (const id of Object.keys(all)) { const outer = new THREE.Group(), inner = new THREE.Group(), body = new THREE.Group(); outer.userData.part = id; outer.add(inner); inner.add(body); g.add(outer); this.parts.set(id, { outer, inner, body, c: new THREE.Vector3(), size: new THREE.Vector3(), low: 0, now: { x: 0, y: 0, z: 0, a: 0 } }); }
+    const all = labParts[def]!, tagged: THREE.Object3D[] = [], walk = (o: THREE.Object3D) => { for (const k of o.children) { if (k.userData.part) tagged.push(k); walk(k); } }; walk(g); g.updateMatrixWorld(true); const back = g.matrixWorld.clone().invert(), frames = new Map<string, THREE.Group>(); this.kit = kitOf({ def }); this.val = (key) => param({ def }, key); this.floor = kits[def]?.floor ?? 0;
+    for (const id of Object.keys(all)) { const outer = new THREE.Group(), inner = new THREE.Group(), body = new THREE.Group(); outer.userData.part = id; outer.add(inner); inner.add(body); g.add(outer); this.parts.set(id, { outer, inner, body, axis: all[id].lay === 'x' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), c: new THREE.Vector3(), size: new THREE.Vector3(), low: 0, now: { x: 0, y: 0, z: 0, a: 0 } }); }
     // ნაწილი საკუთარ ჯგუფში ისე გადადის, რომ მისი ადგილი და მოძრაობის გამოთვლა უცვლელი დარჩეს
     for (const o of tagged) { const st = this.parts.get(o.userData.part)!, p = o.parent!; if (p.userData.part === o.userData.part) continue; if (p === g) { st.body.add(o); continue; } const key = `${o.userData.part}|${p.uuid}`; let f = frames.get(key); if (!f) { f = new THREE.Group(); back.clone().multiply(p.matrixWorld).decompose(f.position, f.quaternion, f.scale); st.body.add(f); frames.set(key, f); } f.add(o); }
     g.updateMatrixWorld(true);
@@ -52,11 +52,11 @@ export class Stage {
   /** წარწერის ადგილი: მთავარი ნაწილის თავზე. */
   crown(): [number, number, number] | undefined { const k = kits[this.def]!.tag, s = this.parts.get(k)!; return this.has(k) ? [s.c.x + s.now.x, 0, s.c.z + s.now.z] : undefined; }
   /** მიუთითებს თუ არა სხივი ამ ნაწილზე. */
-  aimed(id: string, ray: THREE.Ray): boolean { const s = this.parts.get(id); if (!s || !this.has(id)) return false; const b = new THREE.Box3().setFromCenterAndSize(s.c.clone().add(s.outer.position), s.size.clone().addScalar(1)); b.max.y += 5; return ray.clone().applyMatrix4(this.g.matrixWorld.clone().invert()).intersectsBox(b); }
+  aimed(id: string, ray: THREE.Ray): boolean { const s = this.parts.get(id); if (!s || !this.has(id)) return false; const b = new THREE.Box3().setFromCenterAndSize(s.c.clone().add(s.outer.position), s.size.clone().max(new THREE.Vector3(...((h) => [h[0] * 2, 0, h[1] * 2])(labParts[this.def]![id].half ?? [0, 0]))).addScalar(1)); b.max.y += 5; return ray.clone().applyMatrix4(this.g.matrixWorld.clone().invert()).intersectsBox(b); }
   /** ნაწილი მაგიდაზეა. */
   has(id: string) { return !!shift(this.def, this.kit, id); }
   /** კლემა დანადგარის კოორდინატებში და შტეკერის მიმართულება. */
-  private end(id: string): End { const t = kits[this.def]!.terms[id], s = this.parts.get(t.part)!, a = s.now.a; return { bead: t.bead, at: new THREE.Vector3(t.at[0], t.at[1] + (t.rise?.(this.state) ?? 0), t.at[2]).sub(s.c).applyAxisAngle(new THREE.Vector3(0, 0, 1), a).add(s.c).add(s.outer.position), out: new THREE.Vector3(...t.out).applyAxisAngle(new THREE.Vector3(0, 0, 1), a) }; }
+  private end(id: string): End { const t = kits[this.def]!.terms[id], s = this.parts.get(t.part)!, a = s.now.a; return { bead: t.bead, at: new THREE.Vector3(...t.at).add(new THREE.Vector3(...(t.move?.(this.state, this.val) ?? [0, 0, 0]))).sub(s.c).applyAxisAngle(s.axis, a).add(s.c).add(s.outer.position), out: new THREE.Vector3(...t.out).applyAxisAngle(s.axis, a) }; }
   private rects(skip?: string): Rect[] { const all = labParts[this.def]!; return Object.entries(all).flatMap(([k, p]) => { const at = this.kit.at[k]; if (!p.half || !Array.isArray(at) || k === skip || p.high || this.hold?.id === k) return []; const s = this.parts.get(k)!, x = p.home![0] + s.now.x, z = p.home![1] + s.now.z; return [{ x0: x - p.half[0], x1: x + p.half[0], z0: z - p.half[1], z1: z + p.half[1] }]; }); }
   /** სადენი კლემიდან მაგიდაზე ეშვება, ხელსაწყოებს გვერდს უვლის და მეორე კლემასთან ადის. */
   private route(a: End, b: End, /** მეზობელი სადენები ერთმანეთს რომ არ დაედოს. */ lane = 0): V[] {
@@ -76,19 +76,19 @@ export class Stage {
   pour(id: string, color: string) { this.flow = { id, into: labParts[this.def]![id].pour!.into, t: 1.5, color }; }
   /** აბრუნებს true-ს, თუ სადენი თავიდან დაიხატა და მონიშვნა უნდა განახლდეს. */
   update(q: LabItem, dt: number, state: RigState = {}): boolean {
-    this.state = state;
+    this.state = state; this.val = (key) => param(q, key);
     const def = this.def, all = labParts[def]!, kit = (this.kit = kitOf(q)), k = this.first || dt === 0 ? 1 : 1 - Math.exp(-dt * 13); this.first = false; if (this.flow && (this.flow.t -= dt) <= 0) this.flow = undefined;
     for (const [id, s] of this.parts) {
       const p = all[id], off = shift(def, kit, id), held = this.hold?.id === id; s.outer.visible = !!off; if (!off) continue;
-      let [x, z] = off, y = 0, a = 0; const inSeat = !p.seat || p.ghost || seated(def, kit, id); if (!inSeat) { const lying = p.lay && !(held && this.hold!.over); a = lying ? Math.PI / 2 : 0; y = (lying ? s.size.x / 2 - s.c.y : -s.low) + this.floor; }
+      let [x, z] = off, y = 0, a = 0; const inSeat = !p.seat || p.ghost || seated(def, kit, id); if (!inSeat) { const lying = p.lay && !(held && this.hold!.over); a = lying ? Math.PI / 2 : 0; y = (lying ? (p.lay === 'x' ? s.size.z : s.size.x) / 2 - s.c.y : -s.low) + this.floor; }
       if (held) { y = this.hold!.over ? (p.lift ?? 1) : y + 1.2; if (this.hold!.over && p.front) z += p.front; }
       const f = this.flow?.id === id ? this.flow : undefined; if (f) { const t = this.parts.get(f.into)!, home = all[f.into].home!; x = home[0] + t.now.x - p.home![0] - 4.2; z = home[1] + t.now.z - p.home![1]; y = (p.lift ?? 10) + 1; a = f.t > 0.35 ? -1.95 : 0; }
-      const n = s.now; if (held) { n.x = x; n.z = z; } else { n.x += (x - n.x) * k; n.z += (z - n.z) * k; } n.y += (y - n.y) * k; n.a += (a - n.a) * k; for (const [c, t] of [['x', x], ['y', y], ['z', z], ['a', a]] as const) if (Math.abs(n[c] - t) < 0.004) n[c] = t; s.outer.position.set(n.x, n.y - this.floor, n.z); s.inner.rotation.z = n.a;
+      const n = s.now; if (held) { n.x = x; n.z = z; } else { n.x += (x - n.x) * k; n.z += (z - n.z) * k; } n.y += (y - n.y) * k; n.a += (a - n.a) * k; for (const [c, t] of [['x', x], ['y', y], ['z', z], ['a', a]] as const) if (Math.abs(n[c] - t) < 0.004) n[c] = t; s.outer.position.set(n.x, n.y - this.floor, n.z); s.inner.quaternion.setFromAxisAngle(s.axis, n.a);
     }
     this.liquid(); let again = false; const d = kits[def]; if (!d) return false; const wires = kit.wires.filter((w) => w.every((e) => this.has(d.terms[e].part))), want = new Set(wires.map(wireKey)); for (const [key, c] of this.cables) if (!want.has(key)) { this.kill(c.o); this.cables.delete(key); }
     const place = [...this.parts.values()].map((s) => `${s.now.x.toFixed(1)},${s.now.y.toFixed(1)},${s.now.z.toFixed(1)},${s.now.a.toFixed(1)}`).join(';');
     for (const w of wires) {
-      const key = wireKey(w), link = d.links.find((l) => (l.a === w[0] && l.b === w[1]) || (l.a === w[1] && l.b === w[0])), home = link && w.every((e) => { const n = this.parts.get(d.terms[e].part)!.now; return !n.x && !n.y && !n.z && !n.a; }), tint = link?.tint?.((key) => param(q, key)), sig = `${tint ?? ''}${w.map((e) => d.terms[e].rise?.(state).toFixed(2) ?? '')}${home ? 'home' : place}`, old = this.cables.get(key); if (old?.sig === sig) continue;
+      const key = wireKey(w), link = d.links.find((l) => (l.a === w[0] && l.b === w[1]) || (l.a === w[1] && l.b === w[0])), home = link && w.every((e) => { const n = this.parts.get(d.terms[e].part)!.now; return !n.x && !n.y && !n.z && !n.a; }), tint = link?.tint?.((key) => param(q, key)), sig = `${tint ?? ''}${w.map((e) => d.terms[e].move?.(state, this.val).map((v) => v.toFixed(2)) ?? '')}${home ? 'home' : place}`, old = this.cables.get(key); if (old?.sig === sig) continue;
       const [a, b] = (home ? [link!.a, link!.b] : w).map((e) => this.end(e)), pts = home ? [tip(a), ...link!.via.map((v) => new THREE.Vector3(v[0], v[1] - this.floor, v[2])), tip(b)] : this.route(a, b, wires.indexOf(w)); if (old) this.kill(old.o); const hue = colorOf(def, w), o = this.cord(pts, tint ?? COLOR[hue], [a, b], key, hue === 'hose' ? 0.42 : tint ? 0.13 : R); this.g.add(o); this.cables.set(key, { o, sig }); again = true;
     }
     if (this.loose && !this.rubber) { this.kill(this.loose.o); this.loose = undefined; }

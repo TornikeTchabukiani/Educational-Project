@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { labItems } from '../src/lab/items';
+import { kits } from '../src/lab/kit';
 import { labParts, type LabPart } from '../src/lab/parts';
 import { isRig, paramOf, rigs, type RigDef, type RigState } from '../src/lab/rigs';
 import type { LabDef, LabItem } from '../src/lab/types';
@@ -45,7 +46,7 @@ describe('მოდელის ნაწილები ჰაერში ა�
       expect([...seen].sort()).toEqual(Object.keys(parts).sort()); expect(nameless, def).toEqual([]);
       const all = Object.values(parts), rig = rigs[def], p = paramOf(rig, {}), own = (f: (x: LabPart) => (string | number)[] | undefined) => all.flatMap((x) => f(x) ?? []).sort();
       expect(own((x) => x.params)).toEqual(rig.params.map((x) => x.key).sort()); expect(own((x) => x.acts)).toEqual((rig.acts ?? []).map((_, n) => n)); expect(all.filter((x) => x.record)).toHaveLength(rig.row ? 1 : 0); for (const [k, x] of Object.entries(parts)) { if (!x.ghost) { expect(x.home, k).toBeDefined(); expect(x.half, k).toBeDefined(); } for (const t of Object.keys(x.touch ?? {})) { let ok = false; g.traverse((o) => { ok ||= o.userData.touch === t; }); expect(ok, t).toBe(true); } }
-      for (const x of all) { expect(x.about.length).toBeGreaterThan(40); if (x.reads) expect(x.reads(p, { ...rig.init }).length, x.name).toBeGreaterThan(0); }
+      for (const x of all) { expect(x.about.length).toBeGreaterThan(40); if (x.reads && !x.when && !kits[def]!.auto) expect(x.reads(p, { ...rig.init }).length, `${def}: ${x.name}`).toBeGreaterThan(0); }
     }
   });
 });

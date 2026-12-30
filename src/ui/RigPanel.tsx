@@ -20,7 +20,7 @@ function Trace({ names, list, top }: { names: string[]; list: number[][]; top: n
 /** ხელსაწყოს ჩვენება, ეკრანი და ღილაკები; ლაბორატორიის ბარათშიც ჩანს და სტატიაში ჩასმულ ცდაშიც. */
 export function RigPanel({ q, part, motion, patch, wake, record }: { q: LabItem; /** მხოლოდ ამ ნაწილის მონაცემები. */ part?: LabPart; motion: RefObject<Motion>; patch: (p: Record<string, number>) => void; wake: () => void; record?: (r: Row) => void }) {
   const past = useRef<{ at: number; list: number[][] }>({ at: 0, list: [] }); if (!isRig(q.def)) return null;
-  const rig = rigs[q.def], s = (motion.current.rigs[q.uuid] ??= { ...rig.init }), p = paramOf(rig, q), plot = rig.plot && (!rig.plot.when || rig.plot.when(p)) ? rig.plot : undefined;
+  const rig = rigs[q.def], s = (motion.current.rigs[q.uuid] ??= { ...rig.init }), p = paramOf(rig, q), plot = rig.plot && (!part || part.plot) && (!rig.plot.when || rig.plot.when(p)) ? rig.plot : undefined;
   if (plot && performance.now() - past.current.at > 45) { past.current.at = performance.now(); past.current.list.push(plot.now(p, s)); if (past.current.list.length > 160) past.current.list.shift(); }
   const peak = Math.max(0.02, ...past.current.list.flat().map(Math.abs)), top = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100].find((v) => v >= peak * 0.98) ?? 100, row = rig.row?.(p, s);
   if (q.kit && !working(q) && !kits[q.def]?.raw) return <p className="fine" role="status">დანადგარი ჯერ აწყობილი არ არის, ამიტომ გაზომვა ვერ დაიწყება.</p>;
@@ -30,7 +30,7 @@ export function RigPanel({ q, part, motion, patch, wake, record }: { q: LabItem;
       {plot && <Trace names={plot.names} list={past.current.list} top={top} />}
       <dl className="labreads">{(part ? part.reads?.(p, s) ?? [] : rig.reads(p, s)).map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
       {rig.acts?.map((a, i) => (!part || part.acts?.includes(i)) && <button key={i} className="wide" disabled={a.off?.(p, s)} onClick={() => { const c = a.run(p, s); if (c) patch(c); wake(); }}>{a.text(p, s)}</button>)}
-      {record && rig.row && (!part || part.record) && (q.def !== 'frame' || !!plot) && <button className="primary wide" disabled={!row} onClick={() => row && record(row)}>გაზომვის ჩაწერა</button>}
+      {record && rig.row && (!part || part.record) && (q.def !== 'frame' || p('mode') === 1) && <button className="primary wide" disabled={!row} onClick={() => row && record(row)}>გაზომვის ჩაწერა</button>}
     </>
   );
 }

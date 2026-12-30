@@ -68,4 +68,4 @@ export const labItems: Record<LabDef, LabInfo> = {
 };
 export const labName = (q: LabItem) => labItems[q.def].name;
 /** პარამეტრის მიმდინარე მნიშვნელობა. */
-export const param = (q: LabItem, key: string) => q.p?.[key] ?? labItems[q.def].params?.find((x) => x.key === key)?.def ?? 0;
+export const param = (q: Pick<LabItem, 'def' | 'p'>, key: string) => q.p?.[key] ?? labItems[q.def].params?.find((x) => x.key === key)?.def ?? 0;

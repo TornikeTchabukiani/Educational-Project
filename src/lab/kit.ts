@@ -1,108 +1,35 @@
-import { pairs, rigs, type RigDef, type RigState } from './rigs';
-import { labParts } from './parts';
+import { rigs, type RigDef } from './rigs';
+import { kits, type Color, type KitDef, type Link } from './kits';
+import { labParts, type LabPart } from './parts';
 import type { Kit, LabDef, LabItem } from './types';
 
 /*
  * დანადგარი ცალკეული ხელსაწყოებისგან შედგება. kit აღწერს, რა დგას მაგიდაზე, სად დგას და რომელი კლემები აკავშირებს სადენებს.
  * თუ kit არ არის, ყველაფერი თავის ადგილასაა და დანადგარი მზად არის.
  */
-type P3 = [number, number, number];
-export interface Term { /** რომელ ნაწილზეა. */ part: string; name: string; /** ადგილი აწყობილ დანადგარში, სმ. */ at: P3; /** მიმართულება, საითაც შტეკერი გამოდის. */ out: P3; /** შტეკერის ნაცვლად შედუღებული ბურთულა; სადენი ამ სიგრძეზე სწორად ადის, სმ. */ bead?: number; /** კლემა ნაწილთან ერთად მოძრაობს. */ rise?: (s: RigState) => number }
-export type Color = 'red' | 'black' | 'blue' | 'grey' | 'hose';
-export interface Link { a: string; b: string; color: Color; /** მავთულის ფერი, თუ მასალა იცვლება. */ tint?: (p: (k: string) => number) => string; /** გზა, რომელსაც სადენი აწყობილ დანადგარში გადის. */ via: P3[] }
-export interface KitDef { terms: Record<string, Term>; links: Link[]; /** წყაროს კლემები: მათი გადანაცვლება პოლარობას ცვლის. */ source?: [string, string]; /** გახსნილ წრედსაც თავად ითვლის და მდგომარეობა არ იკარგება. */ raw?: boolean; /** შებრუნებულ პოლარობაზეც მუშაობს. */ both?: boolean; /** მავთულები ზუსტად ამ წყვილებს უნდა აერთებდეს. */ exact?: boolean; /** რამდენით ქვემოთ დგას ნახატი მაგიდაზე, სმ. */ floor?: number; /** რომელი ნაწილის თავზე ჩანს წარწერა. */ tag: string; /** რა უნდა გააკეთოს მოსწავლემ, ერთი წინადადებით. */ plan: string }
-
-export const kits: Partial<Record<LabDef, KitDef>> = {
-  accu: {
-    raw: true, floor: 1.3, tag: 'cell', source: ['psu+', 'psu-'], plan: 'მაგიდაზე ოთხი ხელსაწყო დადგით და სადენებით ორი წრედი შექმენით: ერთში დამტენი აკუმულატორს ამუხტავს, მეორეში აკუმულატორი ნათურას კვებავს. მათ გადამრთველი ცვლის.',
-    terms: {
-      'psu+': { part: 'psu', name: 'დამტენის პლიუსი', at: [16.06, 3.05, 0.75], out: [0, 0, 1] }, 'psu-': { part: 'psu', name: 'დამტენის მინუსი', at: [12.66, 3.05, 0.75], out: [0, 0, 1] },
-      'cell+': { part: 'cell', name: 'აკუმულატორის პლიუსი', at: [-7, 12.9, 1.3], out: [0, 1, 0] }, 'cell-': { part: 'cell', name: 'აკუმულატორის მინუსი', at: [-12.2, 12.9, -2.5], out: [0, 1, 0] },
-      mid: { part: 'key', name: 'გადამრთველის შუა კლემა', at: [1.1, 2.5, 4], out: [-1, 0, 0] }, charge: { part: 'key', name: 'გადამრთველის დამტენის კლემა', at: [1.7, 2.5, 2], out: [1, 0, 0] }, use: { part: 'key', name: 'გადამრთველის ნათურის კლემა', at: [1.7, 2.5, 6], out: [1, 0, 0] },
-      left: { part: 'lamp', name: 'ვაზნის მარცხენა კლემა', at: [4.95, 2.5, 4.6], out: [-1, 0, 0] }, right: { part: 'lamp', name: 'ვაზნის მარჯვენა კლემა', at: [8.25, 2.5, 4.6], out: [1, 0, 0] },
-    },
-    links: [
-      { a: 'cell+', b: 'mid', color: 'red', via: [[-5, 13.4, 2.4], [-3.2, 8, 3.4], [-2, 3, 4]] }, { a: 'psu+', b: 'charge', color: 'red', via: [[16, 1.8, 3.6], [14.6, 1.54, 7.4], [6, 1.54, 7.8], [3.9, 1.6, 4.6], [3.4, 1.9, 2.6]] }, { a: 'use', b: 'left', color: 'red', via: [[3.6, 1.9, 5.2]] },
-      { a: 'psu-', b: 'cell-', color: 'black', via: [[12.2, 1.7, 3], [10, 1.54, 2.4], [8, 1.54, -4], [-2, 1.54, -6.4], [-14.4, 1.6, -6.4], [-15.8, 5, -4.8], [-14.6, 13, -3.2]] }, { a: 'psu-', b: 'right', color: 'black', via: [[12.6, 1.8, 3.4], [11.4, 1.6, 4.6]] },
-    ],
-  },
-  filament: {
-    raw: true, both: true, floor: 1.2, tag: 'socket', source: ['psu+', 'psu-'], plan: 'კვების ბლოკი და ვაზნა მაგიდაზე დადგით, ვაზნაში ნათურა ჩახრახნეთ და ორი სადენი შეაერთეთ.',
-    terms: {
-      'psu+': { part: 'psu', name: 'კვების ბლოკის პლიუსი', at: [8.2, 2.95, 1.55], out: [0, 0, 1] }, 'psu-': { part: 'psu', name: 'კვების ბლოკის მინუსი', at: [4.8, 2.95, 1.55], out: [0, 0, 1] },
-      left: { part: 'socket', name: 'ვაზნის მარცხენა კლემა', at: [-8.6, 2.85, 0.6], out: [-1, 0, 0] }, right: { part: 'socket', name: 'ვაზნის მარჯვენა კლემა', at: [-3.4, 2.85, 0.6], out: [1, 0, 0] },
-    },
-    links: [{ a: 'psu+', b: 'left', color: 'red', via: [[8, 1.8, 4.4], [5, 1.44, 5.8], [-5, 1.44, 5.8], [-10, 1.5, 4.4], [-11, 2, 1.8]] }, { a: 'psu-', b: 'right', color: 'black', via: [[4.4, 1.8, 3.8], [2, 1.5, 3.4], [-0.6, 1.8, 1.6]] }],
-  },
-  tube: {
-    floor: 1.5, tag: 'tube', source: ['psu+', 'psu-'], plan: 'კვების ბლოკი და ტუმბო მაგიდაზე დადგით, მილი მათ თავზე დააყენეთ, ტუმბო მილთან შლანგით შეაერთეთ, ელექტროდები კი კვების ბლოკთან მიიყვანეთ.',
-    terms: {
-      'psu+': { part: 'psu', name: 'კვების ბლოკის პლიუსი', at: [-4.64, 3.25, 1.95], out: [0, 0, 1] }, 'psu-': { part: 'psu', name: 'კვების ბლოკის მინუსი', at: [-8.04, 3.25, 1.95], out: [0, 0, 1] },
-      left: { part: 'tube', name: 'მილის მარცხენა ელექტროდი', at: [-15.1, 11.2, 0], out: [-1, 0, 0] }, right: { part: 'tube', name: 'მილის მარჯვენა ელექტროდი', at: [15.1, 11.2, 0], out: [1, 0, 0] },
-      neck: { part: 'tube', name: 'მილის ყელი', at: [6.4, 9, 0], out: [0, -1, 0] }, pump: { part: 'pump', name: 'ტუმბოს ყელი', at: [4.6, 3.7, 0], out: [1, 0, 0] },
-    },
-    links: [{ a: 'psu-', b: 'left', color: 'black', via: [[-9, 2, 4.4], [-14, 1.75, 4.6], [-17.6, 2.4, 3.4], [-18.3, 7, 1.2]] }, { a: 'psu+', b: 'right', color: 'red', via: [[-3.6, 1.9, 4.6], [6, 1.75, 5.4], [15, 1.75, 4.8], [17.9, 2.6, 3.4], [18.3, 7, 1.2]] }, { a: 'neck', b: 'pump', color: 'hose', via: [[6.8, 5.2, 0]] }],
-  },
-  valve: {
-    raw: true, both: true, floor: 1.5, tag: 'valve', source: ['psu+', 'psu-'], plan: 'დიოდი და კვების ბლოკი მაგიდაზე დადგით. პლიუსი ანოდს მიუერთეთ, მინუსი კი კათოდს.',
-    terms: {
-      'psu+': { part: 'psu', name: 'კვების ბლოკის პლიუსი', at: [8.1, 3.25, 1.75], out: [0, 0, 1] }, 'psu-': { part: 'psu', name: 'კვების ბლოკის მინუსი', at: [4.7, 3.25, 1.75], out: [0, 0, 1] },
-      anode: { part: 'valve', name: 'ანოდის კლემა', at: [-2.5, 2.4, 1.3], out: [1, 0, 0] }, cathode: { part: 'valve', name: 'კათოდის კლემა', at: [-2.5, 2.4, -1.3], out: [1, 0, 0] },
-    },
-    links: [{ a: 'psu+', b: 'anode', color: 'red', via: [[7.8, 1.9, 4.6], [4, 1.74, 5.2], [0.8, 1.9, 2.6]] }, { a: 'psu-', b: 'cathode', color: 'black', via: [[4.2, 1.9, 3.6], [1.8, 1.74, 2.2], [0.8, 1.9, -0.6]] }],
-  },
-  couple: {
-    raw: true, both: true, exact: true, floor: 1.3, tag: 'meter', source: ['m+', 'm-'], plan: 'ჭურჭლები და ვოლტმეტრი მაგიდაზე დადგით, ერთი ჭურჭელი ქურაზე შემოდგით. შემდეგ მავთულებით ორი შენადუღი შექმენით: ერთი ცივ წყალში, მეორე ცხელში.',
-    terms: {
-      cold: { part: 'cold', name: 'ცივი შენადუღი', at: [-11, 4.6, 0], out: [0, 1, 0], bead: 6 }, hot: { part: 'hot', name: 'ცხელი შენადუღი', at: [11, 7.6, 0], out: [0, 1, 0], bead: 6 },
-      'm-': { part: 'meter', name: 'ვოლტმეტრის მინუსი', at: [-3.1, 3, 2.8], out: [0, 0, 1] }, 'm+': { part: 'meter', name: 'ვოლტმეტრის პლიუსი', at: [3.1, 3, 2.8], out: [0, 0, 1] },
-    },
-    links: [
-      { a: 'cold', b: 'hot', color: 'grey', tint: () => '#c9ccc8', via: [[-9.6, 14, 0], [-6, 15.4, -0.4], [0, 15.8, -0.6], [6, 16, -0.4], [9.6, 15.6, 0]] },
-      { a: 'cold', b: 'm-', color: 'blue', tint: (p) => pairs[p('k')].color, via: [[-9.8, 12, 0.8], [-7, 11, 2.2], [-5.6, 6, 4.6], [-4.4, 2.2, 5.6]] }, { a: 'hot', b: 'm+', color: 'blue', tint: (p) => pairs[p('k')].color, via: [[9.8, 14.6, 0.8], [7, 13, 2.2], [5.6, 7, 4.6], [4.4, 2.2, 5.6]] },
-    ],
-  },
-  piezo: {
-    raw: true, both: true, floor: 1.65, tag: 'press', source: ['m+', 'm-'], plan: 'წნეხი და ვოლტმეტრი მაგიდაზე დადგით, კრისტალი წნეხის ქვეშ მოათავსეთ და მისი ელექტროდები ვოლტმეტრს მიუერთეთ.',
-    terms: {
-      'm+': { part: 'meter', name: 'ვოლტმეტრის პლიუსი', at: [9.2, 3.7, 2.2], out: [0, 0, 1] }, 'm-': { part: 'meter', name: 'ვოლტმეტრის მინუსი', at: [5.2, 3.7, 2.2], out: [0, 0, 1] },
-      top: { part: 'crystal', name: 'კრისტალის ზედა ელექტროდი', at: [-3, 8.05, 0.9], out: [1, 0, 0] }, low: { part: 'crystal', name: 'კრისტალის ქვედა ელექტროდი', at: [-3, 4.75, 0.9], out: [1, 0, 0] },
-    },
-    links: [{ a: 'm+', b: 'top', color: 'red', via: [[9, 2.2, 5], [4, 1.9, 5.8], [1.6, 3, 4.4], [0.4, 6.4, 2.4]] }, { a: 'm-', b: 'low', color: 'black', via: [[4.8, 2.2, 4.4], [2.2, 1.9, 3.8], [0.4, 2.8, 2]] }],
-  },
-  flame: {
-    raw: true, both: true, tag: 'disks', source: ['top', 'base'], plan: 'დისკოები და ელექტრომეტრი მაგიდაზე დადგით, სანთელი დისკოებს შორის მოათავსეთ და დისკოები ელექტრომეტრს მიუერთეთ.',
-    terms: {
-      left: { part: 'disks', name: 'მარცხენა დისკოს კლემა', at: [-12.7, 12.6, 0], out: [-1, 0, 0] }, right: { part: 'disks', name: 'მარჯვენა დისკოს კლემა', at: [-2.1, 12.6, 0], out: [1, 0, 0] },
-      top: { part: 'meter', name: 'ელექტრომეტრის ბურთულა', at: [12.6, 16, 0], out: [-1, 0, 0] }, base: { part: 'meter', name: 'ელექტრომეტრის კორპუსი', at: [13.4, 2.4, -0.5], out: [0, 0, -1] },
-    },
-    links: [{ a: 'right', b: 'top', color: 'black', via: [[3.4, 12.9, 0], [8, 14.8, 0]] }, { a: 'left', b: 'base', color: 'black', via: [[-15.4, 11, -1], [-15.6, 5, -2.8], [-14, 0.5, -4.6], [-8, 0.24, -5.6], [4, 0.24, -5.6], [11, 0.6, -4.6]] }],
-  },
-  cryo: {
-    floor: 1.2, tag: 'dewar', plan: 'ჭურჭელი თხევადი აზოტით და საზომი ხელსაწყო მაგიდაზე დადგით, ნიმუშის ღერო ჭურჭლის თავზე ჩაკიდეთ და კაბელით ხელსაწყოს მიუერთეთ.',
-    terms: { probe: { part: 'probe', name: 'ღეროს ბუდე', at: [-8, 24.1, 0], out: [0, 1, 0], rise: (s) => -2.6 + (((s.T ?? 295) - 77) / 218) * 6.6 }, meter: { part: 'meter', name: 'საზომი ხელსაწყოს ბუდე', at: [4.4, 10.5, -1.6], out: [0, 1, 0] } },
-    links: [{ a: 'probe', b: 'meter', color: 'grey', via: [[-6, 25, -0.4], [-1.6, 20, -1], [1.6, 13.6, -1.5], [3, 12.6, -1.6]] }],
-  },
-  bath: {
-    raw: true, both: true, tag: 'tank', source: ['psu+', 'psu-'], plan: 'ჭურჭელი და კვების ბლოკი მაგიდაზე დადგით, ფირფიტები ჭურჭელში ჩაკიდეთ, ხსნარი ჩაასხით და სადენები შეაერთეთ.',
-    terms: {
-      'psu+': { part: 'psu', name: 'კვების ბლოკის პლიუსი', at: [10.2, 1.75, 0.95], out: [0, 0, 1] }, 'psu-': { part: 'psu', name: 'კვების ბლოკის მინუსი', at: [6.8, 1.75, 0.95], out: [0, 0, 1] },
-      left: { part: 'left', name: 'მარცხენა ფირფიტის კლემა', at: [-11.8, 10.1, 0], out: [0, 1, 0] }, right: { part: 'right', name: 'მარჯვენა ფირფიტის კლემა', at: [-3.4, 10.1, 0], out: [0, 1, 0] },
-    },
-    links: [
-      { a: 'psu+', b: 'left', color: 'red', via: [[10.3, 0.7, 4], [3, 0.24, 6.6], [-9, 0.24, 6.6], [-15.2, 0.5, 5.6], [-15.8, 5, 3.2], [-14.6, 11.2, 1]] },
-      { a: 'psu-', b: 'right', color: 'black', via: [[6.6, 0.8, 3.4], [2.6, 0.5, 4.4], [1.3, 4.4, 2.8], [-0.6, 11, 1]] },
-    ],
-  },
-};
-
+export { kits, type Color, type Link };
 const partsOf = (def: LabDef) => labParts[def] ?? {};
-const value = (q: Pick<LabItem, 'def' | 'p'>, key: string) => q.p?.[key] ?? rigs[q.def as RigDef]?.params.find((x) => x.key === key)?.def ?? 0;
+type Q = Pick<LabItem, 'def' | 'p'>;
+const value = (q: Q, key: string) => q.p?.[key] ?? rigs[q.def as RigDef]?.params.find((x) => x.key === key)?.def ?? 0, valuesOf = (q: Q) => (key: string) => value(q, key);
+/** სადენები, რომლებიც ამ პარამეტრებზეა საჭირო. */
+export const linksOf = (q: Q): Link[] => (kits[q.def]?.links ?? []).filter((l) => !l.when || l.when(valuesOf(q)));
+/** ნაწილი თავის ადგილას დგას თუ გვერდზე ელოდება. */
+const used = (q: Q, p: LabPart) => (p.slot ? value(q, p.slot.param) === p.slot.value : !p.when || p.when(valuesOf(q)));
 /** მზა დანადგარი: ყოველი ნაწილი თავის ადგილასაა. */
-export const fullKit = (q: Pick<LabItem, 'def' | 'p'>, def = q.def): Kit => ({ at: Object.fromEntries(Object.entries(partsOf(def)).map(([k, p]) => [k, p.slot && value(q, p.slot.param) !== p.slot.value ? ([...p.rest!] as [number, number]) : p.seat ? 1 : ([...p.home!] as [number, number])])), wires: (kits[def]?.links ?? []).map((l): [string, string] => [l.a, l.b]) });
+export const fullKit = (q: Q): Kit => ({ at: Object.fromEntries(Object.entries(partsOf(q.def)).map(([k, p]) => [k, !used(q, p) && p.rest ? ([...p.rest] as [number, number]) : p.seat ? 1 : ([...p.home!] as [number, number])])), wires: linksOf(q).map((l): [string, string] => [l.a, l.b]) });
 export const kitOf = (q: Pick<LabItem, 'def' | 'kit' | 'p'>): Kit => q.kit ?? fullKit(q);
-/** პარამეტრი ბარათიდან შეიცვალა: ბუდეშიც შესაბამისი ნაწილი ჯდება. */
-export function tidy(q: LabItem): LabItem { if (!q.kit) return q; const all = partsOf(q.def); let at = q.kit.at; for (const [k, p] of Object.entries(all)) if (p.slot) { const want = value(q, p.slot.param) === p.slot.value; if (want && at[k] !== 1 && Object.entries(all).some(([o, x]) => x.slot?.param === p.slot!.param && at[o] === 1)) at = { ...at, [k]: 1 }; else if (!want && at[k] === 1) at = { ...at, [k]: [...p.rest!] as [number, number] }; } return at === q.kit.at ? q : { ...q, kit: { ...q.kit, at } }; }
+/** პარამეტრი ბარათიდან შეიცვალა: ბუდეში შესაბამისი ნაწილი ჯდება და სადენებიც ახალ შეერთებას მიჰყვება. was: მდგომარეობა ცვლილებამდე. */
+export function tidy(q: LabItem, was?: LabItem): LabItem {
+  if (!q.kit) return q; const all = partsOf(q.def); let at = q.kit.at, wires = q.kit.wires;
+  for (const [k, p] of Object.entries(all)) if (p.slot) { const want = used(q, p); if (want && at[k] !== 1 && (p.slot.none !== undefined || Object.entries(all).some(([o, x]) => x.slot?.param === p.slot!.param && at[o] === 1))) at = { ...at, [k]: 1 }; else if (!want && at[k] === 1) at = { ...at, [k]: [...p.rest!] as [number, number] }; }
+  if (was && working(was) && linksOf(was).map((l) => l.a + l.b).join() !== linksOf(q).map((l) => l.a + l.b).join()) { wires = linksOf(q).map((l): [string, string] => [l.a, l.b]); for (const [k, p] of Object.entries(all)) if (p.when && used(q, p) && !used(was, p)) at = { ...at, [k]: p.seat ? 1 : ([...p.home!] as [number, number]) }; else if (p.when && p.rest && !used(q, p) && used(was, p)) at = { ...at, [k]: [...p.rest] as [number, number] }; }
+  return at === q.kit.at && wires === q.kit.wires ? q : { ...q, kit: { at, wires } };
+}
+/** ხელით აწყობისას პარამეტრს თვითონ დანადგარი განსაზღვრავს: ცარიელი ბუდე ან სხვაგვარი შეერთება. */
+export function sync(q: LabItem): LabItem {
+  if (!q.kit) return q; let p = q.p; for (const x of Object.values(partsOf(q.def))) if (x.slot?.none !== undefined) { const on = Object.entries(partsOf(q.def)).find(([k, o]) => o.slot?.param === x.slot!.param && q.kit!.at[k] === 1), v = on ? on[1].slot!.value : x.slot.none; if (value(q, x.slot.param) !== v) p = { ...p, [x.slot.param]: v }; }
+  let next = p === q.p ? q : { ...q, p }; const d = kits[q.def]; if (working(next)) return next; const said = d?.judge?.(nodes(q.kit.wires)); if (said) { const o = { ...next, p: { ...next.p, ...said.p } }; if (working(o)) return o; } for (const c of d?.auto?.(valuesOf(next)) ?? []) { const o = { ...next, p: { ...next.p, ...c } }; if (working(o)) return o; } return next;
+}
 /** ნაწილი ბუდეში ჯდება; თუ იქ სხვა იდგა, ის მაგიდაზე გადადის. */
 export function seatIn(q: LabItem, id: string): LabItem { const k = kitOf(q), p = partsOf(q.def)[id], at: Kit['at'] = { ...k.at, [id]: 1 }; if (!p.slot) return { ...q, kit: { ...k, at } }; for (const [o, x] of Object.entries(partsOf(q.def))) if (o !== id && x.slot?.param === p.slot.param && at[o] === 1) at[o] = [...x.rest!] as [number, number]; return { ...q, p: { ...q.p, [p.slot.param]: p.slot.value }, kit: { ...k, at } }; }
 /** რამდენად არის ნაწილი თავისი ადგილიდან გადაწეული; undefined ნიშნავს, რომ მაგიდაზე არ დგას. */
@@ -113,28 +40,36 @@ export function shift(def: LabDef, kit: Kit, id: string): [number, number] | und
 /** ნაწილი თავის ბუდეშია: ჭურჭელში ჩაკიდებული ფირფიტა, ვაზნაში ჩახრახნილი ნათურა. */
 export const seated = (def: LabDef, kit: Kit, id: string) => kit.at[id] === 1 && !!shift(def, kit, id);
 /** ნაწილები, რომლებიც თაროზე დევს. */
-export const onShelf = (q: Pick<LabItem, 'def' | 'kit'>) => (q.kit ? Object.keys(partsOf(q.def)).filter((k) => !partsOf(q.def)[k].ghost && q.kit!.at[k] === undefined) : []);
+export const onShelf = (q: Pick<LabItem, 'def' | 'kit' | 'p'>) => (q.kit ? Object.keys(partsOf(q.def)).filter((k) => !partsOf(q.def)[k].ghost && q.kit!.at[k] === undefined) : []);
 
-/** კვანძები: სადენით შეერთებული კლემები ერთ ჯგუფშია. */
-function nodes(wires: [string, string][], flip?: [string, string]) {
-  const up = new Map<string, string>(), root = (x: string): string => { const y = up.get(x); return !y || y === x ? x : root(y); }, name = (x: string) => (flip && x === flip[0] ? flip[1] : flip && x === flip[1] ? flip[0] : x);
+/** კვანძები: სადენით შეერთებული კლემები ერთ ჯგუფშია. flips: წყვილები, რომელთა ადგილებიც გაცვლილია. */
+function nodes(wires: [string, string][], flips: [string, string][] = []) {
+  const up = new Map<string, string>(), root = (x: string): string => { const y = up.get(x); return !y || y === x ? x : root(y); }, name = (x: string) => flips.reduce((o, [a, b]) => (o === a ? b : o === b ? a : o), x);
   for (const [a, b] of wires) { const x = root(name(a)), y = root(name(b)); if (x !== y) up.set(x, y); } return root;
 }
-const pair = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-const same = (def: LabDef, wires: [string, string][], flip?: [string, string]) => { const d = kits[def]!; if (d.exact) { const f = (x: string) => (flip && x === flip[0] ? flip[1] : flip && x === flip[1] ? flip[0] : x), l = wires.map(([x, y]) => pair(f(x), f(y))).sort().join(), m = d.links.map((o) => pair(o.a, o.b)).sort().join(); return l === m; } const a = nodes(wires, flip), b = nodes(d.links.map((l) => [l.a, l.b])), t = Object.keys(d.terms); return t.every((x, i) => t.slice(i + 1).every((y) => (a(x) === a(y)) === (b(x) === b(y)))); };
+const pair = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`), subsets = <T,>(l: T[]): T[][] => l.reduce<T[][]>((a, x) => [...a, ...a.map((s) => [...s, x])], [[]]);
+const same = (d: KitDef, links: Link[], wires: [string, string][], flips: [string, string][]) => {
+  if (d.exact) { const f = (x: string) => flips.reduce((o, [a, b]) => (o === a ? b : o === b ? a : o), x), l = wires.map(([x, y]) => pair(f(x), f(y))).sort().join(), m = links.map((o) => pair(o.a, o.b)).sort().join(); return l === m; }
+  const pass = d.series ?? [], a = nodes([...wires, ...pass], flips), b = nodes([...links.map((l): [string, string] => [l.a, l.b]), ...pass]), inner = new Set(pass.flat()), t = Object.keys(d.terms).filter((x) => !inner.has(x)); if (!t.every((x, i) => t.slice(i + 1).every((y) => (a(x) === a(y)) === (b(x) === b(y))))) return false;
+  // მიმდევრობით ჩართული ელემენტი გვერდავლილი არ უნდა იყოს და მის გარეშე წრედი უნდა წყდებოდეს
+  return pass.every((o, i) => { const n = nodes([...wires, ...pass.filter((_, k) => k !== i)], flips); return n(o[0]) !== n(o[1]) && t.some((x, k) => t.slice(k + 1).some((y) => (n(x) === n(y)) !== (b(x) === b(y)))); });
+};
 export interface Setup { /** 1: სწორად არის აწყობილი, −1: პოლარობა შებრუნებულია, 0: წრედი არ არის. */ sign: 1 | -1 | 0; missing: string[]; loose: string[]; dry: boolean; short: boolean; /** სადენი, რომელიც ჯერ აკლია. */ next?: Link; extra: boolean }
-export function setupOf(q: Pick<LabItem, 'def' | 'kit'>): Setup {
-  const d = kits[q.def]; if (!d || !q.kit) return { sign: 1, missing: [], loose: [], dry: false, short: false, extra: false };
-  const kit = q.kit, all = partsOf(q.def), stand = (k: string) => { const p = all[k].slot!.param, l = Object.keys(all).filter((o) => all[o].slot?.param === p); return !l.some((o) => kit.at[o] === 1) && k === (l.find((o) => kit.at[o] !== undefined) ?? l[0]); }, need = Object.keys(all).filter((k) => !all[k].spare && !all[k].ghost && (!all[k].slot || stand(k))), missing = need.filter((k) => kit.at[k] === undefined), loose = need.filter((k) => all[k].seat && kit.at[k] !== undefined && !seated(q.def, kit, k)), dry = Object.keys(all).some((k) => all[k].fluid && kit.at[k] === undefined);
-  const n = nodes(kit.wires), short = !d.exact && !!d.source && n(d.source[0]) === n(d.source[1]), ready = !missing.length && !loose.length && !dry, right = same(q.def, kit.wires), back = !right && !!d.source && same(q.def, kit.wires, d.source);
-  const next = d.links.find((l) => (d.exact ? !kit.wires.some(([x, y]) => pair(x, y) === pair(l.a, l.b)) : n(l.a) !== n(l.b))); return { sign: !ready ? 0 : right ? 1 : back ? -1 : 0, missing, loose, dry, short, next, extra: ready && !right && !back && !next };
+const memo = new WeakMap<Kit, Map<string, Setup>>();
+export function setupOf(q: Pick<LabItem, 'def' | 'kit' | 'p'>): Setup {
+  const d = kits[q.def]; if (!d || !q.kit) return { sign: 1, missing: [], loose: [], dry: false, short: false, extra: false }; const key = JSON.stringify(q.p ?? 0), seen = memo.get(q.kit) ?? new Map<string, Setup>(), old = seen.get(key); if (old) return old; memo.set(q.kit, seen);
+  const kit = q.kit, all = partsOf(q.def), stand = (k: string) => { const p = all[k].slot!.param, l = Object.keys(all).filter((o) => all[o].slot?.param === p); return !l.some((o) => kit.at[o] === 1) && k === (l.find((o) => kit.at[o] !== undefined) ?? l[0]); }, need = Object.keys(all).filter((k) => !all[k].spare && !all[k].ghost && (!all[k].when || all[k].when!(valuesOf(q))) && (!all[k].slot || (all[k].slot!.none === undefined && stand(k)))), missing = need.filter((k) => kit.at[k] === undefined), loose = need.filter((k) => all[k].seat && kit.at[k] !== undefined && !seated(q.def, kit, k)), dry = Object.keys(all).some((k) => all[k].fluid && kit.at[k] === undefined);
+  const links = linksOf(q), n = nodes(kit.wires), short = !d.exact && !!d.source && n(d.source[0]) === n(d.source[1]), ready = !missing.length && !loose.length && !dry, polar = [...(d.source ? [d.source] : []), ...(d.polar ?? [])], free = subsets(d.free ?? []); let sign: 1 | -1 | 0 = 0;
+  if (ready && d.judge) { const said = d.judge(n); if (said && Object.entries(said.p).every(([k, v]) => value(q, k) === v)) sign = said.sign; }
+  else if (ready) for (const s of subsets(polar)) { if (sign === 1) break; if (free.some((f) => same(d, links, kit.wires, [...s, ...f]))) sign = s.length % 2 ? -1 : 1; }
+  const next = links.find((l) => (d.exact ? !kit.wires.some(([x, y]) => pair(x, y) === pair(l.a, l.b)) : n(l.a) !== n(l.b))), out: Setup = { sign, missing, loose, dry, short, next, extra: ready && !sign && !next }; seen.set(key, out); return out;
 }
 /** დანადგარი მუშაობს თუ არა. */
-export const working = (q: Pick<LabItem, 'def' | 'kit'>) => { const s = setupOf(q); return s.sign === 1 || (s.sign === -1 && !!kits[q.def]?.both); };
+export const working = (q: Pick<LabItem, 'def' | 'kit' | 'p'>) => { const s = setupOf(q); return s.sign === 1 || (s.sign === -1 && !!kits[q.def]?.both); };
 const lower = (t: string) => `„${t}“`;
 /** შემდეგი ნაბიჯი აწყობისას. */
-export function hintOf(q: Pick<LabItem, 'def' | 'kit'>): string {
-  const s = setupOf(q), all = partsOf(q.def), d = kits[q.def]!; if (s.short) return 'კვების ბლოკის პლიუსი და მინუსი პირდაპირ არის შეერთებული. ეს მოკლე შერთვაა: დენი ხელსაწყოს გვერდს უვლის. ზედმეტი სადენი გამოაძრეთ.';
+export function hintOf(q: Pick<LabItem, 'def' | 'kit' | 'p'>): string {
+  const s = setupOf(q), all = partsOf(q.def), d = kits[q.def]!; if (s.short) return `${lower(d.terms[d.source![0]].name)} და ${lower(d.terms[d.source![1]].name)} პირდაპირ არის შეერთებული. ეს მოკლე შერთვაა: დენი სხვა ხელსაწყოებს გვერდს უვლის. ზედმეტი სადენი გამოაძრეთ.`;
   const roots = s.missing.filter((k) => !all[k].seat), rest = s.missing.filter((k) => all[k].seat);
   if (roots.length) return `მარცხენა პანელიდან მაგიდაზე გადმოიტანეთ: ${lower(all[roots[0]].name)}.`;
   const k = s.loose[0] ?? rest[0]; if (k) return `${lower(all[k].name)} ხელით აიღეთ და თავის ადგილას ჩადგით: ${lower(all[all[k].seat!].name)}.`;

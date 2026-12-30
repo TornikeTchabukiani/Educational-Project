@@ -56,8 +56,9 @@ async function play(e) {
   const named2 = (h, k) => h === k.name || (!!k.role && ['ანოდი', 'კათოდი'].includes(h) && (h === 'კათოდი') === (k === labParts.bath.right));
   const maps = {}, side = async (def, own) => {
     const k = Object.values(labParts[def] ?? {}).find(own); if (!labParts[def]) return; if (!k) return say(`${def}: ამ მოქმედებას არც ერთი ნაწილი არ ფლობს`); if ((await card.count()) && named2(await card.locator('h2').innerText(), k)) return;
-    const press = async (p) => { await clear(p); await pg.mouse.click(...p); await sleep(150); return (await card.count()) && named2(await card.locator('h2').innerText(), k); };
+    const free = (p) => pg.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', p), press = async (p) => { if (!(await free(p))) await close(); if (!(await free(p))) return false; await pg.mouse.click(...p); await sleep(150); return (await card.count()) && named2(await card.locator('h2').innerText(), k); };
     if (maps[k.name] && (await press(maps[k.name]))) return;
+    await close(); // ბარათი ნაწილს არ უნდა ფარავდეს
     // ერთი გავლა ყველა ნაწილის ადგილს პოულობს, რომ ცივდება თუ იმუხტება რამე, დრო აღარ დაიკარგოს
     const found = await pg.evaluate(() => { const c = document.querySelector('.stage canvas'), r = c.getBoundingClientRect(), all = {}; for (let y = r.y + 40; y < r.bottom - 10; y += 8) for (let x = r.x + 10; x < r.right - 10; x += 8) { if (document.elementFromPoint(x, y) !== c) continue; c.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true })); if (c.title) (all[c.title] ??= []).push([x, y]); } return all; });
     for (const [name, l] of Object.entries(found)) maps[name] = l[Math.floor(l.length / 2)]; const spots = found[k.name] ?? [];

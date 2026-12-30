@@ -1,4 +1,5 @@
-import { kits } from './kit';
+import { kits } from './kits';
+import { moreParts } from './parts2';
 import { rigs, type RigDef, type RigState } from './rigs';
 import type { LabDef } from './types';
 
@@ -9,14 +10,14 @@ export interface Touch { name: string; /** დაჭერისას სრუ
 export interface LabPart {
   name: string; about: string; /** როლი, რომელიც შეერთებაზეა დამოკიდებული, მაგალითად ანოდი ან კათოდი. */ role?: (p: Val) => string | undefined;
   /** ადგილი აწყობილ დანადგარში და დაკავებული მართკუთხედის ნახევარი, სმ. */ home?: [number, number]; half?: [number, number];
-  /** რომელ ნაწილში ჯდება. */ seat?: string; /** რამდენზე უნდა აიწიოს, რომ ბუდიდან ამოვიდეს. */ lift?: number; /** ბუდის გარეშე გვერდზე წევს. */ lay?: boolean;
-  /** ერთ ბუდეში რამდენიმე ნაწილიდან ერთი ჯდება და პარამეტრს ის განსაზღვრავს; rest: ადგილი მაგიდაზე, სანამ ბუდეში სხვა დგას. */ slot?: { param: string; value: number }; rest?: [number, number];
-  /** ნაწილი ბუდეში სრიალებს და z ღერძზე მისი ადგილი პარამეტრია. */ slide?: { param: string }; /** მაღალი სადგამია, მის ქვეშ სხვა ხელსაწყო ეტევა. */ high?: boolean; /** ბუდეში წინიდან შედის, სმ. */ front?: number;
+  /** რომელ ნაწილში ჯდება. */ seat?: string; /** რამდენზე უნდა აიწიოს, რომ ბუდიდან ამოვიდეს. */ lift?: number; /** ბუდის გარეშე გვერდზე წევს; x: წინ გადმოწვება. */ lay?: boolean | 'x';
+  /** ერთ ბუდეში რამდენიმე ნაწილიდან ერთი ჯდება და პარამეტრს ის განსაზღვრავს; rest: ადგილი მაგიდაზე, სანამ ბუდეში სხვა დგას. */ slot?: { param: string; value: number; /** პარამეტრი, როცა ბუდე ცარიელია; მაშინ ნაწილი სავალდებულო არ არის. */ none?: number }; /** მხოლოდ ამ პარამეტრებზეა საჭირო. */ when?: (p: Val) => boolean; rest?: [number, number];
+  /** ნაწილი ბუდეში სრიალებს და ამ ღერძზე მისი ადგილი პარამეტრია. */ slide?: { param: string; axis?: 'x' }; /** მაღალი სადგამია, მის ქვეშ სხვა ხელსაწყო ეტევა. */ high?: boolean; /** ბუდეში წინიდან შედის, სმ. */ front?: number;
   /** ცალკე ხელში ვერ ავიღებთ: სითხე, იონები. */ ghost?: boolean; /** ხსნარი, რომელიც უნდა ჩაისხას. */ fluid?: boolean; /** ბოთლი: რომელ ჭურჭელში რა ისხმება. */ pour?: { into: string; param: string; value: number }; /** მის გარეშეც მუშაობს. */ spare?: boolean;
-  params?: string[]; acts?: number[]; /** გაზომვის ჩაწერა ამ ნაწილიდან შეიძლება. */ record?: boolean; touch?: Record<string, Touch>;
+  params?: string[]; acts?: number[]; /** გაზომვის ჩაწერა ამ ნაწილიდან შეიძლება. */ record?: boolean; /** ცდის გახსნისას ეს ნაწილია მონიშნული. */ lead?: boolean; /** ბარათზე ოსცილოგრამა ჩანს. */ plot?: boolean; touch?: Record<string, Touch>;
   reads?: (p: Val, s: RigState) => [string, string][];
 }
-const from = (def: RigDef, ...names: string[]): LabPart['reads'] => (p, s) => rigs[def].reads(p, s).filter(([a]) => names.includes(a));
+export const from = (def: RigDef, ...names: string[]): LabPart['reads'] => (p, s) => rigs[def].reads(p, s).filter(([a]) => names.includes(a));
 const bottle = (id: number, what: string, z: number): LabPart => ({ name: what, about: 'ბოთლი აიღეთ და ჭურჭელზე მიიტანეთ: ძველი ხსნარი გადაიღვრება და ახალი ჩაისხმება. ამავე დროს ფირფიტებიც ახლით შეიცვლება.', home: [-20.5, z], half: [1.8, 1.8], lift: 12, spare: true, pour: { into: 'tank', param: 'salt', value: id } });
 const plate = (k: 1 | -1): LabPart => ({
   name: k < 0 ? 'მარცხენა ფირფიტა' : 'მარჯვენა ფირფიტა', home: [-7.6 + k * 4.2, 0], half: [5, 5.6], seat: 'tank', lift: 11, lay: true, role: (p) => (p('@') === 0 ? undefined : p('@') * k > 0 ? 'კათოდი' : 'ანოდი'),
@@ -25,6 +26,7 @@ const plate = (k: 1 | -1): LabPart => ({
 });
 
 export const labParts: Partial<Record<LabDef, Record<string, LabPart>>> = {
+  ...moreParts,
   accu: {
     cell: { name: 'ტყვიის აკუმულატორი', home: [-9.6, -0.6], half: [5.7, 4.5], about: 'გამჭვირვალე ჭურჭელში გოგირდმჟავას ხსნარია. მასში ორი სახის ფირფიტა დგას: ტყვიისა და ტყვიის ოქსიდისა. დამუხტვისას ოქსიდი მუქდება, განმუხტვისას კი ორივე ფირფიტა ტყვიის სულფატით იფარება.', record: true, reads: from('accu', 'ძაბვა', 'დამუხტულობა', 'მიღებული', 'დაბრუნებული', 'ენერგიის მ.ქ.კ.') },
     psu: { name: 'დამტენი', home: [15.2, -2.6], half: [4.3, 3.9], about: 'დამტენი არჩეულ დენს ინარჩუნებს, სანამ ელემენტი სავსე არ გახდება. დენი აკუმულატორში იმ მიმართულებით გადის, რომელიც მისი განმუხტვის დენის საპირისპიროა.', params: ['i'], reads: from('accu', 'დენი', 'ცდა'), touch: { knob: { name: 'დამუხტვის დენის სახელური', param: 'i' } } },
@@ -79,4 +81,4 @@ export const labParts: Partial<Record<LabDef, Record<string, LabPart>>> = {
 /** სადენის ბარათი. */
 const cable = (def: LabDef, k: string): LabPart | undefined => { const d = kits[def], [a, b] = k.slice(2).split('|'), x = d?.terms[a], y = d?.terms[b]; return x && y && { name: 'სადენი', about: `ამ სადენით ერთმანეთთან შეერთებულია „${x.name}“ და „${y.name}“. სადენის გამოსაძრობად მისი ბოლო კლემას მოაშორეთ.` }; };
 /** რომელი ნაწილია მონიშნული: თუ არჩეული არ არის, პირველი. */
-export const partOf = (def: LabDef, id?: string): [string, LabPart] | undefined => { const all = labParts[def]; if (!all) return undefined; if (id?.startsWith('w:')) { const c = cable(def, id); if (c) return [id, c]; } const k = id && all[id] ? id : Object.keys(all)[0]; return [k, all[k]]; };
+export const partOf = (def: LabDef, id?: string): [string, LabPart] | undefined => { const all = labParts[def]; if (!all) return undefined; if (id?.startsWith('w:')) { const c = cable(def, id); if (c) return [id, c]; } const k = id && all[id] ? id : (Object.keys(all).find((x) => all[x].lead) ?? Object.keys(all)[0]); return [k, all[k]]; };
