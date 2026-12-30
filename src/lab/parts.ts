@@ -1,6 +1,7 @@
 import { kits } from './kits';
 import { moreParts } from './parts2';
 import { fieldParts } from './parts3';
+import { matterParts } from './parts4';
 import { rigs, type RigDef, type RigState } from './rigs';
 import type { LabDef } from './types';
 
@@ -13,8 +14,8 @@ export interface LabPart {
   /** ადგილი აწყობილ დანადგარში და დაკავებული მართკუთხედის ნახევარი, სმ. */ home?: [number, number]; half?: [number, number];
   /** რომელ ნაწილში ჯდება. */ seat?: string; /** რამდენზე უნდა აიწიოს, რომ ბუდიდან ამოვიდეს. */ lift?: number; /** ბუდის გარეშე გვერდზე წევს; x: წინ გადმოწვება. */ lay?: boolean | 'x';
   /** ერთ ბუდეში რამდენიმე ნაწილიდან ერთი ჯდება და პარამეტრს ის განსაზღვრავს; rest: ადგილი მაგიდაზე, სანამ ბუდეში სხვა დგას. */ slot?: { param: string; value: number; /** პარამეტრი, როცა ბუდე ცარიელია; მაშინ ნაწილი სავალდებულო არ არის. */ none?: number }; /** მხოლოდ ამ პარამეტრებზეა საჭირო. */ when?: (p: Val) => boolean; rest?: [number, number];
-  /** ნაწილი ბუდეში სრიალებს და ამ ღერძზე მისი ადგილი პარამეტრია. */ slide?: { param: string; axis?: 'x' }; /** მაღალი სადგამია, მის ქვეშ სხვა ხელსაწყო ეტევა. */ high?: boolean; /** ბუდეში წინიდან შედის, სმ. */ front?: number;
-  /** ცალკე ხელში ვერ ავიღებთ: სითხე, იონები. */ ghost?: boolean; /** ხსნარი, რომელიც უნდა ჩაისხას. */ fluid?: boolean; /** ბოთლი: რომელ ჭურჭელში რა ისხმება. */ pour?: { into: string; param: string; value: number }; /** მის გარეშეც მუშაობს. */ spare?: boolean;
+  /** ნაწილი ბუდეში სრიალებს და ამ ღერძზე მისი ადგილი პარამეტრია. */ slide?: { param: string; axis?: 'x'; /** რამდენი სანტიმეტრია პარამეტრის ერთი ერთეული. */ k?: number }; /** მაღალი სადგამია, მის ქვეშ სხვა ხელსაწყო ეტევა. */ high?: boolean; /** ბუდეში წინიდან შედის, სმ. */ front?: number;
+  /** ცალკე ხელში ვერ ავიღებთ: სითხე, იონები. */ ghost?: boolean; /** ხსნარი, რომელიც უნდა ჩაისხას. */ fluid?: boolean; /** ბოთლი: რომელ ჭურჭელში რა ისხმება. */ pour?: { into: string; param: string; value: number; /** ხსნარის ნაცვლად დანადგარის ღილაკი სრულდება. */ act?: number }; /** მის გარეშეც მუშაობს. */ spare?: boolean;
   params?: string[]; acts?: number[]; /** გაზომვის ჩაწერა ამ ნაწილიდან შეიძლება. */ record?: boolean; /** ცდის გახსნისას ეს ნაწილია მონიშნული. */ lead?: boolean; /** ბარათზე ოსცილოგრამა ჩანს. */ plot?: boolean; touch?: Record<string, Touch>;
   reads?: (p: Val, s: RigState) => [string, string][];
 }
@@ -27,7 +28,7 @@ const plate = (k: 1 | -1): LabPart => ({
 });
 
 export const labParts: Partial<Record<LabDef, Record<string, LabPart>>> = {
-  ...moreParts, ...fieldParts,
+  ...moreParts, ...fieldParts, ...matterParts,
   accu: {
     cell: { name: 'ტყვიის აკუმულატორი', home: [-9.6, -0.6], half: [5.7, 4.5], about: 'გამჭვირვალე ჭურჭელში გოგირდმჟავას ხსნარია. მასში ორი სახის ფირფიტა დგას: ტყვიისა და ტყვიის ოქსიდისა. დამუხტვისას ოქსიდი მუქდება, განმუხტვისას კი ორივე ფირფიტა ტყვიის სულფატით იფარება.', record: true, reads: from('accu', 'ძაბვა', 'დამუხტულობა', 'მიღებული', 'დაბრუნებული', 'ენერგიის მ.ქ.კ.') },
     psu: { name: 'დამტენი', home: [15.2, -2.6], half: [4.3, 3.9], about: 'დამტენი არჩეულ დენს ინარჩუნებს, სანამ ელემენტი სავსე არ გახდება. დენი აკუმულატორში იმ მიმართულებით გადის, რომელიც მისი განმუხტვის დენის საპირისპიროა.', params: ['i'], reads: from('accu', 'დენი', 'ცდა'), touch: { knob: { name: 'დამუხტვის დენის სახელური', param: 'i' } } },

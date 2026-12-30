@@ -52,7 +52,7 @@ export class Stage {
   /** წარწერის ადგილი: მთავარი ნაწილის თავზე. */
   crown(): [number, number, number] | undefined { const k = kits[this.def]!.tag, s = this.parts.get(k)!; return this.has(k) ? [s.c.x + s.now.x, 0, s.c.z + s.now.z] : undefined; }
   /** მიუთითებს თუ არა სხივი ამ ნაწილზე. */
-  aimed(id: string, ray: THREE.Ray): boolean { const s = this.parts.get(id); if (!s || !this.has(id)) return false; const b = new THREE.Box3().setFromCenterAndSize(s.c.clone().add(s.outer.position), s.size.clone().max(new THREE.Vector3(...((h) => [h[0] * 2, 0, h[1] * 2])(labParts[this.def]![id].half ?? [0, 0]))).addScalar(1)); b.max.y += 5; return ray.clone().applyMatrix4(this.g.matrixWorld.clone().invert()).intersectsBox(b); }
+  aimed(id: string, ray: THREE.Ray, /** ჩასხმისას ბოთლი ზუსტად ჭურჭელზე უნდა მიიტანონ. */ tight = false): boolean { const s = this.parts.get(id); if (!s || !this.has(id)) return false; const b = new THREE.Box3().setFromCenterAndSize(s.c.clone().add(s.outer.position), s.size.clone().max(new THREE.Vector3(...((h) => [h[0] * 2, 0, h[1] * 2])(labParts[this.def]![id].half ?? [0, 0]))).addScalar(tight ? -1 : 1)); if (!tight) b.max.y += 5; return ray.clone().applyMatrix4(this.g.matrixWorld.clone().invert()).intersectsBox(b); }
   /** ნაწილი მაგიდაზეა. */
   has(id: string) { return !!shift(this.def, this.kit, id); }
   /** კლემა დანადგარის კოორდინატებში და შტეკერის მიმართულება. */

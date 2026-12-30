@@ -322,7 +322,7 @@ export class LabScene {
   /** დანადგარის საკუთარი წერტილის ადგილი მაგიდაზე. */
   worldOf(id: string, x: number, z: number): [number, number] { const p = new THREE.Vector3(x, 0, z), o = this.built.get(id); if (o) o.localToWorld(p); return [p.x, p.z]; }
   /** კურსორი დანადგარის ამ ნაწილზე დგას. */
-  aimed(id: string, part: string, x: number, y: number) { this.aim(x, y); return !!this.stage(id)?.aimed(part, this.ray.ray); }
+  aimed(id: string, part: string, x: number, y: number, tight = false) { this.aim(x, y); return !!this.stage(id)?.aimed(part, this.ray.ray, tight); }
   private aim(x: number, y: number) { const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.camera); }
   inside(x: number, y: number) { return document.elementFromPoint(x, y) === this.canvas; }
   /** წერტილი მოცემულ სიმაღლეზე, სმ. */

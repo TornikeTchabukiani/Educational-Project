@@ -1,6 +1,7 @@
 import { experiments, type Experiment, type View } from './experiments';
 import { dropCharge, dropSpeed } from './devices';
 import { param } from './items';
+import { tidy } from './kit';
 import { measure } from './measure';
 import { advance, launch, PASS, pose, still, type Motion } from './motion';
 import { freePlace, place, relax, settle, solve, spark, type Angles, type Solved } from './physics';
@@ -43,7 +44,7 @@ export class Bench {
   all(def: LabDef) { return this.project.items.filter((q) => q.def === def); }
   /** საგანი; თუ მაგიდაზე აღარ არის, ნაბიჯი ვერ შესრულდება. */
   get(def: LabDef, n = 0) { const q = this.all(def)[n]; if (!q) throw new Error(`${def} მაგიდაზე არ არის`); return q; }
-  change(q: LabItem, c: Partial<LabItem>) { this.items(settle(this.project.items, this.project.items.map((o) => (o.uuid === q.uuid ? { ...o, ...c } : o)), pose(this.motion))); }
+  change(q: LabItem, c: Partial<LabItem>) { this.items(settle(this.project.items, this.project.items.map((o) => (o.uuid === q.uuid ? (c.p ? tidy({ ...o, ...c }, o) : { ...o, ...c }) : o)), pose(this.motion))); }
   set(def: LabDef, c: Partial<LabItem>, n = 0) { this.change(this.get(def, n), c); this.tick(); }
   par(def: LabDef, p: Record<string, number>, n = 0) { const q = this.get(def, n); if (def === 'pipe') { delete this.motion.falls[q.uuid]; this.logged.delete(q.uuid); } this.change(q, { p: { ...q.p, ...p } }); this.tick(); }
   move(def: LabDef, x: number, z: number, n = 0) { this.items(carry(this.project.items, this.get(def, n).uuid, x, z, pose(this.motion))); this.tick(); }

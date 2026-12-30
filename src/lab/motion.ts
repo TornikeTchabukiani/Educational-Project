@@ -1,7 +1,7 @@
 import { closest, fieldAt, forceOn, isInsulator, isMetal, K, local, restAngle, settle, shapes, solve, stepArm, type Angles, type Arm, type Shape } from './physics';
 import { fallTime, floatDrops, newDroplet, type Droplet } from './devices';
 import { flux, magnetics, par, slide, withEarth, type Magnetics } from './magnet';
-import { kits, seated, setupOf, working } from './kit';
+import { kits, seated, setupOf, tidy, working } from './kit';
 import { isRig, paramOf, rigs, type RigState } from './rigs';
 import { SIZE as S, TABLE, type LabItem } from './types';
 
@@ -92,7 +92,7 @@ function magnetism(start: LabItem[], m: Motion, dt: number, held?: string): { it
     for (let i = 1; i <= n && go > 0; i++) { const f = put(r.at + (go * i) / n), e = (-par(c, 'turns', 300) * (f - f0) * r.speed) / (go / n); if (Math.abs(e) > Math.abs(m.coils[c.uuid].peak)) m.coils[c.uuid].peak = e; f0 = f; }
     r.at += r.speed * dt; const at = Math.min(PASS, r.at), [x, z] = local(c, at, 0); items = items.map((q) => (q.uuid === r.id ? { ...q, x, z } : q)); field = undefined; moving = true; if (r.at >= PASS) r.done = true; } }
   for (const q of items) {
-    if (isRig(q.def)) { const r = rigs[q.def], s = (m.rigs[q.uuid] ??= { ...r.init }); if (q.kit && !working(q) && !kits[q.def]?.raw) { Object.assign(s, r.init); continue; } if (r.step(paramOf(r, q), s, dt)) moving = true; continue; }
+    if (isRig(q.def)) { const r = rigs[q.def], s = (m.rigs[q.uuid] ??= { ...r.init }); if (q.kit && !working(q) && !kits[q.def]?.raw) { Object.assign(s, r.init); continue; } const p = paramOf(r, q); if (r.step(p, s, dt)) moving = true; const c = r.settle?.(p, s); if (c) { items = items.map((o) => (o.uuid === q.uuid ? tidy({ ...o, p: { ...o.p, ...c } }, o) : o)); moving = true; } continue; }
     if (q.def === 'compass') {
       const n = (m.needles[q.uuid] ??= { angle: -90, speed: 0 }), [bx, bz] = withEarth(now(), q.x / 100, q.z / 100), b = Math.min(2e-3, Math.hypot(bx, bz)), to = Math.atan2(bz, bx); const k = Math.max(1, Math.ceil(dt / 0.004)), h = dt / k;
       for (let i = 0; i < k; i++) { const off = to - (n.angle * Math.PI) / 180; n.speed = (n.speed + 9e5 * b * Math.sin(off) * h) / (1 + 3.5 * h); n.angle += ((n.speed * h) * 180) / Math.PI; } if (Math.abs(n.speed) > 0.01 || Math.abs(Math.sin(to - (n.angle * Math.PI) / 180)) > 0.01) moving = true;

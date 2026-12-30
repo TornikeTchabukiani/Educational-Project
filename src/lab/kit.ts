@@ -57,6 +57,9 @@ const same = (d: KitDef, links: Link[], wires: [string, string][], flips: [strin
   // მიმდევრობით ჩართული ელემენტი გვერდავლილი არ უნდა იყოს და მის გარეშე წრედი უნდა წყდებოდეს
   return pass.every((o, i) => { const n = nodes([...wires, ...pass.filter((_, k) => k !== i)], flips); return n(o[0]) !== n(o[1]) && t.some((x, k) => t.slice(k + 1).some((y) => (n(x) === n(y)) !== (b(x) === b(y)))); });
 };
+const roots = new WeakMap<Kit, (x: string) => string>();
+/** ეს ორი კლემა სადენით არის დაკავშირებული. */
+export const joined = (q: Pick<LabItem, 'def' | 'kit' | 'p'>, a: string, b: string) => { if (!q.kit) return linksOf(q).some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a)); let n = roots.get(q.kit); if (!n) roots.set(q.kit, (n = nodes(q.kit.wires))); return n(a) === n(b); };
 export interface Setup { /** 1: სწორად არის აწყობილი, −1: პოლარობა შებრუნებულია, 0: წრედი არ არის. */ sign: 1 | -1 | 0; missing: string[]; loose: string[]; dry: boolean; short: boolean; /** სადენი, რომელიც ჯერ აკლია. */ next?: Link; extra: boolean; /** მკაცრი წყვილის პოლუსები შენაცვლებულია. */ turned?: boolean }
 const memo = new WeakMap<Kit, Map<string, Setup>>();
 export function setupOf(q: Pick<LabItem, 'def' | 'kit' | 'p'>): Setup {

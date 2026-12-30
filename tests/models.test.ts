@@ -28,9 +28,9 @@ function touch(a: Piece, b: Piece): boolean {
 function floating(g: THREE.Object3D): string[] { const l = pieces(g), ok = l.map((p) => p.box.min.y < 0.25), todo = l.map((_, i) => i).filter((i) => ok[i]); while (todo.length) { const i = todo.pop()!; l.forEach((p, k) => { if (!ok[k] && touch(l[i], p)) { ok[k] = true; todo.push(k); } }); } return l.filter((_, i) => !ok[i]).map((p) => p.name); }
 
 /** მდგომარეობები, რომლებიც პარამეტრებში არ ჩანს. */
-const states: Partial<Record<LabDef, RigState[]>> = { supercon: [{ place: 0 }, { place: 1 }, { place: 2, y: 0.8, T: 77 }, { place: 2, y: 0.8, T: 77, flip: 1 }], emagnet: [{ n: 0 }, { n: 30 }], hertz: [{ on: 1, t: 1.3 }] };
+const states: Partial<Record<LabDef, RigState[]>> = { supercon: [{}, { place: 2, y: 0.8, T: 77, pour: 1 }, { place: 2, y: 0.8, T: 77, flip: 1 }], emagnet: [{ n: 0 }, { n: 30 }], hertz: [{ on: 1, t: 1.3 }] };
 /** ის, რაც მართლა ჰაერშია: მოლივლივე მაგნიტი და ფორმის დაჭერილი სამაგრები, რომლებიც გულარს მაგნიტური ძალით ეკვრის. */
-const flying = (def: LabDef, s: RigState) => (def === 'supercon' && s.place === 2 ? 1 : def === 'emagnet' && s.n > 5 ? 30 : 0);
+const flying = (def: LabDef, s: RigState) => (def === 'supercon' && s.place === 2 ? 2 : def === 'emagnet' && s.n > 5 ? 30 : 0);
 
 describe('მოდელის ნაწილები ჰაერში არ რჩება', () => {
   it.each(Object.keys(labItems))('%s', (key) => {
