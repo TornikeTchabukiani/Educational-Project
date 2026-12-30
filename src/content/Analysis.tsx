@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { nodeName } from '../engine/build';
 import { Circuit, waveAt } from '../engine/circuit';
 import { rcCharge, rcTimeTo, rlCurrent } from '../engine/reference';
@@ -6,38 +6,17 @@ import { Simulation, solveDC } from '../engine/simulation';
 import { connections } from '../model/connect';
 import { eng, ledColors } from '../model/library';
 import { solveLoops } from './FigPhysics';
-import type { ParamDef, Params, Project } from '../model/types';
-import { Chart, type ChartProps } from '../ui/Chart';
-import { ParamField } from '../ui/Num';
+import type { Params, Project } from '../model/types';
+import { Analysis, FORMULA, P, percent, SIM, steps, type Result } from './AnalysisKit';
+import * as more from './AnalysisMore';
 import { cutoffs, dutySpectrum, lcRead, spreadLine, timerRun } from './AnalysisPro';
 import { circuits } from './circuits';
 import { bounce } from './FigDevice';
 import { bodyR } from './FigStatic';
 
-const SIM = '#0b6b4f', FORMULA = '#d9822b';
 type Elements = Parameters<Circuit['setElements']>[0];
-const P = (key: string, label: string, unit: string, def: number, min: number, max: number): ParamDef => ({ key, label, unit, default: def, min, max, level: 'child' });
-interface Result { chart: ChartProps; rows: [string, string][] }
-
-/** ანალიზი: მკითხველი პარამეტრებს ცვლის, გრაფიკი და ცხრილი კი მაშინვე თავიდან ითვლება. */
-function Analysis({ title, intro, params, compute }: { title: string; intro: string; params: ParamDef[]; compute: (p: Params) => Result }) {
-  const [values, set] = useState<Params>(() => Object.fromEntries(params.map((q) => [q.key, q.default])));
-  const { chart, rows } = useMemo(() => compute(values), [values, compute]);
-  return (
-    <section className="analysis">
-      <h2>{title}</h2><p>{intro}</p>
-      <div className="split">
-        <div>{params.map((q) => <ParamField key={q.key} def={q} value={values[q.key]} set={(v) => set((o) => ({ ...o, [q.key]: v }))} />)}</div>
-        <div><Chart {...chart} /><table><tbody>{rows.map(([a, b]) => <tr key={a}><th>{a}</th><td>{b}</td></tr>)}</tbody></table></div>
-      </div>
-    </section>
-  );
-}
-
-const steps = (from: number, to: number, n: number) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
 const vary = (p: Project, change: Record<string, Params>, control: Record<string, number> = {}): Project => ({ ...p, instruments: [], parts: p.parts.map((q) => ({ ...q, params: { ...q.params, ...change[q.ref] }, control: control[q.ref] ?? q.control })) });
 const worst = (a: number[], b: number[]) => (Math.max(...a.map((v, i) => Math.abs(v - b[i]))) / Math.max(...b.map(Math.abs), 1e-12)) * 100;
-const percent = (v: number) => `${v < 0.01 ? '0.01%-ზე ნაკლები' : `${v.toPrecision(2)}%`}`;
 const power = (v: number) => v.toExponential(2).replace(/e\+?(-?\d+)$/, (_, e: string) => ` · 10${[...e].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d] ?? '⁻').join('')}`);
 const mA = (v: number) => v * 1e3;
 const fieldShape = (p: Params): Result => {
@@ -462,6 +441,8 @@ const shock = (p: Params): Result => {
 export const SafetyAnalysis = () => <Analysis title="ანალიზი: რამდენი დრო აქვს დამცავ მოწყობილობას?" intro="ძაბვა ან დამატებითი წინაღობა შეცვალე. წითელი მრუდი იმ დენს აჩვენებს, რომელიც მოცემულ დროში გულის რიტმს შეიძლება ურევდეს. ეს სტატისტიკური შეფასებაა და უსაფრთხოების გარანტია არ არის." params={[P('u', 'ძაბვა U', 'V', 220, 1, 1000), P('x', 'დამატებითი წინაღობა', 'Ω', 0, 0, 1e7)]} compute={shock} />;
 
 export const analyses: Record<string, (() => ReactElement) | undefined> = {
+  force: more.ForceAnalysis, ferro: more.LoopAnalysis, earthfield: more.EarthAnalysis, motional: more.RailAnalysis, eddy: more.SheetAnalysis, transformer: more.LineAnalysis, motors: more.MotorAnalysis, emwave: more.WaveAnalysis,
+  lamp: more.LampAnalysis, liquids: more.BathAnalysis, plasma: more.PaschenAnalysis, vacuum: more.ValveAnalysis, thermo: more.CoupleAnalysis, piezo: more.PiezoAnalysis,
   points: PointsAnalysis, machines: MachineAnalysis, safety: SafetyAnalysis,
   coulomb: CoulombAnalysis, gauss: GaussAnalysis, work: WorkAnalysis, potential: PotentialAnalysis, kirchhoff: KirchhoffAnalysis, voltage: BatteryAnalysis, current: DriftAnalysis, resistance: WireAnalysis, ohm: OhmAnalysis,
   rheostat: RheostatAnalysis, series: SeriesAnalysis, divider: DividerAnalysis, parallel: ParallelAnalysis, sources: SourcesAnalysis, idealsource: IdealSourceAnalysis, capacitor: PlatesAnalysis, rc: ChargeAnalysis, capjoin: CapjoinAnalysis,
@@ -469,7 +450,7 @@ export const analyses: Record<string, (() => ReactElement) | undefined> = {
   captypes: CapStepAnalysis, contacts: DebounceAnalysis, mosfet: MosAnalysis, pwm: PwmAnalysis, breadboard: BoardAnalysis, battery: PackAnalysis, liion: ChargeCurveAnalysis, psu: RegulatorAnalysis, siggen: DdsAnalysis, multimeter: LoadingAnalysis, oscilloscope: BandwidthAnalysis, reality: SpreadAnalysis, lcmeter: MeterLcAnalysis, spectrum: DutyAnalysis, montecarlo: ChanceAnalysis, timer555: TimerAnalysis, simulator: SteppingAnalysis, spice: SweepAnalysis,
 };
 /** ტესტისთვის: ყველა გამოთვლა საწყისი მნიშვნელობებით. */
-export const computeAll = () => ({ tip: tipField({ f: 1e4, r: 0.005 }), dome: domeRise({ i: 3.5e-7, r: 0.05, l: 5e11 }), shock: shock({ u: 220, x: 0 }), spread: spreadLine({ u: 5, r1: 1000, r2: 1000 }), lcRead: lcRead({ c: 1e-6, r: 0.5 }), duty: dutySpectrum({ u: 5, d: 50 }), cutoffs: cutoffs({ r: 5, c: 10, n: 500 }), timer: timerRun({ r1: 10000, r2: 68000, c: 1e-5 }), gauss: fieldShape({ k: 0, q: 1e-8, l: 1, r: 0.05 }), work: workSum({ q1: 1e-6, q2: 1e-6, a: 0.05, b: 0.3, n: 100 }), phi: phiCurve({ q: 1e-9, r: 0.1 }), kirchhoff: twoSources({ e1: 5, e2: 3, r1: 1000, r2: 1000, r3: 2000 }), coulomb: coulomb({ q1: 1e-6, q2: 1e-6, r: 0.1 }), battery: battery({ q: 2, i: 0.1, u: 3.7 }), drift: drift({ i: 1, s: 1 }), wire: resistance({ m: 1, l: 10, s: 0.5 }), ohm: ohm({ r: 1000 }), led: led({ u: 5, r: 330, color: 0 }), divider: divider({ u: 5, r1: 1000, r2: 2000 }), charge: delay({ u: 5, r: 47000, c: 1e-4 }), night: night({ r2: 10000 }), blink: blink({ c1: 1e-4, c2: 1e-4, r: 10000 }),
+export const computeAll = () => ({ ...more.computeMore(), tip: tipField({ f: 1e4, r: 0.005 }), dome: domeRise({ i: 3.5e-7, r: 0.05, l: 5e11 }), shock: shock({ u: 220, x: 0 }), spread: spreadLine({ u: 5, r1: 1000, r2: 1000 }), lcRead: lcRead({ c: 1e-6, r: 0.5 }), duty: dutySpectrum({ u: 5, d: 50 }), cutoffs: cutoffs({ r: 5, c: 10, n: 500 }), timer: timerRun({ r1: 10000, r2: 68000, c: 1e-5 }), gauss: fieldShape({ k: 0, q: 1e-8, l: 1, r: 0.05 }), work: workSum({ q1: 1e-6, q2: 1e-6, a: 0.05, b: 0.3, n: 100 }), phi: phiCurve({ q: 1e-9, r: 0.1 }), kirchhoff: twoSources({ e1: 5, e2: 3, r1: 1000, r2: 1000, r3: 2000 }), coulomb: coulomb({ q1: 1e-6, q2: 1e-6, r: 0.1 }), battery: battery({ q: 2, i: 0.1, u: 3.7 }), drift: drift({ i: 1, s: 1 }), wire: resistance({ m: 1, l: 10, s: 0.5 }), ohm: ohm({ r: 1000 }), led: led({ u: 5, r: 330, color: 0 }), divider: divider({ u: 5, r1: 1000, r2: 2000 }), charge: delay({ u: 5, r: 47000, c: 1e-4 }), night: night({ r2: 10000 }), blink: blink({ c1: 1e-4, c2: 1e-4, r: 10000 }),
   rheostat: rheostat({ u: 5, r1: 100, rv: 1000 }), series: series({ u: 6, r1: 1000, r2: 2000, r3: 3000 }), parallel: parallel({ u: 5, r1: 1000, r2: 2000 }), sources: sources({ n: 2, m: 1, e: 1.5, ri: 0.2, load: 10 }), ideal: idealSource({ e: 12, ri: 1e4, load: 500 }), pwm: pwmWave({ u: 5, d: 30, f: 1000, r: 1000, c: 1e-6 }), plates: plates({ k: 0, s: 100, d: 1, u: 10 }), rc: rc({ u: 5, r: 47000, c: 1e-4 }), capjoin: capjoin({ u: 6, c1: 1e-4, c2: 2e-4 }),
   field: wireField({ i: 5, r: 2 }), coil: coil({ mu: 1, n: 500, l: 5, d: 1, u: 5, r: 10 }), relay: relayCurve({ v: 5, r: 167 }), ac: acWave({ shape: 0, f: 50, a: 5 }), low: filter({ type: 0, r: 1000, c: 1e-6 }), high: filter({ type: 1, r: 1000, c: 1e-6 }), decibel: decibel({ u1: 1, u2: 10 }), rl: rlGain({ type: 0, r: 1000, l: 1 }), rlHigh: rlGain({ type: 1, r: 1000, l: 1 }), rlc: rlcGain({ r: 200, l: 1, c: 1e-6 }), lc: lcGain({ l: 1, c: 1e-6, r: 700 }), thermistor: thermistor({ r: 10000, r25: 10000, b: 3950 }), photo: photo({ r: 10000 }), diode: diodeCurve({ u: 5, r: 330 }), rectifier: rectifier({ f: 50, a: 10, c: 1e-4, r: 1000 }), transistor: gainCurve({ u: 5, b: 200, r1: 100000, r2: 220 }),
   capStep: capStep({ i: 0.5, t: 1e-5, c: 1e-4, r: 0.5 }), debounce: debounce({ r: 10000, c: 1e-6 }), raw: debounce({ r: 100, c: 1e-9 }), mos: mosTransfer({ g: 2.4, u: 5, r: 220, vt: 2.1, k: 0.15 }), board: boardLoss({ i: 0.5, n: 6, rc: 0.02, l: 0.3 }), packs: packLoad({ i: 0.02 }), liion: liCharge({ q: 2.5, i: 1.25, r: 0.1 }), regulator: regulator({ u: 12, o: 5, i: 1 }), dds: ddsWave({ b: 4, n: 16 }), loading: loading({ u: 2.5, r: 5e5, m: 1e7 }), bandwidth: bandwidth({ f: 1e7, bw: 5e7 }), stepping: stepping({ n: 6, u: 5, r: 1000, c: 1e-6 }), sweep: sweepAc({ r: 1000, c: 1e-6 }) });

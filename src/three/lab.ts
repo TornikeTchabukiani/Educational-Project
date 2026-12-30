@@ -287,7 +287,7 @@ export class LabScene {
     for (let i = 0; i < n; i++) { const x = (rnd() * 2 - 1) * T.w, z = (rnd() * 2 - 1) * T.d, turn = rnd() * 6.28, [bx, bz] = bAt(f, x / 100, z / 100), b = Math.hypot(bx, bz), k = Math.min(1, Math.max(0, (Math.log10(b * 1e6 + 1) - 1) / 1.6)), to = Math.atan2(bz, bx), d = Math.atan2(Math.sin(turn - to), Math.cos(turn - to)), side = Math.abs(d) > Math.PI / 2 ? Math.PI : 0; at.position.set(x, 0.09 + rnd() * 0.05, z); at.rotation.y = -(to + side + Math.atan2(Math.sin(d - side), Math.cos(d - side)) * (1 - k) * 1); at.scale.set(0.45 + 0.75 * k, 1, 0.8 + 0.7 * k); at.updateMatrix(); o.setMatrixAt(i, at.matrix); }
     o.frustumCulled = false; o.raycast = () => {}; return o;
   }
-  /** ეკვიპოტენციალის საფეხური, V: წარწერისთვის. */
+  /** ეკვიპოტენციური წირის საფეხური, V: წარწერისთვის. */
   step(): number | undefined { if (!this.solved || !this.project?.layers.levels) return undefined; const s = levelSet(potentialGrid(this.solved.sources, 2)); return s.length ? s[s.length - 1] / 10 : undefined; }
 
   select(uuid?: string) { this.chosen = uuid; for (const h of this.hull) h.removeFromParent(); (this.hull[0]?.material as THREE.Material | undefined)?.dispose(); const o = uuid ? this.built.get(uuid) : undefined; this.hull = o ? outline(o, this.project?.items.find((q) => q.uuid === uuid)?.def === 'balance' ? 0.13 : isRig(o.userData.def ?? '') ? 0.1 : 0.3) : []; }
@@ -306,21 +306,23 @@ export class LabScene {
   }
   /** წერტილის ადგილი ეკრანზე, კანვასის კუთხიდან პიქსელებში. */
   screen(x: number, y: number, z: number): [number, number] { const v = new THREE.Vector3(x, y, z).project(this.camera); return [((v.x + 1) / 2) * this.host.clientWidth, ((1 - v.y) / 2) * this.host.clientHeight]; }
-  private resize() { const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return; const changed = w / h < this.framed - 0.12 || w / h > this.framed * 1.7; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.shift(); this.camera.updateProjectionMatrix(); if (changed) this.view(this.mode); }
+  private resize() { const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return; const changed = w / h < this.framed - 0.12 || w / h > this.framed * (this.mode === 'top' ? 1.2 : 1.7); this.renderer.setSize(w, h); this.camera.aspect = w / h; this.shift(); this.camera.updateProjectionMatrix(); if (changed) this.view(this.mode); }
   dispose() { this.bot?.dispose(); clearTimeout(this.fieldTimer); this.renderer.setAnimationLoop(null); this.ro.disconnect(); this.controls.dispose(); dispose(this.scene); this.plus.dispose(); this.minus.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); this.canvas.remove(); }
 }
 /** ქაღალდის ნაგლეჯები ერთი თეფშისთვის. */
 function paperMesh(n: number) { const o = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.35, 0.95).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: THREE.DoubleSide }), n); o.castShadow = true; o.frustumCulled = false; const c = ['#ffffff', '#fbe3a4', '#bfe0f7', '#f7c6c0']; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(c[i % 4])); return o; }
 export const labelHeight: Record<LabDef, number> = { ...(Object.fromEntries(Object.entries(rigs).map(([k, r]) => [k, r.tall])) as Record<keyof typeof rigs, number>), cage: S.cageH + 6, magnet: MAG.y + 2, iron: MAG.y + 2, compass: MAG.y + 1.5, hall: MAG.y + 1.5, wire: 24, coil: 27, beam: 25, millikan: 17, pipe: 47, metal: Y0 + 7, pendulum: Y0 + 2.2, bits: TRAY + 2, particle: Y0 + 2, ball: Y0 + 3, plate: Y0 + 7, ebonite: Y0 + 2, glass: Y0 + 2, wool: Y0 + 2.5, silk: Y0 + 2.5, electroscope: Y0 + 2.8, balance: 32.5, sensor: Y0 + 2 };
 
-let cache: Record<string, string> | undefined;
-/** პანელის სურათები იმავე 3D მოდელებიდან მზადდება. */
-export function labThumbnails(): Record<string, string> {
-  if (cache) return cache; const out: Record<string, string> = {};
+const pictures: Record<string, string> = {};
+/** პანელის სურათები იმავე 3D მოდელებიდან მზადდება: თითო სურათი მაშინ, როცა კადრებს შორის დრო რჩება. ასე ლაბორატორია მაშინვე იხსნება. აბრუნებს გამჩერებელს. */
+export function labThumbnails(show: (all: Record<string, string>) => void, first: string): () => void {
+  const left = (Object.keys(labItems) as LabDef[]).filter((d) => !pictures[d]).sort((a, b) => Number(labItems[b].group === first) - Number(labItems[a].group === first)); show({ ...pictures }); if (!left.length) return () => {};
+  let timer = 0, close = () => {};
   try {
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(168, 120); r.toneMapping = THREE.ACESFilmicToneMapping; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1.4, 1, 1000); lights(scene, r);
-    for (const d of Object.keys(labItems) as LabDef[]) { const g = makeItem({ uuid: d, def: d }); g.userData.arrow?.(7, 0.3); g.userData.leaf?.(28, 1); if (g.userData.arm) g.userData.arm.rotation.y = 0.7; g.userData.barrow?.(6, 0.3); g.userData.beam?.({ uuid: '', def: d, x: 0, z: 0, rot: 0, q: 0 }); if (g.userData.needle) g.userData.needle.rotation.y = 0.9; scene.add(g); let extra: THREE.Object3D | undefined; if (d === 'bits') { extra = paperMesh(16); const at = new THREE.Object3D(); newBits({ uuid: '', def: d, x: 0, z: 0, rot: 0, q: 0 }).forEach((k, i) => { at.position.set(k.x, k.y + 0.1, k.z); at.rotation.y = i * 1.7; at.updateMatrix(); (extra as THREE.InstancedMesh).setMatrixAt(i, at.matrix); }); scene.add(extra); } const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length(); cam.position.copy(c).add(new THREE.Vector3(-0.3, 0.5, 1).normalize().multiplyScalar(s * 2.05)); cam.lookAt(c); r.render(scene, cam); out[d] = r.domElement.toDataURL(); g.removeFromParent(); dispose(g); if (extra) { extra.removeFromParent(); dispose(extra); } }
-    r.dispose(); r.forceContextLoss();
+    close = () => { r.dispose(); r.forceContextLoss(); };
+    const draw = (d: LabDef) => { const g = makeItem({ uuid: d, def: d }); g.userData.arrow?.(7, 0.3); g.userData.leaf?.(28, 1); if (g.userData.arm) g.userData.arm.rotation.y = 0.7; g.userData.barrow?.(6, 0.3); g.userData.beam?.({ uuid: '', def: d, x: 0, z: 0, rot: 0, q: 0 }); if (g.userData.needle) g.userData.needle.rotation.y = 0.9; scene.add(g); let extra: THREE.Object3D | undefined; if (d === 'bits') { extra = paperMesh(16); const at = new THREE.Object3D(); newBits({ uuid: '', def: d, x: 0, z: 0, rot: 0, q: 0 }).forEach((k, i) => { at.position.set(k.x, k.y + 0.1, k.z); at.rotation.y = i * 1.7; at.updateMatrix(); (extra as THREE.InstancedMesh).setMatrixAt(i, at.matrix); }); scene.add(extra); } const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length(); cam.position.copy(c).add(new THREE.Vector3(-0.3, 0.5, 1).normalize().multiplyScalar(s * 2.05)); cam.lookAt(c); r.render(scene, cam); pictures[d] = r.domElement.toDataURL(); g.removeFromParent(); dispose(g); if (extra) { extra.removeFromParent(); dispose(extra); } };
+    const next = () => { const d = left.shift(); if (!d) { close(); close = () => {}; return; } try { draw(d); show({ ...pictures }); } catch { /* ამ საგანს პანელში მხოლოდ სახელი ექნება */ } timer = window.setTimeout(next, 30); }; timer = window.setTimeout(next, 60);
   } catch { /* WebGL-ის გარეშე პანელი ტექსტით რჩება */ }
-  return (cache = out);
+  return () => { clearTimeout(timer); close(); close = () => {}; };
 }

@@ -24,7 +24,7 @@ import { student } from '../bot/student';
 import { BotChat } from './BotChat';
 import { Bot, type Mood } from '../three/bot';
 import type { Table } from '../bot/brain';
-import { corner, greetings, hover, Thought, trail, type Seat, type Tone } from './Thought';
+import { corner, greetings, hover, over, Thought, trail, type Seat, type Tone } from './Thought';
 
 const wideOpen = (k: string, v?: boolean) => { try { if (v === undefined) return localStorage.getItem(`gonieri.${k}`); localStorage.setItem(`gonieri.${k}`, v ? '1' : '0'); } catch { /* არ არის აუცილებელი */ } return null; };
 /** რამდენი სანტიმეტრით უნდა დაშორდეს ბარათი საგნის ცენტრს. */
@@ -64,7 +64,8 @@ export function Lab() {
     if (r.kind !== 'millikan' || p.rows.filter((q) => q.kind === 'millikan').length >= 5) setBook(true); lab.edit({ ...p, rows: [...p.rows, r].slice(-200) }, p); }, []);
   useEffect(() => { visit.from = undefined; }, []);
   useEffect(() => {
-    setPics(labThumbnails()); let s: LabScene; try { s = scene.current = new LabScene(host.current!, themes.electromagnetism); s.bot = new Bot(); } catch { setBroken(true); return; }
+    let s: LabScene; try { s = scene.current = new LabScene(host.current!, themes.electromagnetism); s.bot = new Bot(); } catch { setBroken(true); return; }
+    const stop = labThumbnails(setPics, labGroups[0]);
     let shown = 0, cool = 0, framed = false; const spot = { id: '', n: 0 }, memo: Seat = { id: '', n: 0 }, seat: Seat = { id: '', n: 0 }, post: { key: string; at?: [number, number, number] } = { key: '' };
     s.onFrame = (dt) => {
       const m = motion.current, p = lab.get().project, r = advance(p.items, m, dt, dirty.current, drag.current?.k === 'item' && drag.current.moved ? drag.current.id : undefined); cool -= dt;
@@ -100,7 +101,10 @@ export function Lab() {
         const mat = list.find((o) => o.def === 'carpet'); B.visible = !mat; if (mat) { const a = (mat.rot * Math.PI) / 180, x = m.rigs[mat.uuid]?.x ?? rigs.carpet.init.x, X = mat.x + x * Math.cos(a), Z = mat.z + x * Math.sin(a), up = s.screen(X, 9.5, Z), low = s.screen(X, 1, Z); B.x = up[0]; B.size = Math.max(40, Math.hypot(low[0] - up[0], low[1] - up[1]) * 1.15); B.y = up[1] + B.size * 0.12; for (const dx of [-0.45, 0, 0.45]) for (const dy of [-0.5, 0, 0.6, 1]) points.push([B.x + dx * B.size, B.y + dy * B.size, 1.3]); }
         // სანამ მოსწავლე საგანს გადააადგილებს, რობოტი ადგილიდან არ იძვრის და მხოლოდ მაშინ იწევს განზე, როცა ხელს უშლის
         const go = (goal: readonly number[]) => { if (!mat) B.move(goal[0], goal[1], dt, near); }, near: boolean = !!d?.moved && !!hand && Math.hypot(hand[0] - B.x, hand[1] - B.y) < 120, all: typeof points = hand ? [...points, [hand[0], hand[1], 6]] : points, still = held && !near && !Number.isNaN(B.x);
-        if (bubble && F.down && !d && memo.id === id) { if (cloudDots.current) trail(bubble, cloudDots.current, memo, [B.x, B.y - B.size * 0.2], B.size); } else if (bubble) { const goal = hover(bubble, to, [W, H], B.size, all, boxes, memo, id, dt, held); if (!still || Math.hypot(goal[0] - B.x, goal[1] - B.y) > 90) go(goal); if (cloudDots.current) trail(bubble, cloudDots.current, memo, [B.x, B.y - B.size * 0.2], B.size); } else if (!still) { const goal = corner([W, H], B.size, all, boxes, seat); go(goal); }
+        if (bubble && F.down && !d && memo.id === id) { if (cloudDots.current) trail(bubble, cloudDots.current, memo, [B.x, B.y - B.size * 0.2], B.size); } else if (bubble) { const read = id === 'end', goal = hover(bubble, to, [W, H], B.size, all, boxes, memo, id, dt, held, read);
+          // დასკვნის კითხვისას ბარათი საჭირო აღარ არის: თუ ღრუბელი მას ფარავს, ბარათი დროებით იმალება
+          const c = card.current, k = c && !c.dataset.away ? rect(c)[0] : undefined; if (c) { const o = k ? over([memo.x!, memo.y!, bubble.offsetWidth, bubble.offsetHeight], k) : 0; c.toggleAttribute('data-under', read && o > (c.hasAttribute('data-under') ? 300 : 900)); }
+          if (!still || Math.hypot(goal[0] - B.x, goal[1] - B.y) > 90) go(goal); if (cloudDots.current) trail(bubble, cloudDots.current, memo, [B.x, B.y - B.size * 0.2], B.size); } else if (card.current?.removeAttribute('data-under'), !still) { const goal = corner([W, H], B.size, all, boxes, seat); go(goal); }
         const look = d?.k === 'item' ? list.find((o) => o.uuid === d.id) : q; B.gaze = hand ? [hand[0], hand[1]] : F.busy ? undefined : look && id !== 'chat' ? s.screen(look.x, TABLE.y, look.z) : undefined;
         B.mood = F.rest || (!id && now - F.used > 60000) ? 'sleep' : now - F.spark < 1800 ? 'wow' : now < F.joy ? 'joy' : F.busy || id === 'ask' ? 'think' : 'calm' as Mood;
         const btn = botBox.current; if (btn) btn.style.transform = `translate(${(B.x - B.size * 0.5).toFixed(1)}px,${(B.y - B.size * 0.62).toFixed(1)}px)`;
@@ -113,11 +117,11 @@ export function Lab() {
         // იმ ადგილს ვირჩევთ, სადაც ბარათი ყველაზე ნაკლებ საგანს დაფარავს
         const seen = lab.get().project.items.flatMap((o) => { const a = (o.rot * Math.PI) / 180, long = isRod(o) ? [0, -7, -14, -20] : o.def === 'particle' ? [0, 8, 16, 24] : [0]; return long.flatMap((k) => [TABLE.y, 4].map((y) => ({ p: s.screen(o.x + k * Math.cos(a), y, o.z + k * Math.sin(a)), cost: o === q ? 3 : 1 }))); });
         if (q.def === 'sensor' || q.def === 'balance') { const [lx, ly] = s.screen(q.x, labelHeight[q.def], q.z); for (const k of [-80, 0, 80]) seen.push({ p: [lx + k, ly - (s.top ? 36 : 12)], cost: 1 }); }
-        const cost = spots.map(([x, y], n) => n * 0.1 + seen.reduce((a, { p: [px, py], cost: v }) => a + (px > x - 14 && px < x + w + 14 && py > y - 14 && py < y + h + 14 ? v : 0), 0)), best = cost.indexOf(Math.min(...cost)); if (spot.id !== q.uuid || cost[spot.n] > cost[best] + 0.9) { spot.id = q.uuid; spot.n = best; }
+        const cost = spots.map(([x, y], n) => n * 0.1 - (n === 5 && el.clientHeight < 400 ? 1.6 : 0) + seen.reduce((a, { p: [px, py], cost: v }) => a + (px > x - 14 && px < x + w + 14 && py > y - 14 && py < y + h + 14 ? v : 0), 0)), best = cost.indexOf(Math.min(...cost)); if (spot.id !== q.uuid || cost[spot.n] > cost[best] + 0.9) { spot.id = q.uuid; spot.n = best; }
         const [x, y] = spots[spot.n]; c.style.transform = `translate(${Math.round(x)}px,${Math.round(y + el.offsetTop)}px)`; c.style.maxHeight = innerWidth > 720 ? `${el.clientHeight - 24}px` : '';
       }
     };
-    return () => { s.dispose(); scene.current = undefined; };
+    return () => { stop(); s.dispose(); scene.current = undefined; };
   }, [change]);
   const busy = !!project.items.length; useEffect(() => { scene.current?.inset(busy && show && innerWidth > 720 ? 258 : 0); }, [busy, show]);
   useEffect(() => { dirty.current = true; }, [project]);
@@ -215,7 +219,7 @@ export function Lab() {
         <span className="files edit"><span className="grow" data-text={project.title}><textarea className="title" rows={1} aria-label="ცდის სახელი" value={project.title} maxLength={80} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} onChange={(e) => patch({ title: e.target.value.replace(/\s*\n\s*/g, ' ') }, false)} /></span><button onClick={() => { lab.origin(); start(emptyLab()); }}>ახალი</button><button onClick={() => file.current!.click()}>გახსნა</button><button onClick={save} disabled={!project.items.length}>შენახვა</button><input ref={file} type="file" accept=".json" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} /></span>
       </div>
       <div className="palette">
-        {labGroups.map((g) => <section key={g}><h2><button aria-expanded={group === g} onClick={() => setGroup(group === g ? '' : g)}><i aria-hidden="true">{group === g ? '▾' : '▸'}</i>{g}<small>{Object.values(labItems).filter((d) => d.group === g).length}</small></button></h2><div hidden={group !== g}>{Object.values(labItems).filter((d) => d.group === g).map((d) => <button key={d.id} title={d.about} onPointerDown={(e) => { if (e.button === 0) { drag.current = { k: 'new', def: d.id, x: e.clientX, y: e.clientY, moved: false }; (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); } }} onClick={() => { add(d.id); }}>{pics[d.id] && <img src={pics[d.id]} alt="" draggable={false} />}{d.name}</button>)}</div></section>)}
+        {labGroups.map((g) => <section key={g}><h2><button aria-expanded={group === g} onClick={() => setGroup(group === g ? '' : g)}><i aria-hidden="true">{group === g ? '▾' : '▸'}</i>{g}<small>{Object.values(labItems).filter((d) => d.group === g).length}</small></button></h2><div hidden={group !== g}>{Object.values(labItems).filter((d) => d.group === g).map((d) => <button key={d.id} title={d.about} onPointerDown={(e) => { if (e.button === 0) { drag.current = { k: 'new', def: d.id, x: e.clientX, y: e.clientY, moved: false }; (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); } }} onClick={() => { add(d.id); }}>{pics[d.id] ? <img src={pics[d.id]} alt="" draggable={false} /> : <i className="nopic" />}{d.name}</button>)}</div></section>)}
       </div>
       <div className="center">
         <button className="edge l" aria-expanded={tools} aria-label={tools ? 'ხელსაწყოების აკეცვა' : 'ხელსაწყოების გაშლა'} title={tools ? 'ხელსაწყოების აკეცვა' : 'ხელსაწყოების გაშლა'} onClick={() => { setTools(!tools); try { localStorage.setItem('gonieri.tools', tools ? '0' : '1'); } catch { /* მეხსიერება მიუწვდომელია */ } }}>{tools ? '‹' : '›'}</button>

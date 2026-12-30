@@ -277,7 +277,7 @@ export function potentialGrid(list: Source[], step = 1): Grid {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) v[j * nx + i] = fieldAt(list, (i * step - TABLE.w) * CM, (j * step - TABLE.d) * CM)[2];
   return { nx, nz, step, v };
 }
-/** ეკვიპოტენციალის მონაკვეთები, სმ: [x1, z1, x2, z2, …]. */
+/** ეკვიპოტენციური წირის მონაკვეთები, სმ: [x1, z1, x2, z2, …]. */
 export function contour({ nx, nz, step, v }: Grid, level: number): number[] {
   const out: number[] = [], X = (i: number) => i * step - TABLE.w, Z = (j: number) => j * step - TABLE.d;
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -292,7 +292,7 @@ export function levelSet(g: Grid): number[] {
   const all = [...g.v].map(Math.abs).sort((a, b) => a - b), top = all[Math.floor(all.length * 0.95)] || 0; if (top < 20) return [];
   const raw = top / 6, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * p).find((k) => k >= raw)!; return Array.from({ length: 21 }, (_, i) => (i - 10) * step).filter((x) => x !== 0);
 }
-/** ველის წირები მაგიდის სიმაღლეზე: დადებითი მუხტიდან იწყება, უარყოფითთან ან მაგიდის კიდესთან მთავრდება. სმ. */
+/** ძალწირები მაგიდის სიმაღლეზე: დადებითი მუხტიდან იწყება, უარყოფითთან ან მაგიდის კიდესთან მთავრდება. სმ. */
 export function fieldLines(list: Source[], density = 16): [number, number][][] {
   const owners = new Map<string, Source[]>(); for (const s of list) owners.set(s.owner, [...(owners.get(s.owner) ?? []), s]);
   const sums = [...owners.values()].map((g) => ({ g, q: g.reduce((a, s) => a + s.q, 0) })), top = Math.max(...sums.map((o) => Math.abs(o.q)), 0), out: [number, number][][] = [], ended = new Map<string, number>(); if (top < 1e-11) return [];

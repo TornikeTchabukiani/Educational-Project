@@ -50,7 +50,7 @@ async function play(e) {
   const named = (def) => labItems[def].name, single = async () => (await project()).items.length === 1;
   const pick = async (o) => {
     const q = await item(o.def, o.n ?? 0); if (!q) { say(`${o.def} მაგიდაზე აღარ არის`); return; } if ((await single()) && (await card.count())) return; if (picked === q.uuid && (await card.count())) return;
-    for (let i = 0; i < 3; i++) { await close(); const p = await spot(q.x, q.z, high(q)); await clear(p); await pg.mouse.click(...(q.def === 'cage' && !q.lift ? await spot(q.x + 8, q.z, 38) : p)); await sleep(200); if (await card.count()) { picked = q.uuid; return; } } say(`${o.def} ვერ მოინიშნა`);
+    for (let i = 0; i < 3; i++) { await close(); const p = await spot(q.x, q.z, high(q)); await clear(p); await pg.mouse.click(...(q.def === 'cage' && !q.lift ? await spot(q.x + 8, q.z, 38) : p)); await sleep(200); if (await card.count()) { picked = q.uuid; return; } } if (shots) await pg.screenshot({ path: resolve(shots, `${e.id}-pick.png`) }); say(`${o.def} ვერ მოინიშნა`);
   }; let picked = '';
   const button = async (t, exact = true) => { await card.getByRole('button', { name: t, exact }).first().click({ timeout: 45000 }); await sleep(120); };
   const slide = async (name, v) => { await card.locator('label.range', { hasText: name }).first().locator('input').fill(String(v)); await sleep(120); };
@@ -104,7 +104,8 @@ async function play(e) {
     const limit = Date.now() + 15000 + 2500 * bench.ops.reduce((a, o) => a + (o.k === 'wait' ? o.time : 0), 0); while ((await passed()) <= i && Date.now() < limit) await sleep(200);
     if (shots) await pg.screenshot({ path: resolve(shots, `${e.id}-${i + 1}.png`) }); await text();
     if ((await passed()) <= i) { say('ნაბიჯი არ ჩაითვალა'); if (shots) await pg.screenshot({ path: resolve(shots, `${e.id}-${i + 1}-FAIL.png`) }); await pg.getByRole('button', { name: 'გამოტოვება' }).click().catch(() => {}); await sleep(500); }
-    const next = pg.locator('.thought').getByRole('button', { name: i + 1 < e.steps.length ? 'შემდეგი ნაბიჯი' : 'დასკვნა' }); await next.click({ timeout: 6000 }).catch(() => say('ახსნის ღრუბელი არ გამოჩნდა')); await sleep(250);
+    const cover = await pg.evaluate(() => { const t = document.querySelector('.thought')?.getBoundingClientRect(), b = [...document.querySelectorAll('.thought .labrow button')].map((x) => x.getBoundingClientRect()), s = document.querySelector('.stage')?.getBoundingClientRect(); if (!t || !s) return ''; const over = ['.labobj', '.labshow'].map((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r ? Math.max(0, Math.min(t.right, r.right) - Math.max(t.left, r.left)) * Math.max(0, Math.min(t.bottom, r.bottom) - Math.max(t.top, r.top)) : 0; }); return `${over[0] > 1500 && !document.querySelector('.labobj[data-under]') ? 'ღრუბელი ბარათს ფარავს ' + Math.round(over[0]) : ''}${b.some((r) => r.bottom > t.bottom || r.top < t.top) ? ' ღილაკი იმალება' : ''}`; }); if (cover) console.log(`  ~ ${e.id} ${where}: ${cover}`);
+    const next = pg.locator('.thought').getByRole('button', { name: i + 1 < e.steps.length ? 'შემდეგი ნაბიჯი' : 'დასკვნა' }); await next.click({ timeout: 25000 }).catch(() => say('ახსნის ღრუბელი არ გამოჩნდა')); await sleep(250);
   }
   where = 'დასასრული'; if ((await passed()) !== e.steps.length) say('ცდა ბოლომდე ვერ მივიდა'); await text(); if (shots) await pg.screenshot({ path: resolve(shots, `${e.id}-end.png`) });
   await ctx.close(); return issues;

@@ -61,7 +61,7 @@ export function offers(t: Table): Offer[] {
   // ტერმინები იმ ტექსტიდან, რომელსაც მოსწავლე ახლა კითხულობს
   if (e) { const seen = `${e.title} ${e.question} ${e.steps.slice(0, t.passed + 1).map((s, i) => `${s.text} ${i < t.passed ? s.why : ''}`).join(' ')}`; for (const [name] of glossary.filter(([, found]) => found.test(seen)).slice(-3).reverse()) list.push({ ask: what(name) }); }
   else if (tale.length) { const seen = telling(tale).map((s) => s.text).join(' '); for (const [name] of glossary.filter(([, found]) => found.test(seen)).slice(0, 2)) list.push({ ask: what(name) }); }
-  if (!list.length) for (const ask of ['რა არის ელექტრული მუხტი?', 'რატომ იზიდავს მაგნიტი რკინას?', 'რა არის ველის წირი?']) list.push({ ask });
+  if (!list.length) for (const ask of ['რა არის ელექტრული მუხტი?', 'რატომ იზიდავს მაგნიტი რკინას?', 'რა არის ძალწირი?']) list.push({ ask });
   return list.filter((o, i) => list.findIndex((q) => q.ask === o.ask) === i).slice(0, 4);
 }
 

@@ -14,7 +14,7 @@ const WorkshopRoom = () => (
     <path d="M150 228c0-30 26-30 26 8" fill="none" stroke="#c62f2f" strokeWidth="3.5" /><circle cx="198" cy="196" r="25" fill="#ff5a3c" opacity=".25" className="blink" /><path d="M194 208v24M202 208v24" stroke="#8d969b" strokeWidth="2.5" /><path d="M188 210v-13a10 10 0 0 1 20 0v13z" fill="#e2332a" />
   </svg>
 );
-/** ლაბორატორიის ოთახი: დამუხტული ბურთულები ველის წირებით და ხუთკუნჭულა, რომელიც სტუმარს ელოდება. */
+/** ლაბორატორიის ოთახი: დამუხტული ბურთულები ძალწირებით და ხუთკუნჭულა, რომელიც სტუმარს ელოდება. */
 const LabRoom = () => (
   <svg viewBox="0 0 250 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <rect width="250" height="400" fill="#cfe0ef" /><path d="M125 0L10 200H240z" fill="#f3f9ff" opacity=".85" /><rect y="318" width="250" height="82" fill="#8c98a8" />

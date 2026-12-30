@@ -37,22 +37,24 @@ export function Thought({ id, tone, children, small, toggle, box, dots }: Though
 }
 
 type Box = [x: number, y: number, w: number, h: number];
-const over = (a: Box, b: Box) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+export const over = (a: Box, b: Box) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
 type Dot3 = [x: number, y: number, cost: number];
 export interface Seat { id: string; n: number; x?: number; y?: number; wait?: number }
 /**
  * ღრუბელსა და ხუთკუნჭულას ერთად უძებნის ადგილს: რობოტი ღრუბლის გვერდით უნდა იდგეს და არც ერთი არ უნდა
  * ფარავდეს საგანს ან ბარათს. აბრუნებს წერტილს, სადაც რობოტი მივა.
  */
-export function hover(el: HTMLElement, [ax, ay]: [number, number], [W, H]: [number, number], size: number, points: Dot3[], boxes: Box[], memo: Seat, id: string, dt: number, /** საგანი ხელში უჭირავთ: უმიზეზოდ არ უნდა გადავადგილდეთ. */ calm = false): [number, number] {
-  if (el.dataset.room !== String(H)) { el.dataset.room = String(H); el.style.setProperty('--room', `${H - 20}px`); }
+export function hover(el: HTMLElement, [ax, ay]: [number, number], [W, H]: [number, number], size: number, points: Dot3[], boxes: Box[], memo: Seat, id: string, dt: number, /** საგანი ხელში უჭირავთ: უმიზეზოდ არ უნდა გადავადგილდეთ. */ calm = false, /** დასკვნა: მის ქვეშ მოქცეული ბარათი იმალება. */ read = false): [number, number] {
+  if (el.dataset.room !== String(H)) { el.dataset.room = String(H); el.style.setProperty('--room', `${H - 20}px`); /* დაბალ სცენაზე ღრუბელი განიერია, რომ ტექსტი და ღილაკი ერთად ჩაეტიოს */ el.style.setProperty('--wide', H < 400 && W > 760 ? '430px' : '330px'); }
   const w = el.offsetWidth, h = el.offsetHeight, fit = (x: number, y: number): [number, number] => [Math.max(10, Math.min(W - w - 10, x)), Math.max(10, Math.min(H - h - 10, y))], g = 46, r = size * 0.56, side = r + 10;
-  const spots = [fit(ax - w - g, ay - h - g), fit(ax + g, ay - h - g), fit(ax - w / 2, ay - h - g * 1.5), fit(ax - w - g * 1.4, ay - h / 2), fit(ax + g * 1.4, ay - h / 2), fit(ax - w - g, ay + g), fit(ax + g, ay + g), fit(ax - w / 2, ay + g * 1.6), fit(0, 0), fit(size + 22, 0), fit(W, 0), fit(0, H), fit(size + 22, H), fit(W, H), fit(W - w - size - 32, H), fit((W - w) / 2, 0), fit((W - w) / 2, H)];
+  const spots = [fit(ax - w - g, ay - h - g), fit(ax + g, ay - h - g), fit(ax - w / 2, ay - h - g * 1.5), fit(ax - w - g * 1.4, ay - h / 2), fit(ax + g * 1.4, ay - h / 2), fit(ax - w - g, ay + g), fit(ax + g, ay + g), fit(ax - w / 2, ay + g * 1.6), fit(0, 0), fit(size + 22, 0), fit(W, 0), fit(0, H), fit(size + 22, H), fit(W, H), fit(W - w - size - 32, H), fit((W - w) / 2, 0), fit((W - w) / 2, H),
+    // ბარათების გვერდით, რომ მათი ღილაკები არ დაიფაროს
+    ...[...boxes].reverse().flatMap(([x, y, bw, bh]) => [fit(x - w - 12, y), fit(x - w - 12, y + bh - h), fit(x - w - size - 34, y), fit(x + bw - w, y + bh + 12), fit(x + bw + 12, y)])];
   const seats = ([x, y]: [number, number]): [number, number][] => [[x + w + side, y + h * 0.5], [x - side, y + h * 0.5], [x + w + side, y + r + 12], [x - side, y + r + 12], [x + w + side, y + h - r], [x - side, y + h - r], [x + w * 0.5, y + h + side + 4], [x + w * 0.5, y - side - 8], [x + w * 0.8, y + h + side + 4], [x + w * 0.2, y + h + side + 4]];
   const load = (x: number, y: number) => points.reduce((a, [px, py, c]) => a + Math.max(0, 1 - Math.hypot(px - x, py - y) / (r + 30)) * c * 1.5, 0) + boxes.reduce((a, b) => a + (over([x - r, y - r, 2 * r, 2.3 * r], b) / (4 * r * r)) * 9, 0) + (Math.max(0, r + 4 - x, x + r + 4 - W) + Math.max(0, r + 8 - y, y + r * 1.3 - H)) / 8;
   const cost: number[] = [], where: [number, number][] = [];
   spots.forEach(([x, y], n) => {
-    const own = n * 0.05 + Math.hypot(Math.max(x - ax, 0, ax - x - w), Math.max(y - ay, 0, ay - y - h)) / 260 + points.reduce((a, [px, py, c]) => a + (px > x - 8 && px < x + w + 8 && py > y - 8 && py < y + h + 8 ? c : 0), 0) + boxes.reduce((a, b) => a + (over([x, y, w, h], b) / (w * h)) * 9, 0);
+    const own = n * 0.05 + Math.hypot(Math.max(x - ax, 0, ax - x - w), Math.max(y - ay, 0, ay - y - h)) / 260 + points.reduce((a, [px, py, c]) => a + (px > x - 8 && px < x + w + 8 && py > y - 8 && py < y + h + 8 ? c : 0), 0) + boxes.reduce((a, b) => { const o = over([x, y, w, h], b); return a + (o / (w * h)) * (read ? 7 : 34) + (o > 300 ? (read ? 1 : 10) : 0); }, 0);
     seats([x, y]).forEach(([u, v]) => { cost.push(own + load(u, v) + Math.hypot(u - ax, v - ay) / 420); where.push([u, v]); });
   });
   // ახალი ადგილი ძველთან ახლოს უნდა იყოს: რობოტი განზე იწევს და მაგიდას არ გადაუფრენს

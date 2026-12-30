@@ -2,7 +2,7 @@ import type { LabParam } from './items';
 import type { LabItem, Row } from './types';
 
 /* დამოუკიდებელი ხელსაწყოები: თითოეულს თავისი პარამეტრები, მდგომარეობა და ჩვენება აქვს და მაგიდის სხვა საგნებთან არ ურთიერთქმედებს. */
-export type RigDef = 'frame' | 'trafo' | 'emagnet' | 'supercon' | 'loop' | 'hallplate' | 'gas' | 'hertz' | 'reel' | 'lemon' | 'vdg' | 'wims' | 'carpet' | 'domains' | 'rails' | 'brake' | 'stator' | 'earth' | 'lenz' | 'bath' | 'accu' | 'tube' | 'valve' | 'cryo' | 'couple' | 'piezo' | 'filament';
+export type RigDef = 'frame' | 'trafo' | 'emagnet' | 'supercon' | 'loop' | 'hallplate' | 'gas' | 'hertz' | 'reel' | 'lemon' | 'vdg' | 'wims' | 'carpet' | 'domains' | 'rails' | 'brake' | 'stator' | 'earth' | 'lenz' | 'bath' | 'accu' | 'tube' | 'valve' | 'cryo' | 'couple' | 'piezo' | 'filament' | 'scales' | 'pulse' | 'grid' | 'flame';
 export interface RigState { [k: string]: number }
 type P = (key: string) => number;
 export interface Act { text: (p: P, s: RigState) => string; off?: (p: P, s: RigState) => boolean; /** აბრუნებს პარამეტრებს, რომლებიც უნდა შეიცვალოს. */ run: (p: P, s: RigState) => Record<string, number> | void }
@@ -87,7 +87,7 @@ export const salts = [{ name: 'სპილენძის სულფატი
 /** გამოყოფილი ლითონის მასა, g; q კულონებში. */
 export const deposit = (salt: number, q: number) => (salts[salt].M * q) / (salts[salt].z * FARADAY);
 export const BATH = { fast: 60, top: 3600 };
-/** ტყვიის ელემენტი: ტევადობა mAh-ში, შიდა წინაღობა Ω-ში, დატენვის ეფექტიანობა, ნათურის წინაღობა. */
+/** ტყვიის ელემენტი: ტევადობა mAh-ში, შიდა წინაღობა Ω-ში, დამუხტვის ეფექტიანობა, ნათურის წინაღობა. */
 export const ACCU = { cap: 500, r: 0.08, keep: 0.9, lamp: 3.7, fast: 400 };
 export const accuE = (soc: number) => 1.96 + 0.16 * soc - 0.22 * Math.exp(-soc / 0.03);
 /** პაშენის კანონის მუდმივები: A 1/(Pa·m)-ში, B V/(Pa·m)-ში. */
@@ -121,6 +121,22 @@ export const lampR = (T: number) => (LAMP.u / LAMP.i) * (T / LAMP.T) ** 1.2;
 export const lampT = (u: number) => { let a: number = LAMP.cold, b = 5000; for (let i = 0; i < 40; i++) { const T = (a + b) / 2; if ((u * u) / lampR(T) > (LAMP.u * LAMP.i * (T ** 4 - LAMP.cold ** 4)) / LAMP.T ** 4) a = T; else b = T; } return (a + b) / 2; };
 /** რას აჩვენებს ხელსაწყო: ორი კონტაქტით გაზომვისას სადენების წინაღობაც შედის. */
 export const cryoR = (p: P, s: RigState) => sampleR(p('k'), s.T) + (p('w') === 2 ? LEADS : 0);
+/** ამპერის სასწორი: კუთხის შეცვლა მხოლოდ 2 cm სიგრძის ღეროსთვის შეიძლება, უფრო გრძელი პოლუსებს შორის ვერ ტრიალდება. */
+export const tilt = (p: P) => (p('l') === 2 ? p('ang') : 90);
+/** ამპერის ძალა, mN: ველი mT-ში, დენი A-ში, სიგრძე cm-ში, კუთხე გრადუსებში. */
+export const ampereF = (b: number, i: number, l: number, a: number) => (b * i * l * Math.sin((a * Math.PI) / 180)) / 100;
+export const G0 = 9.81;
+/** ორი კოჭა: ურთიერთინდუქციის კოეფიციენტი mH-ში. რკინის გულარი ნაკადს 9-ჯერ ზრდის. */
+export const mutual = (core: number, d: number) => 1.5 * (core ? 9 : 1) * Math.exp(-d / 4);
+/** გალვანომეტრი ბიძგის რეჟიმში: საკუთარი სიხშირე, მილევა და დანაყოფების რაოდენობა 1 mWb-ზე. */
+const GALV = { w: 5, z: 0.35, k: 2.222 }, SWING = Math.exp((-GALV.z * Math.acos(GALV.z)) / Math.sqrt(1 - GALV.z ** 2));
+/** ელექტროგადამცემი ხაზი: 6 V წყარო, n-ჯერ ამწევი და დამწევი იდეალური ტრანსფორმატორები, R წინაღობის ხაზი და 6 V-ის ნათურა. */
+export const gridAt = (n: number, R: number) => { let u = LAMP.u; for (let k = 0; k < 200; k++) { const r = lampR(lampT(u)); u += 0.5 * ((LAMP.u * r) / (r + R / n ** 2) - u); } const T = lampT(u), i = u / lampR(T), line = i / n; return { u, T, i, line, up: LAMP.u * n, load: u * i, lost: line * line * R, part: (100 * line * line * R) / (LAMP.u * i) }; };
+const gridCache = new Map<string, ReturnType<typeof gridAt>>();
+export const gridOf = (p: P) => { const key = `${p('n')}/${p('r')}`; let g = gridCache.get(key); if (!g) gridCache.set(key, (g = gridAt(p('n'), p('r')))); return g; };
+/** დისკოების განმუხტვის დრო, s: ალის გარეშე და ალამდე d სანტიმეტრზე. */
+export const FLAME = { u: 2, dry: 600 };
+export const flameTau = (lit: boolean, d: number) => (lit ? Math.exp(d / 4.5) : FLAME.dry);
 const clock = (t: number) => `${Math.floor(t / 60)} წთ ${n(Math.floor(t % 60), 0)} წმ`;
 
 export const rigs: Record<RigDef, Rig> = {
@@ -135,14 +151,14 @@ export const rigs: Record<RigDef, Rig> = {
   },
   accu: {
     size: 19, tall: 17, look: [7, 22, 60], init: { soc: 0, in: 0, out: 0, wi: 0, wo: 0, u: 1.74, cur: 0, mode: 0, full: 0, dead: 0, t: 0 },
-    params: [pick('mode', 'გადამრთველი', [[0, 'გახსნილი'], [1, 'დამტენზე'], [2, 'ნათურაზე']]), { key: 'i', name: 'დატენვის დენი', unit: ' A', min: 0.2, max: 1, step: 0.2, def: 0.6, digits: 1 }],
+    params: [pick('mode', 'გადამრთველი', [[0, 'გახსნილი'], [1, 'დამტენზე'], [2, 'ნათურაზე']]), { key: 'i', name: 'დამუხტვის დენი', unit: ' A', min: 0.2, max: 1, step: 0.2, def: 0.6, digits: 1 }],
     step: (p, s, dt) => {
       const mode = p('mode'); if (s.mode !== mode) { if (mode === 1 && s.out > 0) Object.assign(s, { in: 0, out: 0, wi: 0, wo: 0 }); s.mode = mode; s.full = 0; s.dead = 0; } let left = Math.min(dt, 0.1) * ACCU.fast, busy = false;
       while (left > 1e-9) { const h = Math.min(4, left), e = accuE(s.soc); left -= h; s.cur = 0; if (mode === 1 && !s.full) { s.cur = p('i'); s.u = e + 0.12 + s.cur * ACCU.r + 0.35 / (1 + Math.exp((0.93 - s.soc) / 0.02)); const q = (s.cur * h) / 3.6; s.in += q; s.wi += q * s.u; s.soc = Math.min(1, s.soc + (q * ACCU.keep) / ACCU.cap); if (s.soc >= 1) s.full = 1; busy = true; } else if (mode === 2 && !s.dead) { s.cur = -e / (ACCU.r + ACCU.lamp); s.u = -s.cur * ACCU.lamp; const q = (-s.cur * h) / 3.6; s.out += q; s.wo += q * s.u; s.soc = Math.max(0, s.soc - q / ACCU.cap); if (s.soc <= 0) s.dead = 1; busy = true; } else { s.u = e; if (mode === 2) s.u = 0; } s.t += h; }
       if (!busy) s.cur = 0; return busy;
     },
     caption: (_, s) => `U = ${n(s.u, 2)} V`,
-    reads: (_, s) => [['ძაბვა', `${n(s.u, 2)} V`], ['დენი', Math.abs(s.cur) < 1e-3 ? 'არ გადის' : `${n(Math.abs(s.cur), 2)} A, ${s.cur > 0 ? 'იტენება' : 'იცლება'}`], ['დამუხტულობა', `${n(s.soc * 100, 0)}%`], ['მიღებული', `${n(s.in, 0)} mAh, ${n(s.wi, 0)} mWh`], ['დაბრუნებული', `${n(s.out, 0)} mAh, ${n(s.wo, 0)} mWh`], ...(s.out > 0 && s.in > 0 && s.dead ? [['ენერგიის მ.ქ.კ.', `${n((100 * s.wo) / s.wi, 0)}%`] as [string, string]] : []), ['ცდა', `${ACCU.fast}-ჯერ აჩქარებულია`]],
+    reads: (_, s) => [['ძაბვა', `${n(s.u, 2)} V`], ['დენი', Math.abs(s.cur) < 1e-3 ? 'არ გადის' : `${n(Math.abs(s.cur), 2)} A, ${s.cur > 0 ? 'იმუხტება' : 'განიმუხტება'}`], ['დამუხტულობა', `${n(s.soc * 100, 0)}%`], ['მიღებული', `${n(s.in, 0)} mAh, ${n(s.wi, 0)} mWh`], ['დაბრუნებული', `${n(s.out, 0)} mAh, ${n(s.wo, 0)} mWh`], ...(s.out > 0 && s.in > 0 && s.dead ? [['ენერგიის მ.ქ.კ.', `${n((100 * s.wo) / s.wi, 0)}%`] as [string, string]] : []), ['ცდა', `${ACCU.fast}-ჯერ აჩქარებულია`]],
     row: (_, s) => (s.dead && s.in > 20 ? { kind: 'accu', values: [Math.round(s.in), Math.round(s.out), Math.round((100 * s.wo) / s.wi)] } : undefined),
   },
   tube: {
@@ -199,6 +215,43 @@ export const rigs: Record<RigDef, Rig> = {
     reads: (p, s) => [['დენი', `${n(s.i * 1000, 0)} mA`], ['წინაღობა', s.part ? '20.0 Ω' : s.burnt ? 'წრედი გაწყვეტილია' : `${n(lampR(s.T), 1)} Ω`], ['სიმძლავრე', `${n(p('u') * s.i, 2)} W`], ...(s.part ? [] : [['ძაფის ტემპერატურა', `${n(s.T, 0)} K`], ['დენი ჩართვის წამს', s.inrush ? `${n(s.inrush, 2)} A` : '–']] as [string, string][])],
     acts: [{ text: () => 'ცივ ნათურაზე 6 V-ის უცებ მიწოდება', off: (p, s) => !!s.burnt || p('part') === 1, run: (_, s) => { Object.assign(s, { T: LAMP.cold, was: 0, inrush: 0 }); return { u: 6 }; } }, { text: () => 'ახალი ნათურის ჩახრახნა', off: (_, s) => !s.burnt, run: (_, s) => { Object.assign(s, { burnt: 0, T: LAMP.cold, i: 0, was: 0, inrush: 0 }); return { u: 0 }; } }],
     row: (p, s) => (p('u') > 0 && !(s.burnt && !s.part) && (s.part || Math.abs(s.T - lampT(p('u'))) < 0.01) ? { kind: 'lampiv', values: [p('u'), Math.round(s.i * 1000), p('part')] } : undefined),
+  },
+  scales: {
+    size: 20, tall: 21, look: [9, 31, 56], init: { g: 0, i: 0 },
+    params: [{ key: 'i', name: 'დენი ღეროში', unit: ' A', min: -5, max: 5, step: 0.5, def: 0, digits: 1, sign: true }, pick('l', 'ღეროს სიგრძე ველში', [2, 4, 6, 8].map((x) => [x, `${x} cm`] as [number, string]), 4), { key: 'ang', name: 'კუთხე ღეროსა და ველს შორის', unit: '°', min: 0, max: 90, step: 15, def: 90, when: (p) => p('l') === 2 }, pick('b', 'მაგნიტი', [[60, '60 mT'], [120, '120 mT']], 120)],
+    step: (p, s, dt) => { const goal = ampereF(p('b'), p('i'), p('l'), tilt(p)) / G0, was = s.g; s.i = p('i'); s.g += (goal - s.g) * (1 - Math.exp(-dt * 9)); if (Math.abs(goal - s.g) < 0.004) s.g = goal; return s.g !== was; },
+    caption: (_, s) => `${s.g > 0.004 ? '+' : ''}${n(s.g, 2)} g`,
+    reads: (p, s) => [['სასწორი', `${s.g > 0.004 ? '+' : ''}${n(s.g, 2)} g`], ['ძალა მაგნიტზე', Math.abs(s.g) < 0.004 ? '0 mN' : `${n(Math.abs(s.g) * G0, 1)} mN, ${s.g > 0 ? 'ქვემოთ' : 'ზემოთ'}`], ['ძალა ღეროზე', Math.abs(s.g) < 0.004 ? '0 mN' : `${n(Math.abs(s.g) * G0, 1)} mN, ${s.g > 0 ? 'ზემოთ' : 'ქვემოთ'}`], ...(p('l') === 2 ? [] : [['კუთხის შეცვლა', 'მხოლოდ 2 cm ღეროთი']] as [string, string][])],
+    row: (p, s) => (p('i') !== 0 && Math.abs(s.g - ampereF(p('b'), p('i'), p('l'), tilt(p)) / G0) < 1e-9 ? { kind: 'ampere', values: [p('i'), Number((Math.round(s.g * 100) / 100 * G0).toFixed(1)), (p('b') * 100 + tilt(p)) * 10 + p('l')] } : undefined),
+  },
+  pulse: {
+    size: 26, tall: 18, look: [7, 20, 78], init: { psi: 0, a: 0, w: 0, on: 0, peak: 0, ev: 0, dir: 0, i: 0, code: 0, still: 9, moved: 0, count: 0 },
+    params: [{ key: 'i', name: 'პირველი კოჭის დენი', unit: ' A', min: 0.5, max: 1.5, step: 0.25, def: 1, digits: 2 }, pick('core', 'გულარი', [[0, 'ჰაერი'], [1, 'რკინა']], 1), { key: 'd', name: 'მანძილი კოჭებს შორის', unit: ' cm', min: 0, max: 8, step: 2, def: 0 }],
+    step: (p, s, dt) => {
+      const psi = s.on ? mutual(p('core'), p('d')) * p('i') : 0, kick = psi - s.psi; if (Math.abs(kick) > 1e-9) { const sw = s.ev === 2 || s.ev === -2; if (sw) { s.ev /= 2; s.i = p('i'); s.code = p('core') * 100 + p('d'); s.count++; } else { s.ev = 0; s.moved++; } if (sw || s.still > 0.3) { s.peak = 0; s.dir = Math.sign(kick); } s.psi = psi; s.w += (kick * GALV.k * GALV.w) / SWING; s.still = 0; }
+      const was = s.a; let left = Math.min(dt, 0.1); while (left > 1e-9) { const h = Math.min(0.002, left); left -= h; s.w -= (GALV.w ** 2 * s.a + 2 * GALV.z * GALV.w * s.w) * h; s.a += s.w * h; if (s.a * s.dir > s.peak * s.dir) s.peak = s.a; } if (Math.abs(s.a) < 0.06 && Math.abs(s.w) < 0.3) { s.a = s.w = 0; s.still += dt; return s.still < 1.5 || was !== 0; } return true;
+    },
+    caption: (_, s) => `${n(s.a, 0)} დანაყოფი`,
+    reads: (p, s) => [['პირველი კოჭის დენი', s.on ? `${n(p('i'), 2)} A` : 'გამორთულია'], ['გალვანომეტრი ახლა', `${n(s.a, 0)} დანაყოფი`], ['უდიდესი გადახრა', s.peak ? `${n(s.peak, 1)} დანაყოფი` : '–'], ['მეორე კოჭის დენი', s.still > 0 ? 'არ გადის' : 'მოკლე ბიძგია']],
+    acts: [{ text: (_, s) => (s.on ? 'დენის გამორთვა' : 'დენის ჩართვა'), run: (_, s) => { s.on = s.on ? 0 : 1; s.ev = s.on ? 2 : -2; } }],
+    row: (_, s) => (Math.abs(s.ev) === 1 && s.still > 0 && s.peak ? { kind: 'pulse', values: [s.i, Number(Math.abs(s.peak).toFixed(1)), s.code] } : undefined),
+  },
+  grid: {
+    size: 27, tall: 19, look: [8, 20, 82], init: { T: 295 },
+    params: [pick('n', 'როგორ გადავცემთ ენერგიას', [[1, 'პირდაპირ, 6 V'], [2, 'ტრანსფორმატორებით, 12 V'], [5, 'ტრანსფორმატორებით, 30 V']], 1), pick('r', 'ხაზის წინაღობა', [5, 10, 20].map((x) => [x, `${x} Ω`] as [number, string]), 20)],
+    step: (p, s, dt) => { const goal = gridOf(p).T, was = s.T; s.T += (goal - s.T) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - s.T) < 6) s.T = goal; return s.T !== was; },
+    caption: (p) => `ხაზში იკარგება ${n(gridOf(p).part, 0)}%`,
+    reads: (p) => { const g = gridOf(p); return [['ძაბვა ხაზის დასაწყისში', `${g.up} V`], ['დენი ხაზში', `${n(g.line * 1000, 0)} mA`], ['ხაზში დაკარგული სიმძლავრე', `${n(g.lost, 2)} W`], ['ძაბვა ნათურაზე', `${n(g.u, 2)} V`], ['ნათურის სიმძლავრე', `${n(g.load, 2)} W`], ['დაკარგული ნაწილი', `${n(g.part, 1)}%`]]; },
+    row: (p, s) => { const g = gridOf(p); return s.T === g.T ? { kind: 'grid', values: [g.up, Number(g.part.toFixed(1)), p('r')] } : undefined; },
+  },
+  flame: {
+    size: 22, tall: 19, look: [9, 15, 62], init: { u: 0, lit: 0, t: 0, half: 0, at: 0, mix: 0, d: 0, was: 0, dry: 0, burnt: 0, time: 0 },
+    params: [{ key: 'd', name: 'სანთლის დაშორება დისკოებიდან', unit: ' cm', min: 0, max: 12, step: 4, def: 0 }],
+    step: (p, s, dt) => { if (s.d !== p('d') || s.was !== s.lit) { if (s.u > 0 && s.t > 0) s.mix = 1; s.d = p('d'); s.was = s.lit; } s.time += dt; const h = Math.min(dt, 0.1); if (s.u > 0) { const from = s.u, tau = flameTau(!!s.lit, s.d); s.u *= Math.exp(-h / tau); if (!s.half && s.u <= FLAME.u / 2) { s.half = s.t + tau * Math.log(from / (FLAME.u / 2)); s.at = s.d; } s.t += h; if (!s.lit && !s.mix) s.dry = s.u > 0.9 * FLAME.u ? s.t : 0; if (s.u < 0.004) s.u = 0; return true; } return !!s.lit; },
+    caption: (_, s) => `U = ${n(s.u, 2)} kV`,
+    reads: (_, s) => [['ძაბვა დისკოებს შორის', `${n(s.u, 2)} kV`], ['დრო დამუხტვის შემდეგ', s.t ? `${n(s.t, 1)} s` : '–'], ['ძაბვა განახევრდა', s.half && !s.mix ? `${n(s.half, 1)} s-ში` : '–'], ['ჰაერი დისკოებს შორის', s.lit ? 'იონებს შეიცავს და ატარებს' : 'იზოლატორია']],
+    acts: [{ text: () => 'დისკოების დამუხტვა 2 kV-მდე', run: (p, s) => { Object.assign(s, { u: FLAME.u, t: 0, half: 0, mix: 0, dry: 0, d: p('d'), was: s.lit }); } }, { text: (_, s) => (s.lit ? 'სანთლის ჩაქრობა' : 'სანთლის ანთება'), run: (_, s) => { s.lit = s.lit ? 0 : 1; if (s.lit) s.burnt = 1; } }],
+    row: (_, s) => (s.half && !s.mix ? { kind: 'flame', values: [s.at, Number(s.half.toFixed(2)), 0] } : undefined),
   },
   domains: {
     size: 17, tall: 25, look: [4, 14, 60], init: { m: 0, seen: 0, core: 0, clicks: 0 },
@@ -266,7 +319,7 @@ export const rigs: Record<RigDef, Rig> = {
       s.i = peak; if (!s.go && s.d <= LENZ.near) s.near = Math.max(s.near, s.phi); return !!s.go || Math.abs(s.w) > 0.002;
     },
     caption: (p, s) => (p('ring') ? 'რგოლი გაჭრილია' : Math.abs(s.i) < 0.05 ? 'დენი არ არის' : 'რგოლში დენი გადის'),
-    reads: (p, s) => [['მაგნიტი', s.go > 0 ? 'უახლოვდება' : s.go < 0 ? 'შორდება' : s.d < 5 ? 'რგოლთანაა' : 'შორსაა'], ['რგოლის გადახრა', `${n((s.phi * 180) / Math.PI, 0)}°`], ['ინდუქციური დენი', p('ring') ? 'წრედი გაწყვეტილია' : Math.abs(s.i) < 0.05 ? 'არ გადის' : s.i > 0 ? 'საათის ისრის საპირისპიროდ' : 'საათის ისრის მიმართულებით']],
+    reads: (p, s) => [['მაგნიტი', s.go > 0 ? 'უახლოვდება' : s.go < 0 ? 'შორდება' : s.d < 5 ? 'რგოლთანაა' : 'შორსაა'], ['რგოლის გადახრა', `${n((s.phi * 180) / Math.PI, 0)}°`], ['აღძრული დენი', p('ring') ? 'წრედი გაწყვეტილია' : Math.abs(s.i) < 0.05 ? 'არ გადის' : s.i > 0 ? 'საათის ისრის საპირისპიროდ' : 'საათის ისრის მიმართულებით']],
     acts: [{ text: (_, s) => (s.d > (LENZ.far + LENZ.near) / 2 ? 'მაგნიტის მიახლოება' : 'მაგნიტის დაშორება'), off: (_, s) => !!s.go, run: (_, s) => { s.go = s.d > (LENZ.far + LENZ.near) / 2 ? 1 : -1; s.back = 0; s.near = 0; } }, { text: () => 'საწყისი მდებარეობა', off: (_, s) => !!s.go, run: (_, s) => { Object.assign(s, { d: LENZ.far, phi: 0, w: 0, near: 0, back: 0 }); } }],
   },
   vdg: {

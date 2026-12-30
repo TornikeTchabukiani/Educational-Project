@@ -15,7 +15,7 @@ export const tesla = (b: number) => (b >= 1e-3 ? `${(b * 1000).toFixed(1)} mT` :
 export const speedText = (v: number) => { if (v < 1) return '0'; const p = Math.floor(Math.log10(v)); return `${(v / 10 ** p).toFixed(1)}·10${[...String(p)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('')} m/s`; };
 export const plain = (v: number, d: number) => { const s = v.toFixed(d); return +s === 0 ? s.replace('-', '') : s.replace('-', '−'); };
 export type Flag = 'signs' | 'forces' | 'lines' | 'levels' | 'map' | 'blines' | 'filings';
-export const layerNames: [Flag, string][] = [['signs', 'მუხტები'], ['forces', 'ძალები'], ['lines', 'ველის წირები'], ['levels', 'ეკვიპოტენციალები'], ['map', 'პოტენციალის ფერი'], ['blines', 'მაგნიტური ველის წირები'], ['filings', 'რკინის ნაქლიბი']];
+export const layerNames: [Flag, string][] = [['signs', 'მუხტები'], ['forces', 'ძალები'], ['lines', 'ძალწირები'], ['levels', 'ეკვიპოტენციური წირები'], ['map', 'პოტენციალის ფერი'], ['blines', 'მაგნიტური ძალწირები'], ['filings', 'რკინის ნაქლიბი']];
 export const MAGNETIC = new Set<Flag>(['blines', 'filings']);
 export const FORCED = new Set<LabDef>(['ball', 'pendulum', 'metal', 'plate', 'ebonite', 'glass', 'wool', 'silk', 'electroscope', 'cage']);
 export const PUSHED = new Set<LabDef>(['magnet', 'iron', 'wire']);

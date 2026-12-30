@@ -12,7 +12,7 @@ export const isMagnetic = (q: LabItem) => ['magnet', 'iron', 'wire', 'coil', 'co
 
 /** მაგნიტური პოლუსი (g), დენიანი სადენი (i) ან რკინაში აღძრული დიპოლი (mx, mz). ადგილი მეტრებშია. */
 export interface MSource { owner: string; x: number; z: number; g?: number; i?: number; mx?: number; mz?: number }
-/** სხეული, რომლის შიგნითაც დამაგნიტება ველს ემატება: ასე ველის წირი ჩაკეტილი რჩება. */
+/** სხეული, რომლის შიგნითაც დამაგნიტება ველს ემატება: ასე ძალწირი ჩაკეტილი რჩება. */
 interface Body { q: LabItem; half: number; wide: number; m: number }
 export interface Magnetics { list: MSource[]; bodies: Body[] }
 export const coilOn = (q: LabItem) => q.def === 'coil' && !!q.p?.mode;
@@ -35,7 +35,7 @@ export function bAt({ list, bodies }: Magnetics, x: number, z: number, skip?: st
   for (const s of list) {
     if (s.owner === skip) continue; const dx = x - s.x, dz = z - s.z, d2 = Math.max(dx * dx + dz * dz, s.i !== undefined ? 9e-6 : 3.6e-5), d = Math.sqrt(d2);
     if (s.g !== undefined) { const k = (1e-7 * s.g) / (d2 * d); bx += k * dx; bz += k * dz; }
-    // დენი ზემოთაა მიმართული: ველის წირები მის გარშემო წრეებია
+    // დენი ზემოთაა მიმართული: ძალწირები მის გარშემო წრეებია
     else if (s.i !== undefined) { const k = (2e-7 * s.i) / d2; bx += k * dz; bz -= k * dx; }
     else { const e2 = Math.max(d2, (MAG.iron * CM) ** 2), e = Math.sqrt(e2), dot = (s.mx! * dx + s.mz! * dz) / e2, k = 1e-7 / (e2 * e); bx += k * (3 * dot * dx - s.mx!); bz += k * (3 * dot * dz - s.mz!); }
   }
@@ -92,7 +92,7 @@ export function flux(f: Magnetics, coil: LabItem): number {
   return sum / turns.length;
 }
 
-/* ---------- ველის წირები ---------- */
+/* ---------- ძალწირები ---------- */
 export function bLines(f: Magnetics, items: LabItem[], density: number, limit: [number, number]): [number, number][][] {
   const out: [number, number][][] = [], go = (x: number, z: number, own: string, closed: boolean) => {
     const line: [number, number][] = [[x, z]]; for (let i = 0; i < 1400; i++) {
