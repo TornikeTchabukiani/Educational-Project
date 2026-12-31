@@ -40,6 +40,15 @@ function avr(): Plugin {
   };
 }
 
+/** ბლოკებით პროგრამირების რედაქტორი (Blockly): blocks.js მხოლოდ ბლოკების გახსნისას იტვირთება. */
+function blocks(): Plugin {
+  const make = async () => { const out = await build({ configFile: false, logLevel: 'error', build: { write: false, minify: true, lib: { entry: fileURLToPath(new URL('./src/blocks/mount.ts', import.meta.url)), formats: ['iife'], name: 'gonieriBlocks' } } }); return ((Array.isArray(out) ? out[0] : out) as { output: { code: string }[] }).output[0].code.replace(/^var gonieriBlocks=/, 'window.gonieriBlocks='); };
+  return {
+    name: 'blocks', async generateBundle() { this.emitFile({ type: 'asset', fileName: 'blocks.js', source: await make() }); },
+    configureServer(server) { server.middlewares.use('/blocks.js', async (_, res) => { res.setHeader('Content-Type', 'text/javascript'); res.end(await make()); }); },
+  };
+}
+
 /** საიტის ყველა ტექსტი თავისი მისამართით კოდში: texts.js მხოლოდ რედაქტირებისას იტვირთება. */
 function texts(): Plugin {
   const load = (d: string) => Object.fromEntries((readdirSync(new URL(`./${d}`, import.meta.url), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => `${d}/${f.replaceAll('\\', '/')}`).sort().map((f) => [f, readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')]));
@@ -52,4 +61,4 @@ function texts(): Plugin {
 }
 
 // ერთი ფაილი, რომელიც სერვერის გარეშე, ორმაგი დაჭერით იხსნება
-export default defineConfig({ plugins: [react(), viteSingleFile(), ngspice(), avr(), texts()], worker: { format: 'iife' }, build: { chunkSizeWarningLimit: 60000 } });
+export default defineConfig({ plugins: [react(), viteSingleFile(), ngspice(), avr(), blocks(), texts()], worker: { format: 'iife' }, build: { chunkSizeWarningLimit: 60000 } });

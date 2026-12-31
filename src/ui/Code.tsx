@@ -4,7 +4,10 @@ import type { Problem } from '../code/explain';
 import { fresh, starter } from '../code/program';
 import { samples } from '../code/samples';
 import type { SerialLog } from '../code/serial';
-import type { Lang, Part, PlotLabels, Program } from '../model/types';
+import type { Lang, Level, Part, PlotLabels, Program } from '../model/types';
+import type { Lines } from '../blocks/mount';
+import { blockSamples, emptyBlocks } from '../blocks/samples';
+import { BlockEditor } from './BlockEditor';
 import { CodeEditor } from './CodeEditor';
 import { PopButton, Popped, type Place } from './Pane';
 import { SerialPlot } from './SerialPlot';
@@ -37,32 +40,53 @@ function Serial({ log, version, running, usb, labels, setLabels, onSend, refresh
   </section>;
 }
 
-interface Props { parts: Part[]; id: string; pick(id: string): void; running: boolean; build: Build; log: SerialLog; onProgram(p: Program | undefined): void; onLabels(l: PlotLabels): void; onUpload(): void; onSend(text: string): void; onClose(): void; place: Place; setPlace(p: Place): void }
+type Mode = 'blocks' | 'split' | 'code';
+interface Props { level: Level; parts: Part[]; id: string; pick(id: string): void; running: boolean; build: Build; log: SerialLog; onProgram(p: Program | undefined): void; onLabels(l: PlotLabels): void; onUpload(): void; onSend(text: string): void; onClose(): void; place: Place; setPlace(p: Place): void }
 /** მიკროკონტროლერის პროგრამა: რედაქტორი, შეცდომები და სერიული კავშირი. კოდიც და სერიული კავშირიც ცალკე ფანჯარაში გადის. */
-export function CodePanel({ parts, id, pick, running, build, log, onProgram, onLabels, onUpload, onSend, onClose, place, setPlace }: Props) {
+export function CodePanel({ level, parts, id, pick, running, build, log, onProgram, onLabels, onUpload, onSend, onClose, place, setPlace }: Props) {
   const part = parts.find((q) => q.uuid === id) ?? parts[0], program = part.program ?? { lang: 'ino' as const, code: starter.ino }, [menu, setMenu] = useState(false), [go, setGo] = useState<{ line: number; col: number }>(), [away, setAway] = useState<Place>('dock'), [version, setVersion] = useState(0), refresh = () => setVersion((v) => v + 1);
-  const kept = useRef<Partial<Record<string, string>>>({}), ready = part.program ? fresh(part.program) : false, problems = useMemo(() => build.problems ?? [], [build.problems]), see = (p?: Problem) => { if (p?.line) setGo({ line: p.line, col: p.col ?? 1 }); };
+  const kept = useRef<Partial<Record<string, Program>>>({}), ready = part.program ? fresh(part.program) : false, problems = useMemo(() => build.problems ?? [], [build.problems]), see = (p?: Problem) => { if (p?.line) setGo({ line: p.line, col: p.col ?? 1 }); };
   // შეცდომის შემდეგ რედაქტორი იმ ადგილს აჩვენებს, სადაც ის იპოვეს
   useEffect(() => see(problems[0]), [problems]);
+  // რეჟიმს მოსწავლე ირჩევს. სანამ აირჩევს, საწყის დონეზე ახალი პროგრამა ბლოკებით იწყება, დანარჩენზე კი კოდით
+  const [chosen, setChosen] = useState<Record<string, Mode>>({}), [asked, setAsked] = useState<Mode>(), [lines, setLines] = useState<Lines>(), [drawnCode, setDrawnCode] = useState('');
+  const byBlocks = part.program ? !!program.blocks && !program.own : true, first: Mode = part.program ? (byBlocks ? 'split' : 'code') : level === 'child' ? 'split' : 'code', mode = byBlocks ? chosen[part.uuid] ?? first : 'code', drawn = mode !== 'code', shown = drawn && !part.program ? drawnCode : program.code;
+  const setMode = (m: Mode) => { setAsked(undefined); setChosen({ ...chosen, [part.uuid]: m }); }, enter = (m: Mode) => { onProgram({ lang: 'ino', code: program.code, blocks: program.blocks ?? emptyBlocks }); setMode(m); };
+  // ხელით დაწერილი კოდი ბლოკებად ვერ იქცევა, ამიტომ ბლოკებზე გადასვლამდე თანხმობა საჭიროა
+  const show = (m: Mode) => { if (m === 'code' || byBlocks) { if (m === 'code' && drawn && !part.program) onProgram({ lang: 'ino', code: drawnCode || starter.ino, ...(drawnCode ? { blocks: emptyBlocks } : {}) }); setMode(m); } else setAsked(m); };
+  // ბლოკების გახსნა პროგრამას ჯერ არ ცვლის: Nano-ში ისევ ის წერია, რაც მანამდე
+  const born = useRef(''), fromBlocks = (blocks: object, code: string, opened: boolean) => {
+    setDrawnCode(code); if (opened) born.current = code; const same = part.program && code === program.code;
+    if (opened ? !part.program || same : !part.program && code === born.current) return;
+    // გადაადგილებული ბლოკი კოდს არ ცვლის, ამიტომ თარგმნილი პროგრამაც ძალაში რჩება
+    onProgram(same ? { ...program, blocks } : { lang: 'ino', code, blocks });
+  };
+  const send = () => { if (drawn && !part.program) onProgram({ lang: 'ino', code: drawnCode, blocks: emptyBlocks }); onUpload(); };
   // მეორე ენაზე გადასვლისას პირველი ენის კოდი არ იკარგება
-  const turn = (lang: Lang) => { if (lang === program.lang) return; kept.current[`${part.uuid}${program.lang}`] = program.code; onProgram({ lang, code: kept.current[`${part.uuid}${lang}`] ?? starter[lang] }); };
+  const turn = (lang: Lang) => { if (lang === program.lang) return; kept.current[`${part.uuid}${program.lang}`] = program; onProgram(kept.current[`${part.uuid}${lang}`] ?? { lang, code: starter[lang], ...(program.blocks ? { blocks: program.blocks, own: true } : {}) }); };
   const serial = (pop?: ReactNode) => <Serial key={part.uuid} log={log} version={log.lines.length + log.end + version} running={running} usb={part.control !== 0} labels={part.plot ?? {}} setLabels={onLabels} onSend={onSend} refresh={refresh} pop={pop} />;
   const body = <>
     <div className="codehead">
       {parts.length > 1 ? <span className="segmented" role="group" aria-label="დაფა">{parts.map((q) => <button key={q.uuid} aria-pressed={q === part} onClick={() => pick(q.uuid)}>{q.ref}</button>)}</span> : <h2>{part.ref}{place !== 'dock' && <small> Nano</small>}</h2>}
-      <span className="segmented" role="group" aria-label="ენა"><button aria-pressed={program.lang === 'ino'} onClick={() => turn('ino')}>Arduino</button><button aria-pressed={program.lang === 'c'} onClick={() => turn('c')}>სუფთა C</button></span>
-      <span className="samples"><button aria-expanded={menu} onClick={() => setMenu(!menu)}>ნიმუშები ▾</button>{menu && <div className="menu" role="menu">{samples[program.lang].map((s) => <button key={s.name} role="menuitem" onClick={() => { onProgram({ lang: program.lang, code: s.code }); setMenu(false); }}><b>{s.name}</b></button>)}</div>}</span>
+      <span className="segmented" role="group" aria-label="როგორ იწერება პროგრამა">{([['blocks', 'ბლოკები'], ['split', 'ბლოკები + კოდი'], ['code', 'კოდი']] as const).map(([k, n]) => <button key={k} aria-pressed={mode === k} onClick={() => show(k)}>{n}</button>)}</span>
+      {!drawn && <i className="brk" />}{!drawn && <span className="segmented" role="group" aria-label="ენა"><button aria-pressed={program.lang === 'ino'} onClick={() => turn('ino')}>Arduino</button><button aria-pressed={program.lang === 'c'} onClick={() => turn('c')}>სუფთა C</button></span>}
+      <span className="samples"><button aria-expanded={menu} onClick={() => setMenu(!menu)}>ნიმუშები ▾</button>{menu && <div className="menu" role="menu">{drawn ? blockSamples.map((s) => <button key={s.name} role="menuitem" onClick={() => { onProgram({ lang: 'ino', code: shown, blocks: structuredClone(s.blocks) }); setMenu(false); }}><b>{s.name}</b></button>) : samples[program.lang].map((s) => <button key={s.name} role="menuitem" onClick={() => { onProgram({ lang: program.lang, code: s.code }); setMenu(false); }}><b>{s.name}</b></button>)}</div>}</span>
       {place === 'dock' && <span className="ends"><PopButton title="კოდის გატანა მოძრავ ფანჯარაში" onClick={() => setPlace('float')} /><button className="x" aria-label="კოდის პანელის დახურვა" title="დახურვა" onClick={onClose}>×</button></span>}
     </div>
-    <CodeEditor id={part.uuid} lang={program.lang} code={program.code} problems={problems} go={go} onUpload={onUpload} onChange={(code) => { if (code !== program.code) onProgram({ ...program, code }); }} />
+    {asked && <div className="fromblocks" role="alert"><span>{program.blocks ? 'კოდში ხელით შეტანილი ცვლილებები ბლოკებში ვერ გადავა და დაიკარგება.' : 'ხელით დაწერილი კოდი ბლოკებად ვერ იქცევა. ბლოკებით პროგრამა თავიდან იწყება, ახლანდელი კოდი კი წაიშლება.'}</span><button onClick={() => enter(asked)}>ბლოკებზე გადასვლა</button><button onClick={() => setAsked(undefined)}>კოდის დატოვება</button></div>}
+    {!drawn && !asked && part.program?.blocks && !program.own && <div className="fromblocks">ეს კოდი ბლოკებმა დაწერა. თუ მას ხელით შეცვლით, ბლოკები არ შეიცვლება.</div>}
+    <div className="writes"><div className={`writepair as-${mode}`}>
+    {drawn && <BlockEditor id={part.uuid} blocks={program.blocks ?? emptyBlocks} onPick={setLines} onChange={fromBlocks} />}
+    {mode !== 'blocks' && <CodeEditor id={part.uuid} lang={program.lang} code={shown} problems={problems} go={go} fixed={drawn} lines={drawn ? lines : undefined} onUpload={send} onChange={(code) => { if (code !== program.code) onProgram({ ...program, code, ...(program.blocks ? { own: true } : {}) }); }} />}
+    </div></div>
     {problems.length > 0 && <Problems list={problems} go={see} />}
     {build.error && <p className="warn" role="alert">{build.error}</p>}
-    <div className="upload"><button className="primary" disabled={build.busy} onClick={onUpload} title="Ctrl+Enter">{build.busy ? 'ითარგმნება…' : running ? 'ჩაწერა' : 'ჩაწერა და ჩართვა'}</button>
+    <div className="upload"><button className="primary" disabled={build.busy} onClick={send} title="Ctrl+Enter">{build.busy ? 'ითარგმნება…' : running ? 'ჩაწერა' : 'ჩაწერა და ჩართვა'}</button>
       <span>{ready ? <>პროგრამა {part.program!.flash} ბაიტი <small>({percent(part.program!.flash ?? 0, FLASH)})</small>, ცვლადები {part.program!.ram} ბაიტი <small>({percent(part.program!.ram ?? 0, RAM)})</small></> : part.program ? 'კოდი შეიცვალა და Nano-ში ჯერ არ ჩაწერილა.' : 'Nano-ში ქარხნული პროგრამა წერია.'}</span></div>
     {away === 'dock' ? serial(<PopButton title="სერიული კავშირის გატანა მოძრავ ფანჯარაში" onClick={() => setAway('float')} />) : <div className="awaynote">სერიული კავშირი ცალკე ფანჯარაშია. <button onClick={() => setAway('dock')}>დაბრუნება</button></div>}
   </>;
   return <>
-    {place === 'dock' ? <aside className="side code" aria-label="პროგრამის კოდი">{body}</aside> : <Popped title={`${part.ref}: პროგრამის კოდი`} place={place} setPlace={setPlace} size={[620, Math.min(760, innerHeight - 40)]} className="codepop code">{body}</Popped>}
+    {place === 'dock' ? <aside className="side code" aria-label="პროგრამის კოდი">{body}</aside> : <Popped title={`${part.ref}: პროგრამის კოდი`} place={place} setPlace={setPlace} size={[drawn ? 980 : 620, Math.min(760, innerHeight - 40)]} className="codepop code">{body}</Popped>}
     <Popped title={`${part.ref}: სერიული კავშირი`} place={away} setPlace={setAway} size={[640, 420]} at={[236, innerHeight - 440]} className="codepop">{serial()}</Popped>
   </>;
 }

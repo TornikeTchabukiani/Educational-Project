@@ -132,7 +132,7 @@ export interface Part {
 /** ino: Arduino-ს კოდი setup და loop ფუნქციებით, c: სუფთა C საკუთარი main ფუნქციით. */
 export type Lang = 'ino' | 'c';
 /** image თარგმნილი პროგრამაა (base64), of კი იმ კოდის ანაბეჭდი, რომლიდანაც ის მიიღეს: თუ კოდი შეიცვალა, პროგრამა ხელახლა ითარგმნება. */
-export interface Program { lang: Lang; code: string; image?: string; of?: string; /** დაკავებული მეხსიერება, ბაიტი. */ flash?: number; ram?: number }
+export interface Program { lang: Lang; code: string; /** ბლოკების რედაქტორის შიგთავსი. */ blocks?: object; /** კოდი ბლოკების შემდეგ ხელით შეიცვალა. */ own?: boolean; image?: string; of?: string; /** დაკავებული მეხსიერება, ბაიტი. */ flash?: number; ram?: number }
 
 /** სერიული პლოტერის სათაური, ღერძების წარწერები და სიგნალებისთვის დარქმეული სახელები. */
 export interface PlotLabels { title?: string; x?: string; y?: string; names?: Record<string, string> }

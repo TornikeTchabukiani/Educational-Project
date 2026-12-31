@@ -14,7 +14,7 @@ export const fresh = (p: Program): boolean => !!p.image && p.of === stamp(p.lang
 /** პროგრამა ფაილიდან: საეჭვო ან მოძველებული თარგმანი იკარგება, კოდი კი რჩება. */
 export function readProgram(v: unknown): Program | undefined {
   const p = v as Partial<Program> | undefined; if (!p || typeof p !== 'object' || typeof p.code !== 'string') return undefined;
-  const out: Program = { lang: p.lang === 'c' ? 'c' : 'ino', code: p.code.slice(0, LONGEST) }, size = (x: unknown) => (typeof x === 'number' && x >= 0 && x <= 32768 ? Math.round(x) : 0);
+  const out: Program = { lang: p.lang === 'c' ? 'c' : 'ino', code: p.code.slice(0, LONGEST), ...(p.blocks && typeof p.blocks === 'object' ? { blocks: p.blocks, ...(p.own ? { own: true } : {}) } : {}) }, size = (x: unknown) => (typeof x === 'number' && x >= 0 && x <= 32768 ? Math.round(x) : 0);
   if (typeof p.image === 'string' && p.image.length <= IMAGE && /^[A-Za-z0-9+/]*={0,2}$/.test(p.image) && p.of === stamp(out.lang, out.code)) Object.assign(out, { image: p.image, of: p.of, flash: size(p.flash), ram: size(p.ram) });
   return out;
 }
