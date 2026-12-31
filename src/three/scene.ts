@@ -50,6 +50,8 @@ export const channelColors = ['#f2c230', '#3cc8e8', '#e76bd0', '#7ddb62'];
 
 export class BoardScene {
   readonly canvas: HTMLCanvasElement;
+  /** დაფა ეკრანზე არ ჩანს: ხატვა შეჩერებულია, გამოთვლა კი გრძელდება. */
+  idle = false;
   readonly controls: OrbitControls;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -86,7 +88,7 @@ export class BoardScene {
     this.controls = new OrbitControls(this.camera, this.canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.03, minDistance: 30, maxDistance: 500 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('top');
-    this.renderer.setAnimationLoop(() => { /* მხოლოდ სქემა თუ ჩანს, დამალული დაფა არ იხატება */ if (!host.clientWidth) return; this.controls.update(); if (this.leadSig) { const k = 1 + 0.18 * Math.sin(performance.now() / 260); for (const o of this.lead.children) if (o.userData.ring) o.scale.set(k, 1, k); } this.renderer.render(this.scene, this.camera); });
+    this.renderer.setAnimationLoop(() => { /* მხოლოდ სქემა თუ ჩანს, დამალული დაფა არ იხატება */ if (!host.clientWidth || this.idle) return; this.controls.update(); if (this.leadSig) { const k = 1 + 0.18 * Math.sin(performance.now() / 260); for (const o of this.lead.children) if (o.userData.ring) o.scale.set(k, 1, k); } this.renderer.render(this.scene, this.camera); });
   }
 
   view(v: Pose) {

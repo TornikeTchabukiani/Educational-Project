@@ -38,6 +38,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
     try { scene.current = new BoardScene(el); scene.current.setProject(latest.current); scene.current.view('angle'); } catch { setFailed(true); return; }
     // მაღალ წრედში ღილაკი და პროგრამა სცენისგან შორს არის, ამიტომ მთელი ბლოკის გამოჩენას ვამოწმებთ
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting)); io.observe(el.parentElement!);
+    const eye = new IntersectionObserver(([e]) => { if (scene.current) scene.current.idle = !e.isIntersecting; }, { rootMargin: '80px' }); eye.observe(el);
     const down = (e: PointerEvent) => {
       const s = scene.current!; s.controls.enabled = true;
       const p = latest.current.parts.find((q) => q.uuid === s.itemAt(e.clientX, e.clientY)), c = p && defOf(p.def).control;
@@ -47,7 +48,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
     };
     const up = () => { if (held.current) set(held.current, 0); held.current = undefined; if (scene.current) scene.current.controls.enabled = true; };
     el.addEventListener('pointerdown', down, true); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    return () => { io.disconnect(); el.removeEventListener('pointerdown', down, true); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); scene.current?.dispose(); scene.current = undefined; };
+    return () => { io.disconnect(); eye.disconnect(); el.removeEventListener('pointerdown', down, true); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); scene.current?.dispose(); scene.current = undefined; };
   }, []);
   useEffect(() => scene.current?.setProject(current), [current]);
 
@@ -58,7 +59,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   };
   const written = pad && log && <CodePad pad={pad} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamp={bare && !lit ? lamp : undefined} onOpen={bare && !phone ? open : undefined} />;
   // დაფის გარეშე მუშაობისას ღილაკი და სახელური პროგრამის ქვეშ ჩანს
-  const loose = bare ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led') : [];
+  const loose = bare ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)) : [];
   if (bare) return <div className="liveboard">{written}{loose.length + leds.length > 0 && <div className="under"><div className="knobs">{leds.length > 0 && <div className="marks">{leds.map((p) => <span key={p.uuid} className="lampmark"><i ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
   return (
     <div className="liveboard">

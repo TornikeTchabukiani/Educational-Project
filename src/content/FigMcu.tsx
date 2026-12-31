@@ -295,3 +295,35 @@ export const TimerFig = () => <Figure h={336} label="როგორ ქმნ�
     p.line(66, 292, 506, 292, { color: ink.grey, w: 1.8 }); for (let t = 0; t <= 6; t += 2) { p.line(X(t), 292, X(t), 298, { color: ink.grey, w: 1.8 }); p.text(t === 6 ? '6 ms' : String(t), X(t), 312, { size: 13 }); }
     if (duty) p.glow(576, 226, 24 + 34 * duty, '#ff3b2a', 0.2 + 0.75 * duty); p.ball(576, 226, 17, duty ? `rgba(226,59,42,${0.35 + 0.65 * Math.sqrt(duty)})` : '#d5dcd9'); p.text('შუქდიოდი', 576, 286, { size: 14 });
   }} />;
+
+/* ---------- 17. მასივი მეხსიერებაში ---------- */
+export const WEEK = [12, 15, 11, 9, 14, 18, 19];
+export const ArrayFig = () => <Figure h={222} label="როგორ ინახება მასივი მეხსიერებაში" still knobs={[{ key: 'i', label: 'ინდექსი i', min: 0, max: 7, def: 3, step: 1 }]}
+  note={(v) => (v.i > 6 ? 'მასივში მხოლოდ შვიდი ელემენტია და ბოლოს ინდექსი 6-ია. t[7] უკვე სხვა ცვლადის უჯრაა, თუმცა კომპილატორი ამ შეცდომას ხშირად ვერ ამჩნევს.' : `t[${v.i}] რიგით მე-${v.i + 1} ელემენტია. პროგრამა მის მისამართს ასე გამოთვლის: 256 + ${v.i} · 2 = ${256 + v.i * 2}.`).replace('მე-1 ', 'პირველი ')}
+  draw={(p, _, v) => {
+    const W = 74, X = (k: number) => 22 + k * W, out = v.i > 6, tone = out ? ink.plus : ink.green;
+    mono(p, `t[${v.i}]${out ? '' : ` = ${WEEK[v.i]}`}`, 320, 26, { size: 22, bold: true, align: 'center', color: tone }); p.arrow(X(v.i) + W / 2, 46, X(v.i) + W / 2, 78, { color: tone, w: 3 });
+    for (let k = 0; k < 8; k++) { const on = k === v.i, own = k < 7; p.rect(X(k), 84, W - 5, 52, on ? (out ? '#fdeceb' : '#fff3c4') : own ? '#e6edf6' : '#f1f4f3', on ? tone : own ? ink.minus : ink.grey, 6, on ? 4 : 2); mono(p, own ? String(WEEK[k]) : '?', X(k) + W / 2 - 2, 111, { size: 22, bold: true, align: 'center', color: own ? ink.text : ink.grey }); if (own) p.text(`[${k}]`, X(k) + W / 2 - 2, 153, { size: 16, bold: on, color: on ? tone : ink.soft }); p.text(String(256 + 2 * k), X(k) + W / 2 - 2, 178, { size: 14, color: on ? tone : ink.soft, bold: on }); }
+    p.text('სხვა', X(7) + W / 2 - 2, 153, { size: 14 }); p.text('ქვედა რიცხვი უჯრის მისამართია; ერთი int ორ ბაიტს იკავებს', 320, 206, { size: 14 });
+  }} />;
+
+/* ---------- 18. ფუნქციის გამოძახება ნაბიჯ-ნაბიჯ ---------- */
+const CALL: { main: number; fn: number; x?: number; y?: number; a?: number; b?: number; out?: string; send?: [number, 'go' | 'back']; about: string }[] = [
+  { main: 0, fn: 0, x: 3, send: [3, 'go'], about: 'პროგრამა ფუნქციას იძახებს. არგუმენტი 3 პარამეტრ x-ში იწერება და პროგრამა ფუნქციაში გადადის.' },
+  { main: 0, fn: 1, x: 3, y: 9, about: 'ფუნქციის ბრძანება სრულდება: y ცვლადში 3 · 3 = 9 იწერება.' },
+  { main: 0, fn: 2, x: 3, y: 9, a: 9, send: [9, 'back'], about: 'return ფუნქციას ასრულებს. პასუხი 9 გამოძახების ადგილას ბრუნდება და a ცვლადში იწერება.' },
+  { main: 1, fn: 0, x: 9, a: 9, send: [9, 'go'], about: 'იგივე ფუნქცია მეორედ გამოიძახეს. ახლა არგუმენტი a ცვლადის მნიშვნელობაა, ანუ 9.' },
+  { main: 1, fn: 1, x: 9, y: 81, a: 9, about: 'ბრძანება იგივეა, მაგრამ x-ის მნიშვნელობა სხვაა: y = 9 · 9 = 81.' },
+  { main: 1, fn: 2, x: 9, y: 81, a: 9, b: 81, send: [81, 'back'], about: 'პასუხი 81 ბრუნდება და b ცვლადში იწერება.' },
+  { main: 2, fn: -1, a: 9, b: 81, out: '81', about: 'ფუნქცია დასრულდა, ამიტომ x და y აღარ არსებობს. პროგრამა მომდევნო ბრძანებას ასრულებს.' },
+];
+export const CallFig = () => <Figure h={292} label="რა ხდება ფუნქციის გამოძახებისას" still knobs={[{ key: 's', label: 'ნაბიჯი', min: 1, max: CALL.length, def: 1, step: 1 }]}
+  note={(v) => CALL[v.s - 1].about}
+  draw={(p, _, v) => {
+    const q = CALL[v.s - 1], box = (x: number, w: number, title: string, lines: string[], on: number, shift: number) => { p.rect(x, 34, w, 164, '#fbfcfb', ink.grey, 10); p.text(title, x + 12, 18, { size: 15, bold: true, align: 'left', color: ink.text }); lines.forEach((l, i) => { const y = 60 + i * 36; if (i === on) p.rect(x + 6, y - 15, w - 12, 30, '#fff3c4', ink.orange, 6, 2); mono(p, l, x + 14 + shift, y, { size: 15.5, bold: i === on }); }); };
+    box(12, 262, 'მთავარი პროგრამა', ['int a = kvadrati(3);', 'int b = kvadrati(a);', 'Serial.println(b);'], q.main, 0); box(368, 260, 'ფუნქცია', ['int kvadrati(int x) {', '  int y = x * x;', '  return y;', '}'], q.fn, 0);
+    if (q.send) { const [n, way] = q.send, y1 = 60 + q.main * 36, y2 = 60 + q.fn * 36, tone = way === 'go' ? ink.minus : ink.green; if (way === 'go') p.arrow(276, y1, 370, y2, { color: tone, w: 3.5 }); else p.arrow(372, y2, 278, y1, { color: tone, w: 3.5 }); const mx = 322, my = (y1 + y2) / 2; p.rect(mx - 21, my - 16, 42, 32, '#fff', tone, 8, 2.5); mono(p, String(n), mx, my + 1, { size: 18, bold: true, align: 'center', color: tone }); }
+    p.text('მეხსიერება:', 12, 246, { size: 15, bold: true, align: 'left', color: ink.text });
+    (['a', 'b', 'x', 'y'] as const).forEach((n, i) => { const val = q[n], x = 136 + i * 122, inner = i > 1, tone = inner ? ink.minus : ink.green; mono(p, n, x - 8, 246, { size: 17, bold: true, align: 'right', color: val === undefined ? ink.grey : tone }); p.rect(x, 226, 74, 40, val === undefined ? '#f1f4f3' : '#fff', val === undefined ? ink.line : tone, 6, 2.2); if (val !== undefined) mono(p, String(val), x + 37, 247, { size: 18, bold: true, align: 'center' }); });
+    if (q.out) p.text(`მონიტორში დაიბეჭდა: ${q.out}`, 143, 178, { size: 14.5, bold: true, color: ink.green });
+  }} />;

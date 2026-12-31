@@ -655,6 +655,192 @@ int main(void) {
   }
 }
 ` },
+  week: { title: 'ერთი კვირის ტემპერატურა', code: `int t[7] = {12, 15, 11, 9, 14, 18, 19};   // ორშაბათიდან კვირამდე
+
+void setup() {
+  Serial.begin(9600);
+
+  int jami = 0;
+  int maqs = 0;                    // უდიდესი ელემენტის ინდექსი
+  for (int i = 0; i < 7; i++) {
+    jami += t[i];
+    if (t[i] > t[maqs]) maqs = i;
+  }
+  Serial.print("საშუალო: ");
+  Serial.println(jami / 7.0);
+  Serial.print("ყველაზე თბილი დღე: ");
+  Serial.println(maqs + 1);
+}
+
+void loop() {}
+` },
+  running: { title: 'მორბენალი შუქდიოდები', view: 'none', code: `const int N = 4;
+const int LEDS[N] = {7, 6, 5, 4};   // მარცხნიდან მარჯვნივ
+
+void setup() {
+  for (int i = 0; i < N; i++) {
+    pinMode(LEDS[i], OUTPUT);
+  }
+}
+
+void loop() {
+  for (int i = 0; i < N; i++) {
+    digitalWrite(LEDS[i], HIGH);
+    delay(150);
+    digitalWrite(LEDS[i], LOW);
+  }
+}
+` },
+  runpot: { title: 'წინ და უკან, სიჩქარე სახელურით', view: 'none', code: `const int N = 4;
+const int LEDS[N] = {7, 6, 5, 4};   // მარცხნიდან მარჯვნივ
+
+int i = 0;             // რომელი შუქდიოდი ანთია
+int nabiji = 1;        // 1: მარჯვნივ, -1: მარცხნივ
+
+void setup() {
+  for (int k = 0; k < N; k++) pinMode(LEDS[k], OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LEDS[i], HIGH);
+  delay(30 + analogRead(A0) / 2);
+  digitalWrite(LEDS[i], LOW);
+
+  i += nabiji;
+  if (i == 0 || i == N - 1) nabiji = -nabiji;   // ბოლოში მიმართულება იცვლება
+}
+` },
+  patterns: { title: 'განათების სურათები მასივში', view: 'none', lang: 'c', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+const uint8_t KADRI[] = {
+  0b0001, 0b0011, 0b0111, 0b1111,
+  0b1110, 0b1100, 0b1000, 0b0000
+};
+const uint8_t N = sizeof(KADRI);
+
+int main(void) {
+  DDRD |= 0b11110000;                 // D4–D7 გამოსავალია
+
+  while (1) {
+    for (uint8_t i = 0; i < N; i++) {
+      PORTD = (PORTD & 0b00001111) | (KADRI[i] << 4);
+      _delay_ms(150);
+    }
+  }
+}
+` },
+  sos: { title: 'SOS სიგნალი ფუნქციებით', view: 'none', code: `const int ERTI = 200;          // წერტილის ხანგრძლივობა, ms
+
+void anteba(int dro) {         // ანთება და მოკლე პაუზა
+  digitalWrite(LED_BUILTIN, HIGH);
+  delay(dro);
+  digitalWrite(LED_BUILTIN, LOW);
+  delay(ERTI);
+}
+
+void aso(int dro) {            // ასო სამი ერთნაირი ნიშნით
+  for (int i = 0; i < 3; i++) anteba(dro);
+  delay(2 * ERTI);
+}
+
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+  aso(ERTI);                   // S: სამი წერტილი
+  aso(3 * ERTI);               // O: სამი ტირე
+  aso(ERTI);                   // S: სამი წერტილი
+  delay(4 * ERTI);
+}
+` },
+  returns: { title: 'ფუნქციები, რომლებიც პასუხს აბრუნებს', code: `long kvadrati(long x) {
+  return x * x;
+}
+
+float farenheiti(float c) {
+  return c * 1.8 + 32;
+}
+
+int udidesi(int a, int b) {
+  if (a > b) return a;
+  return b;
+}
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println(kvadrati(12));
+  Serial.println(kvadrati(3) + kvadrati(4));
+  Serial.println(farenheiti(36.6));
+  Serial.println(udidesi(8, udidesi(15, 11)));
+}
+
+void loop() {}
+` },
+  copy: { title: 'ასლი და ნამდვილი ცვლადი', code: `void asli(int x) {        // x არგუმენტის ასლია
+  x = x + 10;
+}
+
+void namdvili(int &x) {   // x იგივე ცვლადია
+  x = x + 10;
+}
+
+void setup() {
+  Serial.begin(9600);
+  int n = 5;
+  asli(n);
+  Serial.println(n);
+  namdvili(n);
+  Serial.println(n);
+}
+
+void loop() {}
+` },
+  stepled: { title: 'ყოველ დაჭერაზე შემდეგი შუქდიოდი', view: 'none', code: `const int GILAKI = 2;
+const int N = 3;
+const int LEDS[N] = {6, 5, 4};   // მარცხნიდან მარჯვნივ
+const int PAUZA = 20;
+
+// აბრუნებს true-ს მხოლოდ დაჭერის მომენტში, რხევის გარეშე
+bool daachires() {
+  static int wina = HIGH, mdgomareoba = HIGH;
+  static unsigned long bolo = 0;
+  int axla = digitalRead(GILAKI);
+
+  if (axla != wina) {
+    wina = axla;
+    bolo = millis();
+  }
+  if (millis() - bolo >= PAUZA && axla != mdgomareoba) {
+    mdgomareoba = axla;
+    return mdgomareoba == LOW;
+  }
+  return false;
+}
+
+// მხოლოდ ერთ შუქდიოდს ანთებს, დანარჩენს თიშავს
+void aante(int nomeri) {
+  for (int i = 0; i < N; i++) {
+    digitalWrite(LEDS[i], i == nomeri);
+  }
+}
+
+int n = 0;
+
+void setup() {
+  pinMode(GILAKI, INPUT_PULLUP);
+  for (int i = 0; i < N; i++) pinMode(LEDS[i], OUTPUT);
+  aante(n);
+}
+
+void loop() {
+  if (daachires()) {
+    n = (n + 1) % N;
+    aante(n);
+  }
+}
+` },
   bits: { title: 'ბიტური ოპერაციების შედეგები', code: `// ბაიტს რვა ბიტად ბეჭდავს
 void bitebi(const char* saxeli, byte x) {
   Serial.print(saxeli);

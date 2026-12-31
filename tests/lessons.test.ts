@@ -3,7 +3,7 @@ import { everyProgram } from '../src/blocks/build';
 import { filesOf, pack } from '../src/code/image';
 import { stamp } from '../src/code/program';
 import { circuits } from '../src/content/circuits';
-import { buttonLevel, calm, pwmOf, rhythm } from '../src/content/FigMcu';
+import { buttonLevel, calm, pwmOf, rhythm, WEEK } from '../src/content/FigMcu';
 import { programs } from '../src/content/programs';
 import { Simulation } from '../src/engine/simulation';
 import { nanoPins } from '../src/model/mcu';
@@ -49,10 +49,10 @@ describe('სტატიების პროგრამები', () => {
     expect(await heard('date', 0.2)).toEqual(['13727', '2', '31.12.2026']); expect(await heard('cycles', 0.2)).toEqual(['digitalWrite: 73', 'PORTB: 2']);
   });
   /** წრედი პროგრამით: act ყოველ მომენტში ცვლის პროექტს, seen კი შუქდიოდის საშუალო სიკაშკაშეა. */
-  const board = async (id: 'buttonin' | 'digout' | 'analogin' | 'pwmrc', code: string, lang: 'ino' | 'c' = 'ino') => {
-    const r = await (await compiler())(filesOf(lang, code)); if (!('hex' in r)) throw new Error(id); const c = circuits[id] as Project, nano = c.parts.find((q) => q.def === 'nano')!.uuid, led = c.parts.find((q) => q.def === 'led')?.uuid ?? '';
+  const board = async (id: 'buttonin' | 'digout' | 'analogin' | 'pwmrc' | 'portcount' | 'running' | 'stepled', code: string, lang: 'ino' | 'c' = 'ino') => {
+    const r = await (await compiler())(filesOf(lang, code)); if (!('hex' in r)) throw new Error(id); const c = circuits[id] as Project, leds = c.parts.filter((q) => q.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)), nano = c.parts.find((q) => q.def === 'nano')!.uuid, led = c.parts.find((q) => q.def === 'led')?.uuid ?? '';
     let p: Project = { ...c, conditions: undefined, parts: c.parts.map((q) => (q.def === 'nano' ? { ...q, program: { lang, code, of: stamp(lang, code), image: pack(r.hex), flash: 1, ram: 1 } } : q)) }; const s = new Simulation(p);
-    return { s, run: (sec: number) => { for (let t = 0; t < sec - 1e-9; t += 1e-3) s.tick(1e-3); }, turn: (def: string, v: number) => { p = { ...p, parts: p.parts.map((q) => (q.def === def ? { ...q, control: v } : q)) }; s.update(p); }, lamp: () => s.lamps(led)[0], text: () => new TextDecoder().decode(Uint8Array.from(s.board(nano)!.sent)).trim().split('\r\n') };
+    return { s, run: (sec: number) => { for (let t = 0; t < sec - 1e-9; t += 1e-3) s.tick(1e-3); }, turn: (def: string, v: number) => { p = { ...p, parts: p.parts.map((q) => (q.def === def ? { ...q, control: v } : q)) }; s.update(p); }, lamp: () => s.lamps(led)[0], row: () => leds.map((q) => (s.lamps(q.uuid)[0] > 0.5 ? 1 : 0)).join(''), text: () => new TextDecoder().decode(Uint8Array.from(s.board(nano)!.sent)).trim().split('\r\n') };
   };
   it('ღილაკი: რხევის გამო ათი დაჭერა მეტად ითვლება, რხევამაქრით კი ზუსტად', async () => {
     const press = async (code: string) => { const b = await board('buttonin', code); b.run(0.1); for (let k = 0; k < 10; k++) for (const v of [1, 0]) { b.turn('button', v); b.run(0.06); } return +b.text().at(-1)!; };
@@ -65,6 +65,18 @@ describe('სტატიების პროგრამები', () => {
     const d = await board('analogin', programs.dimmer.code), on: number[] = []; for (const v of [0, 0.1, 0.2]) { d.turn('potentiometer', v); d.run(0.05); d.lamp(); d.run(0.05); on.push(d.lamp()); } expect(on[0]).toBeCloseTo(0, 6); expect(on[1] / on[2]).toBeGreaterThan(0.44); expect(on[1] / on[2]).toBeLessThan(0.56);
     const v = await board('pwmrc', programs.pwmvolt.code); v.run(10.6); const rows = v.text().map((l) => l.match(/[\d.]+/g)!.map(Number)); expect(rows.length).toBe(6); for (const [want, got] of rows) expect(Math.abs(want - got)).toBeLessThan(0.16);
     const f = await heard('fade', 0.01); expect(f).toEqual(['']); expect(pwmOf(51, false).duty * 5).toBeCloseTo(1, 6); expect(Math.round(pwmOf(1, false).f)).toBe(490); expect(Math.round(pwmOf(1, true).f)).toBe(977);
+  });
+  it('მასივი: საშუალო, უდიდესი და მორბენალი შუქდიოდები', async () => {
+    expect(programs.week.code).toContain(`{${WEEK.join(', ')}}`); expect(await heard('week', 0.3)).toEqual(['საშუალო: 14.00', 'ყველაზე თბილი დღე: 7']);
+    const frames = async (id: 'portcount' | 'running', name: string, lang: 'ino' | 'c', step: number, count: number) => { const b = await board(id, programs[name].code, lang), out: string[] = []; b.turn('potentiometer', 0.235); b.run(step / 2); for (let k = 0; k < count; k++) { b.row(); b.run(0.01); out.push(b.row()); b.run(step - 0.01); } return out; };
+    expect(await frames('portcount', 'running', 'ino', 0.15, 5)).toEqual(['1000', '0100', '0010', '0001', '1000']); expect(await frames('portcount', 'patterns', 'c', 0.15, 9)).toEqual(['0001', '0011', '0111', '1111', '1110', '1100', '1000', '0000', '0001']);
+    expect(await frames('running', 'runpot', 'ino', 0.15, 8)).toEqual(['1000', '0100', '0010', '0001', '0010', '0100', '1000', '0100']);
+  });
+  it('ფუნქცია: პასუხი, ასლი, SOS და ღილაკით არჩეული შუქდიოდი', async () => {
+    expect(await heard('returns', 0.2)).toEqual(['144', '25', '97.88', '15']); expect(await heard('copy', 0.2)).toEqual(['5', '15']);
+    const b = await board('stepled', programs.stepled.code), seen: string[] = []; b.run(0.05); for (let k = 0; k < 6; k++) { b.row(); b.run(0.01); seen.push(b.row()); for (const v of [1, 0]) { b.turn('button', v); b.run(0.06); } } expect(seen).toEqual(['100', '010', '001', '100', '010', '001']);
+    const col = await board('stepled', programs.stepled.code.replace('i == nomeri', 'i <= nomeri')); col.run(0.05); for (let k = 0; k < 2; k++) for (const v of [1, 0]) { col.turn('button', v); col.run(0.06); } col.row(); col.run(0.01); expect(col.row()).toBe('111');
+    const m = await board('portcount', programs.sos.code.replaceAll('LED_BUILTIN', '7')); let line = ''; for (let k = 0; k < 34; k++) { m.run(0.09); m.row(); m.run(0.02); line += m.row()[0]; m.run(0.09); } expect(line).toBe('1010100011101110111000101010000000'); 
   });
   it('დაფა ბრძანებას ასრულებს', async () => {
     expect((await heard('echo', 0.6, [[0.3, 'a5\n']])).slice(1)).toEqual(['a\tკოდი: 97', '5\tკოდი: 53', '', '\tკოდი: 10']); expect(await heard('lampcmd', 0.8, [[0.2, '1\n'], [0.5, '0\n']])).toEqual(['დაწერე 1 ან 0', 'ჩაირთო', 'გამოირთო']);

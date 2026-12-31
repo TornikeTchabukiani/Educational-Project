@@ -38,6 +38,9 @@ const light = (d: string, r: string, c: number, color = 0): Row[] => [[d, 'led',
 const over = (from: string, c: number, color: string): [string, string, string, string] => [from, `d${c}`, color, `${from[0]}${c - 1} d${c - 1}`];
 /** სადენი, რომელიც ერთ რიგს მიჰყვება და დაფაზე წევს. */
 const flat = (from: string, c: number, color: string): [string, string, string, string] => [from, `${from[0]}${c}`, color, `${from[0]}${(+from.slice(1) + c) >> 1}`];
+/** ოთხი შუქდიოდი D4–D7 ფეხებზე: Nano მე-16 სვეტიდან იწყება. */
+const FOUR: Row[] = [NANO(16), ...[13, 10, 7, 4].flatMap((c, i): Row[] => [[`D${4 - i}`, 'led', { A: `e${c}`, K: `e${c - 1}` }, { color: 0 }], [`R${4 - i}`, 'resistor', { 1: `a${c - 1}`, 2: rail('FN', c - 1) }, { resistance: 330 }]])];
+const FOUR_WIRES: [string, string, string, string?][] = [['j17', 'BN14', BLACK], ['BN1', 'FN1', BLACK], flat('a22', 13, GREEN), ['a23', 'a10', YELLOW, '23/-1.45 10/-1.45'], flat('b24', 7, BLUE), flat('c25', 4, WHITE)];
 /** ღილაკი D2 ფეხსა და GND-ს შორის, შუქდიოდი D3 ფეხზე. */
 const BUTTON: Row[] = [NANO(15), ['SW1', 'button', { 1: 'e3 f3', 2: 'e5 f5' }, { bounce: 0.005 }], ['R1', 'resistor', { 1: 'c20', 2: 'c10' }, { resistance: 330 }], ['D1', 'led', { A: 'e10', K: 'e9' }, { color: 0 }]], BUTTON_WIRES: [string, string, string, string?][] = [flat('b19', 3, GREEN), ['a5', 'FN4', BLACK], ['a9', 'FN8', BLACK], ['a18', 'FN15', BLACK]];
 /** 180°-ით შებრუნებული მიკროსქემა: პირველი ფეხი ზემოთ, მარჯვნივ არის. */
@@ -214,14 +217,16 @@ export const circuits = {
   commands: make(93, 'ორი შუქდიოდი და Arduino Nano', [NANO(15), ['R1', 'resistor', { '1': 'c20', '2': 'c8' }, { resistance: 330 }], ['R2', 'resistor', { '1': 'b22', '2': 'b12' }, { resistance: 330 }], ['D1', 'led', { A: 'e8', K: 'e7' }, { color: 0 }], ['D2', 'led', { A: 'e12', K: 'e11' }, { color: 2 }]], [['a7', 'FN6', BLACK], ['a11', 'FN9', BLACK], ['a18', 'FN15', BLACK]]),
   digout: make(94, 'შუქდიოდი D3 ფეხზე', [NANO(15), ['R1', 'resistor', { 1: 'c20', 2: 'c10' }, { resistance: 330 }], ['D1', 'led', { A: 'e10', K: 'e9' }, { color: 0 }]], [['a9', 'FN8', BLACK], ['a18', 'FN15', BLACK]], [['V', 'a20', 'a10']]),
   crossing: make(95, 'ორი შუქდიოდი ერთ ფეხზე', [NANO(15), ['R1', 'resistor', { 1: 'c20', 2: 'c11' }, { resistance: 330 }], ['D1', 'led', { A: 'e11', K: 'e10' }, { color: 0 }], ['R2', 'resistor', { 1: 'b20', 2: 'b6' }, { resistance: 330 }], ['D2', 'led', { A: 'e5', K: 'e6' }, { color: 0 }]], [['a10', 'FN9', BLACK], ['a18', 'FN15', BLACK], ['j18', 'BP15', RED], ['BP4', 'd5', RED]]),
-  portcount: make(96, 'ოთხი შუქდიოდი D პორტზე', [NANO(16), ...[13, 10, 7, 4].flatMap((c, i): Row[] => [[`D${4 - i}`, 'led', { A: `e${c}`, K: `e${c - 1}` }, { color: 0 }], [`R${4 - i}`, 'resistor', { 1: `a${c - 1}`, 2: rail('FN', c - 1) }, { resistance: 330 }]])],
-    [['j17', 'BN14', BLACK], ['BN1', 'FN1', BLACK], flat('a22', 13, GREEN), ['a23', 'a10', YELLOW, '23/-1.45 10/-1.45'], flat('b24', 7, BLUE), flat('c25', 4, WHITE)]),
+  portcount: make(96, 'ოთხი შუქდიოდი D პორტზე', FOUR, FOUR_WIRES),
   analogin: make(97, 'პოტენციომეტრი A0 ფეხზე', [NANO(15), ['RV1', 'potentiometer', { 1: 'h4', W: 'h5', 2: 'h6' }, {}, 0.5], ['R1', 'resistor', { 1: 'c20', 2: 'c10' }, { resistance: 330 }], ['D1', 'led', { A: 'e10', K: 'e9' }, { color: 0 }]],
     [['j18', 'BP15', RED], ['j16', 'BN13', BLACK], ['BP5', 'j6', RED], ['BN3', 'j4', BLACK], flat('i26', 5, YELLOW), ['a9', 'FN8', BLACK], ['a18', 'FN15', BLACK]], [['V', 'g5', 'BN7']]),
   buttonin: make(98, 'ღილაკი D2 ფეხზე', BUTTON, BUTTON_WIRES),
   buttonscan: make(99, 'ღილაკი და ლოგიკური ანალიზატორი', BUTTON, BUTTON_WIRES),
   pwmrc: make(100, 'PWM სიგნალი და RC ფილტრი', [NANO(15), ['R1', 'resistor', { 1: 'c20', 2: 'c9' }, { resistance: 1000 }], ['C1', 'capacitor-pol', { '+': 'e9', '-': 'e8' }, { capacitance: 1e-5 }]],
     [['a8', 'FN7', BLACK], ['a18', 'FN15', BLACK], ['f9', 'd9', YELLOW], flat('i26', 9, YELLOW)], [['V', 'b9', 'FN9']]),
+  running: make(101, 'მორბენალი შუქდიოდები და სახელური', [...FOUR, ['RV1', 'potentiometer', { 1: 'h4', W: 'h5', 2: 'h6' }, {}, 0.3]], [...FOUR_WIRES, ['j19', 'BP15', RED], ['BP5', 'j6', RED], ['BN3', 'j4', BLACK], flat('i27', 5, ORANGE)]),
+  stepled: make(102, 'სამი შუქდიოდი და ღილაკი', [NANO(16), ['SW1', 'button', { 1: 'e3 f3', 2: 'e5 f5' }, { bounce: 0.005 }], ...[13, 10, 7].flatMap((c, i): Row[] => [[`D${3 - i}`, 'led', { A: `e${c}`, K: `e${c - 1}` }, { color: 0 }], [`R${3 - i}`, 'resistor', { 1: `a${c - 1}`, 2: rail('FN', c - 1) }, { resistance: 330 }]])],
+    [['a19', 'FN16', BLACK], ['a5', 'FN4', BLACK], flat('a22', 13, GREEN), ['a23', 'a10', YELLOW, '23/-1.45 10/-1.45'], flat('b24', 7, BLUE), flat('c20', 3, WHITE)]),
 } satisfies Record<string, Project>;
 circuits.buttonscan.instruments.push({ kind: 'logic', uuid: uid(99, 200), channels: ['a3', ...Array(7).fill(undefined)].map((red: string | undefined, i) => ({ id: uid(99, 201 + i), ...(red ? { red, name: 'D2' } : {}) })), black: 'FN6', span: 0.02, trigger: 0, edge: 'down', level: 2.5, base: 10 });
 circuits.pwmrc.instruments.push({ kind: 'scope', uuid: uid(100, 300), view: 'yt', span: 0.01, channels: [{ id: uid(100, 301), source: 'V', red: 'a20', black: 'FN12' }, { id: uid(100, 302), source: 'V', red: 'a9', black: 'FN12' }] });
