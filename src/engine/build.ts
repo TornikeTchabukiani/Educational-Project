@@ -1,6 +1,6 @@
 import type { El, Instrument, Meter, Part, Project, Reading, Wave } from '../model/types';
 import { connections, type Connections } from '../model/connect';
-import { defOf, isSource } from '../model/library';
+import { defOf, isSource, polesOf } from '../model/library';
 import { stripOf } from '../model/board';
 import { spiceLogic } from '../model/logic';
 import { elementsIn, ideal } from '../model/real';
@@ -18,7 +18,7 @@ const stateOf = (part: Part, o: BuildOptions) => ({ relay: o.relays?.get(part.uu
 /** დაფის კონტაქტები: ყოველი ზოლი ცალკე კვანძია, სადენი კი ორი კონტაქტისა და მავთულის წინაღობა. */
 function split(p: Project, con: Connections): Connections {
   // ათვლის კვანძში ერთი ზოლი უნდა დარჩეს: ის, რომელშიც კვების მინუსია
-  const zero = p.parts.filter((q) => isSource(q.def)).map((q) => stripOf(q.board['-'][0])).find((s) => con.netOfHole(s0(p, s)) === 'GND');
+  const zero = p.parts.flatMap((q) => { const pole = polesOf(q); return pole ? [stripOf(q.board[pole[1]][0])] : q.def === 'nano' ? [stripOf(q.board.GND[0])] : []; }).find((s) => con.netOfHole(s0(p, s)) === 'GND');
   // კომპონენტის ორმაგი ფეხი (ღილაკი) თავის ზოლებს შიგნიდან აერთებს
   const twin = new Map<string, string>(); for (const q of p.parts) for (const l of Object.values(q.board)) for (const h of l.slice(1)) twin.set(stripOf(h), stripOf(l[0]));
   const name = (hole: string) => { const s = twin.get(stripOf(hole)) ?? stripOf(hole); return s === zero ? 'GND' : `${con.netOfHole(hole)}~${s}`; };
@@ -28,14 +28,17 @@ const s0 = (p: Project, strip: string) => p.parts.flatMap((q) => Object.values(q
 /** სადენის წინაღობა 10 სანტიმეტრზე, Ω. */
 const WIRE = 0.01;
 
+/** შეერთებები იმ სახელებით, რომლებსაც გამოთვლა იყენებს. */
+export const wiring = (p: Project): Connections => (p.source === 'board' && (p.conditions ?? ideal).contact ? split(p, connections(p)) : connections(p));
+
 /** პროექტი → ელემენტები გლობალური კვანძებით. ხელსაწყოებიც ნამდვილი დატვირთვაა. */
 export function build(p: Project, o: BuildOptions = {}): { els: Placed[]; con: Connections } {
-  const c = p.conditions ?? ideal, rc = p.source === 'board' ? c.contact : 0, con = rc ? split(p, connections(p)) : connections(p);
+  const c = p.conditions ?? ideal, rc = p.source === 'board' ? c.contact : 0, con = wiring(p);
   const els: Placed[] = [];
   if (rc) for (const j of p.jumpers) { const node = { a: nodeName(con.netOfHole(j.from)), b: nodeName(con.netOfHole(j.to)) }; if (node.a !== node.b) els.push({ k: 'R', a: 'a', b: 'b', r: 2 * rc + WIRE, key: j.uuid, node }); }
   for (const part of p.parts) {
     if (o.withoutSupply && isSource(part.def)) continue;
-    const list = elementsIn(part, c, stateOf(part, o)), uses = new Map<string, number>(); for (const e of list) for (const [, name] of termsOf(e)) uses.set(name, (uses.get(name) ?? 0) + 1);
+    const list = elementsIn(o.withoutSupply && part.def === 'nano' ? { ...part, control: 0 } : part, c, stateOf(part, o)), uses = new Map<string, number>(); for (const e of list) for (const [, name] of termsOf(e)) uses.set(name, (uses.get(name) ?? 0) + 1);
     // ფეხის კონტაქტი: უმეტესად ელემენტის საკუთარ წინაღობას ემატება, სხვაგან კი ცალკე კვანძი სჭირდება
     const inner = new Set<string>(), quiet = new Set(list.flatMap((e) => (e.k === 'G' ? e.logic.senses.flatMap((s) => [s.a, s.b]).filter((n) => !e.logic.drives.some((d) => d.pin === n) && !e.logic.ties.some((t) => t.a === n || t.b === n) && n !== e.logic.vp && n !== e.logic.vn) : e.k === 'U' ? [e.p, e.n] : e.k === 'M' ? [e.g] : []).filter((n) => uses.get(n) === 1)));
     const serial = (e: El, name: string) => uses.get(name) === 1 && (e.k === 'R' || e.k === 'V' || e.k === 'C' || e.k === 'L');
@@ -64,16 +67,21 @@ export function build(p: Project, o: BuildOptions = {}): { els: Placed[]; con: C
   return { els, con };
 }
 
-export function readPart(c: Circuit, con: Connections, part: Part, broken = false): Reading {
-  const def = defOf(part.def), v: Reading['v'] = {}, i: Reading['i'] = {};
-  for (const pin of def.pins) { v[pin.id] = c.voltage(nodeName(con.netOfPin(part.uuid, pin.id))); i[pin.id] = 0; }
+/** რომელი კვანძებიდან და ელემენტებიდან იკითხება კომპონენტი. წრედის აწყობამდე არ იცვლება, ამიტომ ერთხელ ითვლება. */
+export interface Plan { pins: [id: string, node: string][]; terms: [key: string, names: string[]][] }
+export function planOf(con: Connections, part: Part, broken = false): Plan {
+  const pins = defOf(part.def).pins.map((q): [string, string] => [q.id, nodeName(con.netOfPin(part.uuid, q.id))]), own = new Set(pins.map((q) => q[0]));
   // დენების რიგი მხოლოდ ელემენტების შემადგენლობაზეა დამოკიდებული და არა მნიშვნელობებზე
-  elementsIn(part, ideal, { broken }).forEach((e, k) => {
-    const cur = c.current(`${part.uuid}:${k}`);
-    termsOf(e).forEach(([, name], n) => { if (name in i) i[name] += cur[n] ?? 0; });
-  });
-  return { v, i, power: def.pins.reduce((s, pin) => s + v[pin.id] * i[pin.id], 0) };
+  return { pins, terms: elementsIn(part, ideal, { broken }).map((e, k): [string, string[]] => [`${part.uuid}:${k}`, termsOf(e).map(([, name]) => (own.has(name) ? name : ''))]) };
 }
+export function readPlan(c: Circuit, plan: Plan): Reading {
+  const v: Reading['v'] = {}, i: Reading['i'] = {}; let power = 0;
+  for (const [id, node] of plan.pins) { v[id] = c.voltage(node); i[id] = 0; }
+  for (const [key, names] of plan.terms) { const cur = c.current(key); for (let n = 0; n < names.length; n++) if (names[n]) i[names[n]] += cur[n] ?? 0; }
+  for (const [id] of plan.pins) power += v[id] * i[id];
+  return { v, i, power };
+}
+export const readPart = (c: Circuit, con: Connections, part: Part, broken = false): Reading => readPlan(c, planOf(con, part, broken));
 export function readVoltage(c: Circuit, con: Connections, red?: string, black?: string): number | undefined {
   return red && black ? c.voltage(nodeName(con.netOfHole(red))) - c.voltage(nodeName(con.netOfHole(black))) : undefined;
 }

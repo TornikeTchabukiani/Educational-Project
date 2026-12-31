@@ -29,7 +29,7 @@ const ones = (s: string) => Object.fromEntries(s.split(' ').map((p) => [p, 1]));
 
 describe('სახელოსნოს სია', () => {
   it('36 მიკროსქემა რჩება და ყველა მზა წრედი მათით არის აწყობილი', () => {
-    expect(offered.filter((d) => d.box)).toHaveLength(36); expect(chipDefs).toHaveLength(82);
+    expect(offered.filter((d) => d.box && d.id !== 'nano')).toHaveLength(36); expect(chipDefs).toHaveLength(82);
     for (const [k, p] of Object.entries(circuits)) for (const q of p.parts) expect(offered.some((d) => d.id === q.def), `${k}: ${q.def}`).toBe(true);
     for (const g of chipGroups) expect(offered.some((d) => d.group === g), g).toBe(true);
   });

@@ -3,7 +3,13 @@ import { strToU8, zipSync } from 'fflate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toKicad } from '../kicad/export';
 import { misfit, alignBend, bendIndex, boards, defaultLeads, fits, freeSpot, HOME, LEFT, lostOn, resize, rightOf, holeOf, nearestHole, newJumper, occupied, middle, placeAt, rotate, seat, shift, turnOf, twoRow, wireColors, type Hole } from '../model/board';
-import { defaults, defOf, eng, isSource, offered } from '../model/library';
+import { defaults, defOf, eng, isSource, offered, polesOf } from '../model/library';
+import { silk } from '../model/mcu';
+import { CodeError, compile, warm } from '../code/compiler';
+import { fresh, stamp, starter } from '../code/program';
+import { CodePanel, type Build } from './Code';
+import type { Place } from './Pane';
+import type { Program } from '../model/types';
 import { activeView, isGround, onBoard } from '../model/connect';
 import { chipGroups } from '../model/chips';
 import { actual } from '../model/real';
@@ -14,7 +20,7 @@ import { clipOf, isEmpty, likeOf, nextRef, paste, type Clip, type Like } from '.
 import { link, match, pairs } from '../model/link';
 import { BoardScene, thumbnails } from '../three/scene';
 import { Check, Linker } from './Check';
-import { Inspector } from './Inspector';
+import { Control, Inspector } from './Inspector';
 import { guides } from '../content/guides';
 import { Instruments, type Aim } from './Instruments';
 import { meetsAll, partText } from '../search/find';
@@ -52,7 +58,7 @@ const levels: Record<Level, [name: string, text: string]> = {
   pro: ['მაღალი', 'დამატებით: მოდელის პარამეტრები (β, ESR, γ და სხვა), მათი წყარო და შეზღუდვები, LC მეტრი, სპექტრისა და ლოგიკური ანალიზატორი.'],
 };
 const remember = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* არ არის აუცილებელი */ } return null; };
-const groups = ['წყაროები', 'პასიური', 'ნახევარგამტარი', 'მიკროსქემები', ...chipGroups, 'ბგერა', 'მართვა'];
+const groups = ['წყაროები', 'მიკროკონტროლერები', 'პასიური', 'ნახევარგამტარი', 'მიკროსქემები', ...chipGroups, 'ბგერა', 'მართვა'];
 const speeds: [number, string][] = [[1, 'რეალური დრო'], [0.1, '10-ჯერ ნელა'], [0.01, '100-ჯერ ნელა'], [0.001, '1000-ჯერ ნელა'], [0.0001, '10 000-ჯერ ნელა']];
 
 function save(name: string, data: BlobPart, type: string) {
@@ -85,9 +91,25 @@ export function Workshop() {
   const activate = useCallback((source: Project['source']) => { const p = store.get().project; if (p.source !== source) store.edit({ ...p, source }, false); }, []);
   const showPane = (k: Pane) => { renderPane(k); remember('wredebi.pane', k); if (k !== 'both') activate(k === 'sheet' ? 'schematic' : 'board'); if (k === 'board') setSpice(false); };
   const view3d = useMemo(() => activeView(project), [project]);
-  const { snap, sim } = useSimulation(view3d, running, speed, scene, selected);
+  const { snap, sim, logOf } = useSimulation(view3d, running, speed, scene, selected);
   const part = project.parts.find((q) => q.uuid === selected), jumper = project.jumpers.find((q) => q.uuid === selected);
-  const powered = view3d.parts.some((q) => isSource(q.def));
+  const powered = view3d.parts.some((q) => polesOf(q));
+  // მიკროკონტროლერის პროგრამა
+  const nanos = project.parts.filter((q) => q.def === 'nano'), [coding, setCoding] = useState(false), [codeOf, setCodeOf] = useState(''), [builds, setBuilds] = useState<Record<string, Build>>({}), [codePlace, setCodePlace] = useState<Place>('dock'), codeId = nanos.find((q) => q.uuid === codeOf)?.uuid ?? nanos[0]?.uuid ?? '', docked = coding && nanos.length > 0 && codePlace === 'dock';
+  const setProgram = (id: string, program: Program | undefined) => { const p = store.get().project; store.edit({ ...p, parts: p.parts.map((q) => { if (q.uuid !== id) return q; const { program: _, ...rest } = q; return program ? { ...rest, program } : rest; }) }, false); };
+  /** თარგმნის ყველა პროგრამას, რომელიც ჯერ არ არის თარგმნილი; false, თუ შეცდომაა. */
+  const compileAll = async (ids: string[]): Promise<boolean> => {
+    let ok = true;
+    for (const id of ids) {
+      const q = store.get().project.parts.find((x) => x.uuid === id), program = q?.program; if (!program || fresh(program)) { setBuilds((b) => ({ ...b, [id]: {} })); continue; }
+      setBuilds((b) => ({ ...b, [id]: { busy: true } }));
+      try { const r = await compile(program.lang, program.code), now = store.get().project.parts.find((x) => x.uuid === id)?.program; if (now?.code === program.code && now.lang === program.lang) setProgram(id, { ...now, image: r.image, of: stamp(now.lang, now.code), flash: r.flash, ram: r.ram }); setBuilds((b) => ({ ...b, [id]: {} })); }
+      catch (e) { ok = false; setBuilds((b) => ({ ...b, [id]: e instanceof CodeError ? { problems: e.problems } : { error: (e as Error).message } })); setCodeOf(id); setCoding(true); }
+    }
+    return ok;
+  };
+  const toggleRun = async () => { if (running) return setRunning(false); if (!powered) return setMessage('ჯერ წყარო დაამატეთ, მაგალითად კვების ბლოკი. მის გარეშე წრედში დენი არ გაივლის.'); if (await compileAll(nanos.map((q) => q.uuid))) setRunning(true); };
+  const upload = async () => { const q = store.get().project.parts.find((x) => x.uuid === codeId); if (q && !q.program) setProgram(codeId, { lang: 'ino', code: starter.ino }); if (await compileAll([codeId]) && !running) { if (powered) setRunning(true); else setMessage('Nano-ს კვება სჭირდება: ჩართეთ USB ან წყარო მიუერთეთ.'); } };
 
   const findings = useMemo(() => (checking ? inspect(project, level !== 'child') : []), [checking, project, level]), issues = useMemo(() => (checking ? compare(project) : []), [checking, project]), mates = useMemo(() => pairs(project), [project]);
   // მინიშნება მხოლოდ ერთ ნაბიჯს ეხება: შესრულების შემდეგ თავისით ქრება
@@ -166,7 +188,7 @@ export function Workshop() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input:not([type=range]), select, textarea')) return;
+      if ((e.target as HTMLElement).closest('input:not([type=range]), select, textarea, [contenteditable=true], .side.code, .codepop')) return;
       const ctrl = e.ctrlKey || e.metaKey, code = e.code;
       if (ctrl && (code === 'KeyC' || code === 'KeyV') && !live.current.running && !e.shiftKey && !e.altKey) { if (code === 'KeyC' ? copy() : pasteIn()) e.preventDefault(); }
       else if (ctrl && code === 'KeyZ' && !live.current.running) { e.preventDefault(); if (e.shiftKey) store.redo(); else store.undo(); }
@@ -270,6 +292,8 @@ export function Workshop() {
       own(); setSelected(id);
       const q = p.parts.find((z) => z.uuid === id), control = q && defOf(q.def).control;
       if (run) {
+        // დაფაზე დაჭერა კვებას არ თიშავს: მხოლოდ გადატვირთვის ღილაკი მუშაობს
+        if (q?.def === 'nano') { if (hit!.key) sim.current?.reset(id); return; }
         if (control?.kind === 'toggle') setPart(id, { control: (q!.control ?? control.default) ? 0 : 1 }, false);
         if (control?.kind === 'hold') { hold.current = id; setPart(id, { control: 1 }, false); }
         return;
@@ -339,12 +363,16 @@ export function Workshop() {
       const item = p.parts.find((q) => q.uuid === sel), j = p.jumpers.find((q) => q.uuid === sel);
       const handles = run || d ? [] : j ? [j.from, j.to] : item && legged(item) ? Object.values(item.board).flat() : [];
       const bends = run || d ? [] : j ? j.via ?? [] : item ? Object.values(item.via ?? {}).flat() : [];
-      s.hint(over && !d && t.k !== 'place' ? hole?.id : undefined, handles, bends);
+      // მიკროკონტროლერის დაფა ხვრელებს ფარავს: იქ ფეხის სახელი ჩანს და არა ხვრელისა
+      const hit = over && !d && t.k !== 'place' ? s.hitAt(e.clientX, e.clientY) : undefined, cover = hit && p.parts.find((z) => z.uuid === hit.id && z.def === 'nano');
+      s.hint(over && !d && t.k !== 'place' && !cover ? hole?.id : undefined, handles, bends);
       // მინიშნება კურსორთან
       const label = tip.current!; let text = '';
       if (over && !d && e.pointerType === 'mouse' && t.k !== 'place') {
-        const id = t.k === 'select' ? s.itemAt(e.clientX, e.clientY) : undefined, q = p.parts.find((z) => z.uuid === id);
-        if (q) text = `${q.ref} · ${q.def === 'led' ? defOf(q.def).name : defOf(q.def).valueText(q.params)}`;
+        const id = t.k === 'select' ? hit?.id : undefined, q = p.parts.find((z) => z.uuid === id);
+        if (cover && hit.pad) { const at = cover.board[hit.pad][0]; text = `${cover.ref} · ${silk(hit.pad)}${run && sim.current ? ` · ${eng(sim.current.holeVoltage(at), 'V')}` : ` · ${at}`}`; }
+        else if (cover && hit.key) text = 'გადატვირთვის ღილაკი';
+        else if (q) text = `${q.ref} · ${q.def === 'led' ? defOf(q.def).name : defOf(q.def).valueText(q.params)}`;
         else if (hole) text = run && sim.current ? `${hole.id} · ${eng(sim.current.holeVoltage(hole.id), 'V')}` : hole.id;
       }
       label.textContent = text; label.hidden = !text;
@@ -454,9 +482,9 @@ export function Workshop() {
     : tool.k === 'probe' ? (tool.aim.side === 'clamp' ? 'ის კომპონენტი აირჩიეთ, რომლის დენიც გაინტერესებთ.' : `ხვრელს დააჭირეთ, სადაც ${leadOf(project, tool.aim) ?? `${tool.aim.side === 'red' ? 'წითელი' : 'შავი'} შუპი`} უნდა შეეხოს.`) : '';
 
   return (
-    <div className={`workshop pane-${pane}${running ? ' running' : ''}${left ? '' : ' noleft'}${right ? '' : ' noright'}`}>
+    <div className={`workshop pane-${pane}${running ? ' running' : ''}${left ? '' : ' noleft'}${right ? '' : ' noright'}${docked ? ' coding' : ''}`}>
       <div className="toolbar">
-        <button className="primary run" onClick={() => { if (!running && !powered) return setMessage('ჯერ წყარო დაამატეთ, მაგალითად კვების ბლოკი. მის გარეშე წრედში დენი არ გაივლის.'); setRunning(!running); }} aria-pressed={running}>{running ? '■ გაჩერება' : pane === 'both' ? (drawing ? '▶ სქემის ჩართვა' : '▶ დაფის ჩართვა') : '▶ ჩართვა'}</button>
+        <button className="primary run" onClick={() => void toggleRun()} aria-pressed={running}>{running ? '■ გაჩერება' : pane === 'both' ? (drawing ? '▶ სქემის ჩართვა' : '▶ დაფის ჩართვა') : '▶ ჩართვა'}</button>
         <span className="segmented three" role="group" aria-label="რა ჩანს">{([['sheet', 'სქემა'], ['board', 'დაფა'], ['both', 'ორივე']] as const).map(([k, n]) => <button key={k} aria-pressed={pane === k} onClick={() => showPane(k)}>{n}</button>)}</span>
         <span className="edit">
           <button disabled={running || !past.length} onClick={store.undo} title="Ctrl+Z">უკან</button><button disabled={running || !future.length} onClick={store.redo} title="Ctrl+Y">წინ</button>
@@ -464,6 +492,7 @@ export function Workshop() {
           {drawing && <><button disabled={running} aria-pressed={tool.k === 'ground'} onClick={() => { setMessage(''); setTool(tool.k === 'ground' ? { k: 'select' } : { k: 'ground', rot: 0 }); }}>მიწა</button>{level !== 'child' && <button disabled={running} aria-pressed={tool.k === 'label'} onClick={() => { setMessage(''); setTool(tool.k === 'label' ? { k: 'select' } : { k: 'label' }); }}>სახელი</button>}</>}
           {level !== 'child' && <button aria-pressed={spice} disabled={running} title="SPICE-ის ანალიზი სქემიდან" onClick={() => { if (!spice) { if (pane === 'board') showPane('both'); activate('schematic'); if (!project.spice) store.edit({ ...store.get().project, spice: newSetup() }, false); } else if (tool.k === 'trace') setTool({ k: 'select' }); setSpice(!spice); }}>SPICE</button>}
         </span>
+        {nanos.length > 0 && <button className="codebtn" aria-pressed={coding} title="მიკროკონტროლერის პროგრამა" onClick={() => { setCoding(!coding); if (!coding) { warm(); setRight(true); const q = nanos.find((x) => x.uuid === selected); if (q) setCodeOf(q.uuid); } }}>კოდი</button>}
         <button className="checkbtn" disabled={running} aria-pressed={checking && !running} title="სქემის შეცდომები და დაფის შედარება სქემასთან" onClick={() => { setChecking(!checking); if (!checking) setRight(true); }}>შემოწმება</button>
         {pane !== 'sheet' && <span className="views" role="group" aria-label="დაფის ხედი">{(['top', 'angle'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => { setView(v); viewRef.current = v; scene.current?.view(v); }}>{v === 'top' ? 'ზემოდან' : '3D'}</button>)}</span>}
         <span className="level"><button aria-expanded={menu} onClick={() => setMenu(!menu)}>დონე: {levels[level][0]} ▾</button>
@@ -481,7 +510,7 @@ export function Workshop() {
         <input className="find" type="search" aria-label="ძებნა" placeholder={level === 'child' ? 'ძებნა, მაგ. დიოდი' : 'ძებნა, მაგ. 595'} value={find} onChange={(e) => setFind(e.target.value.slice(0, 60))} />
         {groups.map((g) => { const word = find.trim(), list = offered.filter((d) => d.group === g && (d.basic || level !== 'child') && (!word || meetsAll(word, partText(d)))), open = group === g || !!word; return list.length > 0 && (
           <section key={g}><h2><button aria-expanded={open} onClick={() => { const n = open ? '' : g; setGroup(n); remember('wredebi.group', n); }}><i>{open ? '▾' : '▸'}</i>{g}<small>{list.length}</small></button></h2>
-            {open && <div className={list[0].box ? 'rows' : ''}>{list.map((d) => (
+            {open && <div className={g === 'მიკროკონტროლერები' ? 'boards' : list[0].box ? 'rows' : ''}>{list.map((d) => (
               <button key={d.id} title={d.box ? d.description.hobby : undefined} aria-label={d.box ? d.name : undefined} disabled={running} aria-pressed={tool.k === 'place' && tool.def === d.id} onPointerDown={(e) => pick(e, d.id)} onKeyDown={(e) => { if (e.key === 'Enter') { if (isSource(d.id) && !drawing) addSource.current(d.id); else setTool({ k: 'place', def: d.id, rot: 0 }); } }}>
                 {pics[d.id] && <img src={pics[d.id]} alt="" draggable={false} />}{d.box ? <><b>{d.name.split(' · ')[0]}</b><span>{d.name.split(' · ')[1]}</span></> : <span>{d.name}</span>}</button>))}</div>}</section>); })}
         {find.trim() && <>{higher > 0 && <div className="nohit">საშუალო დონეზე კიდევ {higher} კომპონენტი გამოჩნდება.<button disabled={running} onClick={() => store.level('hobby')}>საშუალო დონის ჩართვა</button></div>}<Results q={find} kinds={ELSEWHERE} busy={running} title="სხვა შედეგები" none="სხვა განყოფილებებში ვერაფერი მოიძებნა." take={(h) => { if (h.kind !== 'circuit') return false; setTool({ k: 'select' }); setSelected(undefined); setMessage(''); openCircuit(h.id); requestAnimationFrame(() => sheetPane.current?.fit()); return true; }} /></>}
@@ -503,6 +532,7 @@ export function Workshop() {
       </div>
         <button className="edge l" aria-label={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} title={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} onClick={() => { setLeft(!left); remember('wredebi.left', left ? '0' : '1'); }}>{left ? '‹' : '›'}</button>
         <button className="edge r" aria-label={right ? 'მარჯვენა პანელის აკეცვა' : 'მარჯვენა პანელის გაშლა'} title={right ? 'მარჯვენა პანელის აკეცვა' : 'მარჯვენა პანელის გაშლა'} onClick={() => setRight(!right)}>{right ? '›' : '‹'}</button>
+        {docked && part && part.def !== 'nano' && <div className="quick"><b>{part.ref}</b><Control part={part} set={(control) => setPart(part.uuid, { control }, false)} /><button onClick={() => setCoding(false)}>თვისებები</button></div>}
         <div className="float">
           {origin && <a className="button" href={`#reference/${origin.id}`}>← სტატიაში: {origin.title}</a>}
           {running && <select aria-label="სიმულაციის სიჩქარე" value={speed} onChange={(e) => setSpeed(+e.target.value)}>{speeds.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
@@ -510,9 +540,10 @@ export function Workshop() {
         </div>
       </div>
       {spice && pane !== 'board' && <Spice pro={level === 'pro'} project={project} edit={(q) => store.edit({ ...store.get().project, spice: q }, false)} picking={tool.k === 'trace'} pick={(on) => setTool(on ? { k: 'trace' } : { k: 'select' })} onTags={setTags} onClose={() => { setSpice(false); if (tool.k === 'trace') setTool({ k: 'select' }); }} save={(name, data) => save(name, data, 'text/plain')} />}
-      <aside className="side">
+      {coding && nanos.length > 0 && <CodePanel parts={nanos} id={codeId} pick={setCodeOf} running={running} build={builds[codeId] ?? {}} log={logOf(codeId)} place={codePlace} setPlace={setCodePlace} onLabels={(plot) => { const p = store.get().project; store.edit({ ...p, parts: p.parts.map((q) => (q.uuid === codeId ? { ...q, plot } : q)) }, false); }} onProgram={(q) => { setProgram(codeId, q); if (builds[codeId]?.problems || builds[codeId]?.error) setBuilds((b) => ({ ...b, [codeId]: {} })); }} onUpload={() => void upload()} onSend={(x) => sim.current?.send(codeId, x)} onClose={() => setCoding(false)} />}
+      <aside className="side" hidden={docked}>
         {checking && !running && <Check findings={findings} issues={issues} hint={hint} drawn={project.parts.some((q) => q.sch) || drawn.wires.length > 0} built={project.parts.some(onBoard)} chosen={chosen} show={(ids, where) => { setTool({ k: 'select' }); reveal(where); choose(ids); }} mates={mates} onLink={tie} onMatch={() => tieAll()} onHint={(q) => { if (q) { setTool({ k: 'select' }); reveal('board'); } setAsked(q); }} onClose={() => setChecking(false)} />}
-        <Inspector sheet={drawing} extra={extra} onCopy={() => double(part!)} linker={mates.some((q) => q.part.uuid === selected) && !checking ? <Linker mates={mates.filter((q) => q.part.uuid === selected)} onLink={tie} /> : undefined} onMirror={mirror} onModel={level !== 'child' && drawing ? (model) => setPart(part!.uuid, { model: model || undefined }) : undefined} part={part} jumper={jumper} reading={part && snap?.readings.get(part.uuid)} charge={selected ? snap?.charge.get(selected) : undefined} actual={part && project.conditions?.spread ? actual(part, project.conditions) : undefined} detail={snap?.detail?.uuid === selected ? snap?.detail : undefined} onStraighten={() => { let p = project; for (const pin of part ? Object.keys(part.via ?? {}) : [undefined]) p = withVia(p, selected!, pin, []); store.edit(p); }} running={running} broken={!!snap?.failures.some((f) => f.uuid === selected)} level={level} empty={!project.parts.length}
+        <Inspector sheet={drawing} onReset={() => sim.current?.reset(selected!)} extra={extra} onCopy={() => double(part!)} linker={mates.some((q) => q.part.uuid === selected) && !checking ? <Linker mates={mates.filter((q) => q.part.uuid === selected)} onLink={tie} /> : undefined} onMirror={mirror} onModel={level !== 'child' && drawing ? (model) => setPart(part!.uuid, { model: model || undefined }) : undefined} part={part} jumper={jumper} reading={part && snap?.readings.get(part.uuid)} charge={selected ? snap?.charge.get(selected) : undefined} actual={part && project.conditions?.spread ? actual(part, project.conditions) : undefined} detail={snap?.detail?.uuid === selected ? snap?.detail : undefined} onStraighten={() => { let p = project; for (const pin of part ? Object.keys(part.via ?? {}) : [undefined]) p = withVia(p, selected!, pin, []); store.edit(p); }} running={running} broken={!!snap?.failures.some((f) => f.uuid === selected)} level={level} empty={!project.parts.length}
           onParams={(params) => setPart(part!.uuid, { params }, !running)} onControl={(control) => setPart(part!.uuid, { control }, false)} onRotate={turn} onRemove={() => remove()}
           onColor={(c) => store.edit({ ...project, jumpers: project.jumpers.map((j) => (j.uuid === selected ? { ...j, color: c } : j)) })} />
         <Instruments project={project} view={view3d} sheet={drawing} name={(at) => spotName(project, at)} draw={(id) => { setMessage(''); setTool({ k: 'meter', rot: 0, ...(id ? { id } : {}) }); }} snap={snap} speed={speed} scopeAllowed={level !== 'child'} pro={level === 'pro'} aim={tool.k === 'probe' ? tool.aim : undefined} setAim={(aim) => setTool(aim ? { k: 'probe', aim } : { k: 'select' })} edit={(list) => { const was = project.instruments, turned = list.find((q) => q.kind === 'meter' && q.mode[0] !== 'V' && was.some((x) => x.uuid === q.uuid && x.kind === 'meter' && x.mode[0] === 'V')); setInstruments(list); if (drawing && turned) store.edit(insertInline(store.get().project, turned.uuid), false); }} />

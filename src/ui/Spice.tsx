@@ -110,6 +110,7 @@ export function Spice({ project, edit, picking, pick, onTags, onClose, pro, save
           {ownAnalysis(setup.directives) && <p className="fine">ანალიზი დირექტივებში არის მითითებული, ამიტომ აქაური პარამეტრები არ გამოიყენება.</p>}
         </div>
         <div className="output">
+          {view.parts.some((q) => q.def === 'nano') && <p className="fine">SPICE მიკროკონტროლერის პროგრამას არ ასრულებს: Nano-ს ფეხები აქ თავისუფალ შესავლებად ითვლება.</p>}
           {error && <p className="warn" role="alert">{error}</p>}
           {tab === 'plot' && <>
             {(first ? first.xKind !== 'none' : a.k !== 'op') || chance ? <div className="traces"><button aria-pressed={picking} onClick={() => pick(!picking)} title="დააჭირეთ სადენს ძაბვისთვის, კომპონენტს დენისთვის">⌖ სქემიდან არჩევა</button>

@@ -3,7 +3,8 @@ import { floating } from './chips';
 import { type Hole, holesOn, occupied } from './board';
 import { boardView, connections, isGround, meterPins, onBoard, sheetView } from './connect';
 import { inside, same } from './geometry';
-import { defOf, isSource } from './library';
+import { defOf, isSource, polesOf } from './library';
+import { nanoIO } from './mcu';
 import { SYMMETRIC } from './link';
 import { anchors, sheetOf } from './sheet';
 import type { Meter, Part, Project } from './types';
@@ -76,7 +77,7 @@ export function compare(p: Project): Issue[] {
   }
 
   const lost = drawn.filter((q) => !onBoard(q)).sort((a, b) => +isSource(b.def) - +isSource(a.def));
-  for (const q of lost) out.push({ k: 'place', ids: [q.uuid], text: `დადეთ დაფაზე ${q.ref}: ${defOf(q.def).name.toLowerCase()}.` });
+  for (const q of lost) out.push({ k: 'place', ids: [q.uuid], text: `დადეთ დაფაზე ${q.ref}: ${/^[A-Z0-9]/.test(defOf(q.def).name) ? defOf(q.def).name : defOf(q.def).name.toLowerCase()}.` });
   const alien = p.parts.filter((q) => onBoard(q) && !q.sch); if (alien.length) { const rest = alien.filter((q) => !lost.some((x) => x.def === q.def)); if (rest.length) out.push({ k: 'extra', ids: rest.map((q) => q.uuid), text: `დაფაზე დევს, სქემაზე კი არ არის: ${rest.map((q) => q.ref).join(', ')}. დახატეთ სქემაზეც ან დაფიდან მოხსენით.` }); }
 
   // გაწყვეტილი კვანძები: ზოლებს შორის უმოკლესი სადენები
@@ -106,25 +107,28 @@ export function inspect(p: Project, ground = true): Finding[] {
   const meters = v.instruments.filter((q): q is Meter => q.kind === 'meter'), touch = new Map<string, number>(), up = (n: string) => touch.set(n, (touch.get(n) ?? 0) + 1);
   for (const q of v.parts) for (const d of defOf(q.def).pins) up(net(q, d.id));
   const ends = meters.map((m) => [con.netOfHole(m.red!), con.netOfHole(m.black!)] as const); for (const e of ends) e.forEach(up);
-  const sources = v.parts.filter((q) => isSource(q.def));
+  const sources = v.parts.filter((q) => polesOf(q)), plus = (q: Part) => net(q, polesOf(q)![0]), minus = (q: Part) => net(q, polesOf(q)![1]), volts = (q: Part) => (q.def === 'nano' ? 5 : q.params.voltage);
   if (v.parts.length && !sources.length && !meters.some((m) => m.mode === 'R') && !v.instruments.some((q) => q.kind === 'lcr')) add('warn', 'სქემაზე წყარო არ არის, ამიტომ დენი ვერ გაივლის.');
-  for (const s of sources) if (net(s, '+') === net(s, '-')) add('bad', `${s.ref}: პლიუსი და მინუსი პირდაპირ არის შეერთებული. ეს მოკლე ჩართვაა.`, [s]);
-  for (let i = 0; i < sources.length; i++) for (const b of sources.slice(i + 1)) { const a = sources[i]; if (net(a, '+') === net(a, '-') || net(b, '+') === net(b, '-')) continue; if (net(a, '+') === net(b, '-') && net(a, '-') === net(b, '+')) add('bad', `${a.ref} და ${b.ref} ერთმანეთის პირისპირ არის ჩართული: დიდი დენი გაივლის.`, [a, b]); else if (net(a, '+') === net(b, '+') && net(a, '-') === net(b, '-') && a.params.voltage !== b.params.voltage) add('warn', `${a.ref} და ${b.ref} პარალელურად არის ჩართული, მათი ძაბვები კი განსხვავებულია. ამის გამო ერთი წყარო მეორეზე განიმუხტება.`, [a, b]); }
+  for (const s of sources) if (plus(s) === minus(s)) add('bad', `${s.ref}: პლიუსი და მინუსი პირდაპირ არის შეერთებული. ეს მოკლე ჩართვაა.`, [s]);
+  for (let i = 0; i < sources.length; i++) for (const b of sources.slice(i + 1)) { const a = sources[i]; if (plus(a) === minus(a) || plus(b) === minus(b)) continue; if (plus(a) === minus(b) && minus(a) === plus(b)) add('bad', `${a.ref} და ${b.ref} ერთმანეთის პირისპირ არის ჩართული: დიდი დენი გაივლის.`, [a, b]); else if (plus(a) === plus(b) && minus(a) === minus(b) && volts(a) !== volts(b)) add('warn', `${a.ref} და ${b.ref} პარალელურად არის ჩართული, მათი ძაბვები კი განსხვავებულია. ამის გამო ერთი წყარო მეორეზე განიმუხტება.`, [a, b]); }
 
-  const across = (a: string, b: string) => sources.find((s) => (net(s, '+') === a && net(s, '-') === b) || (net(s, '+') === b && net(s, '-') === a));
+  const across = (a: string, b: string) => sources.find((s) => (plus(s) === a && minus(s) === b) || (plus(s) === b && minus(s) === a));
   for (const q of v.parts) {
-    if (isSource(q.def) && net(q, '+') === net(q, '-')) continue;
+    if (polesOf(q) && plus(q) === minus(q)) continue;
     const d = defOf(q.def), open = d.pins.filter((x) => touch.get(net(q, x.id)) === 1), two = d.pins.length === 2;
-    if (open.length === d.pins.length) add('warn', `${q.ref} არაფერთან არის მიერთებული.`, [q]);
+    if (open.length === d.pins.length) { if (q.def !== 'nano') add('warn', `${q.ref} არაფერთან არის მიერთებული.`, [q]); }
     else if (q.def === 'relay') { const coil = open.filter((x) => x.id[0] === 'A'); if (coil.length) add('warn', `${q.ref}: კოჭის ფეხი მიუერთებელია, რელე ვერ ჩაირთვება.`, [q]); }
     else if (q.def === 'potentiometer') { if (open.length > 1 || open.some((x) => x.id === 'W')) add('warn', `${q.ref}: ${open.some((x) => x.id === 'W') ? 'მცოცი კონტაქტი მიუერთებელია, სახელურის ტრიალი არაფერს შეცვლის' : 'მხოლოდ ერთი ფეხია მიერთებული'}.`, [q]); }
     else if (defOf(q.def).box) for (const id of floating(q.def, open.map((x) => x.id))) add('warn', `${q.ref} (${id}): ${id === 'VCC' || id === 'GND' ? 'კვების ფეხი მიუერთებელია, მიკროსქემა ვერ იმუშავებს' : 'შესავალი თავისუფალია. ის პლიუსს ან მინუსს უნდა შევუერთოთ, რადგან თავისუფალი შესავალი შემთხვევით მნიშვნელობას იღებს'}.`, [q]);
     else if (q.def === 'sevenseg') { if (open.some((x) => x.id === 'COM')) add('warn', `${q.ref}: საერთო ფეხი (COM) მიუერთებელია, ამიტომ არც ერთი სეგმენტი არ აინთება.`, [q]); }
     else for (const x of open) add('warn', SYMMETRIC.has(q.def) ? `${q.ref}: ერთი ფეხი მიუერთებელია.` : `${pinName(q, x.id)}: ფეხი მიუერთებელია.`, [q]);
     if (two && !isSource(q.def) && net(q, d.pins[0].id) === net(q, d.pins[1].id)) add('warn', `${q.ref}: ორივე ფეხი ერთ კვანძთან არის შეერთებული, ამიტომ კომპონენტში დენი არ გაივლის.`, [q]);
-    if (q.def === 'led') { const a = net(q, 'A'), k = net(q, 'K'), s = a === k ? undefined : across(a, k); if (s) add('bad', net(s, '+') === a ? `${q.ref} წყაროზე პირდაპირ არის ჩართული და გადაიწვება. მიმდევრობით რეზისტორი დაამატეთ, მაგალითად 330 Ω.` : `${q.ref} უკუღმაა და წყაროზე პირდაპირ არის ჩართული. მოაბრუნეთ და მიმდევრობით რეზისტორი დაამატეთ.`, [q]); }
+    if (q.def === 'led') { const a = net(q, 'A'), k = net(q, 'K'), s = a === k ? undefined : across(a, k); if (s) add('bad', plus(s) === a ? `${q.ref} წყაროზე პირდაპირ არის ჩართული და გადაიწვება. მიმდევრობით რეზისტორი დაამატეთ, მაგალითად 330 Ω.` : `${q.ref} უკუღმაა და წყაროზე პირდაპირ არის ჩართული. მოაბრუნეთ და მიმდევრობით რეზისტორი დაამატეთ.`, [q]);
+      // შუქდიოდი მიკროკონტროლერის ფეხზე რეზისტორის გარეშე
+      else if (a !== k) for (const [x, y] of [[a, k], [k, a]]) { const m = v.parts.find((n) => n.def === 'nano' && nanoIO.some((id) => net(n, id) === x) && [net(n, 'GND'), net(n, 'GND2'), net(n, '5V'), ...nanoIO.map((id) => net(n, id))].includes(y)); if (m && !sources.some((n) => plus(n) === x || minus(n) === x)) { add('bad', `${q.ref} ${m.ref}-ის ფეხზე რეზისტორის გარეშეა ჩართული: ფეხიც გადაიტვირთება და შუქდიოდიც. მიმდევრობით რეზისტორი დაამატეთ, მაგალითად 220 Ω.`, [q]); break; } }
+    }
     if (q.def === 'sevenseg') { const bare = SEGMENTS.filter((s) => net(q, s) !== net(q, 'COM') && across(net(q, s), net(q, 'COM'))); if (bare.length) add('bad', `${q.ref}: ${bare.join(', ')} სეგმენტი წყაროზე რეზისტორის გარეშეა ჩართული და გადაიწვება. ყოველ სეგმენტს მიმდევრობით რეზისტორი დაუმატეთ, მაგალითად 330 Ω.`, [q]); }
-    if (q.def === 'capacitor-pol') { const s = across(net(q, '+'), net(q, '-')); if (s && s.def !== 'generator' && net(s, '-') === net(q, '+') && net(q, '+') !== net(q, '-')) add('bad', `${q.ref} უკუღმაა: მისი პლიუსი წყაროს მინუსს უერთდება. ასეთი კონდენსატორი ფუჭდება.`, [q]); }
+    if (q.def === 'capacitor-pol') { const s = across(net(q, '+'), net(q, '-')); if (s && s.def !== 'generator' && minus(s) === net(q, '+') && net(q, '+') !== net(q, '-')) add('bad', `${q.ref} უკუღმაა: მისი პლიუსი წყაროს მინუსს უერთდება. ასეთი კონდენსატორი ფუჭდება.`, [q]); }
   }
   meters.forEach((m, i) => {
     const [a, b] = ends[i], name = meters.length > 1 ? `მულტიმეტრი ${i + 1}` : 'მულტიმეტრი';
@@ -136,7 +140,7 @@ export function inspect(p: Project, ground = true): Finding[] {
 
   // წრედის ნაწილი, რომელიც წყარომდე ვერ აღწევს
   if (sources.length) {
-    const near = new Set(sources.flatMap((s) => [net(s, '+'), net(s, '-')])), left = new Set(v.parts.filter((q) => !isSource(q.def)));
+    const near = new Set(sources.flatMap((s) => [plus(s), minus(s)])), left = new Set(v.parts.filter((q) => !polesOf(q)));
     ends.forEach(([a, b], i) => { if (meters[i].mode[0] === 'A') { if (near.has(a)) near.add(b); else if (near.has(b)) near.add(a); } });
     for (let go = true; go;) { go = false; for (const q of left) { const n = defOf(q.def).pins.map((d) => net(q, d.id)); if (n.some((x) => near.has(x))) { n.forEach((x) => near.add(x)); left.delete(q); go = true; } } ends.forEach(([a, b], i) => { if (meters[i].mode[0] === 'A' && near.has(a) !== near.has(b)) { near.add(a); near.add(b); go = true; } }); }
     const far = [...left].filter((q) => defOf(q.def).pins.some((d) => touch.get(net(q, d.id))! > 1)); if (far.length) add('warn', `წყაროსთან არ არის დაკავშირებული: ${list(far)}.`, far);
@@ -145,6 +149,7 @@ export function inspect(p: Project, ground = true): Finding[] {
   const probed = new Set(p.instruments.flatMap((q) => (q.kind === 'meter' ? [] : q.kind === 'scope' ? q.channels.flatMap((c) => [c.sred, c.sblack]) : q.kind === 'logic' ? [q.sblack, ...q.channels.map((c) => c.sred)] : [q.sred, q.sblack])));
   const pins = anchors(p), tail = sheet.wires.flatMap((w) => [w.from, w.to].filter((e) => !probed.has(`@${e.join()}`) && !pins.some((a) => same(a, e)) && !sheet.wires.some((x) => x !== w && inside(x.from, x.to, e))).map(() => w));
   if (tail.length) add('warn', tail.length === 1 ? 'ერთი სადენის ბოლო არსად მიდის.' : `${tail.length} სადენის ბოლო არსად მიდის.`, tail);
-  if (ground && sources.length && !sheet.grounds.length && !sheet.labels.some((l) => isGround(l.text))) add('info', `მიწის ნიშანი არ არის. ძაბვა ${(sources.find((q) => q.def === 'supply') ?? sources[0]).ref}-ის მინუსიდან ითვლება.`);
+  const main = sources.find((q) => q.def === 'supply') ?? sources.find((q) => isSource(q.def)) ?? sources[0];
+  if (ground && sources.length && !sheet.grounds.length && !sheet.labels.some((l) => isGround(l.text))) add('info', `მიწის ნიშანი არ არის. ძაბვა ${main.ref}-ის ${main.def === 'nano' ? 'GND ფეხიდან' : 'მინუსიდან'} ითვლება.`);
   return out.sort((a, b) => 'bad warn info'.indexOf(a.level) - 'bad warn info'.indexOf(b.level));
 }

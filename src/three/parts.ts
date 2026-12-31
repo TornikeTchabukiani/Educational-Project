@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { waveAt } from '../engine/circuit';
 import { holeOf, HOME, LEFT, rightOf } from '../model/board';
 import { eng, isSource, ledColors, defOf } from '../model/library';
+import { nano } from './mcu';
 import { socket } from './media';
 import type { BoardSize, Jumper, Part, Point } from '../model/types';
 
@@ -422,6 +423,7 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true, size?: Bo
   edge = rightOf(size);
   const h = (pin: string, n = 0) => at(p.board[pin][n]);
   const g = ((): THREE.Group => {
+    if (p.def === 'nano') return nano(p, size);
     if (defOf(p.def).box) return dipChip(p);
     switch (p.def) {
       case 'supply': return supply(p, pose);

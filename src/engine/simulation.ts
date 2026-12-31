@@ -2,9 +2,12 @@ import { SEGMENTS, segmentCurrents } from '../model/segments';
 import type { Channel, Instrument, Meter, Part, Project, Reading } from '../model/types';
 import type { Connections } from '../model/connect';
 import { defOf } from '../model/library';
-import { build, nodeName, readMeter, readPart, readVoltage } from './build';
+import { nanoAt } from '../model/mcu';
+import { fresh } from '../code/program';
+import { build, nodeName, planOf, readMeter, readPart, readPlan, readVoltage, type Plan } from './build';
 import { ideal, thermal } from '../model/real';
 import { Circuit } from './circuit';
+import { idle, Nano, readImage } from './mcu';
 
 export interface Failure { uuid: string; ref: string; label: string; value: number; max: number; unit: string; fix: string }
 /** ოსცილოსკოპის ჩანაწერი: საერთო დრო და ყოველი არხის მნიშვნელობები. */
@@ -17,18 +20,22 @@ export const flips = (bounce: number, seed: number) => [0.12, 0.24, 0.4, 0.55, 0
 /** ცვლადი ძაბვის ერთ პერიოდზე ნაბიჯების უმცირესი რაოდენობა. */
 const PER_PERIOD = 40;
 /** ოსცილოსკოპის მეხსიერება წერტილებში. */
-const MEMORY = 30000;
+export const MEMORY = 30000;
 /** ხელსაწყოს ჩვენება რეალურ დროში ამდენ წამში ერთხელ ახლდება. */
 const REFRESH = 0.1;
-/** ერთ კადრზე გამოთვლას ამაზე მეტი დრო არ მიაქვს (ms); თუ არ ეყო, სიმულაცია უფრო ნელა მიდის. */
-/** ტესტში დროის ზღვარი არ მოქმედებს: შედეგი კომპიუტერის სისწრაფეზე არ უნდა იყოს დამოკიდებული. */
+/** ერთ კადრზე გამოთვლას ამაზე მეტი დრო არ მიაქვს (ms); თუ არ ეყო, სიმულაცია უფრო ნელა მიდის. ტესტში დროის ზღვარი არ მოქმედებს: შედეგი კომპიუტერის სისწრაფეზე არ უნდა იყოს დამოკიდებული. */
 const BUDGET = import.meta.env.MODE === 'test' ? Infinity : 12;
+/** რამდენიმე მიკროკონტროლერი ერთმანეთს ამ ბიჯით ელოდება, რომ ერთის გაგზავნილი სიგნალი მეორემ დროულად წაიკითხოს, s. */
+const TURN = 2e-5;
+/** ამდენ ხანში ერთხელ ხედავს პროგრამა სხვა მიკროსქემის ან გენერატორის სიგნალს, s. */
+const NOTICE = 1e-4;
 /** რელეს ჩართვის და გამორთვის დენი ნომინალურის ნაწილად და გადართვის დრო. */
 const PULL = 0.75, DROP = 0.1, TRAVEL = 5e-3;
 
 class Mean {
   private s = 0; private q = 0; private n = 0;
-  add(x: number) { this.s += x; this.q += x * x; this.n++; }
+  /** w: რამდენ ხანს გაგრძელდა ეს მნიშვნელობა. თანაბარი ნაბიჯებისას ყველა ერთნაირია. */
+  add(x: number, w = 1) { this.s += x * w; this.q += x * x * w; this.n += w; }
   get count() { return this.n; }
   get mean() { return this.n ? this.s / this.n : 0; }
   get square() { return this.n ? this.q / this.n : 0; }
@@ -66,6 +73,12 @@ export class Simulation {
   private light = new Map<string, Mean>();
   /** კონტაქტი ახლახან გადაირთო: პირველი ნაბიჯები ძალიან წვრილი უნდა იყოს. */
   private jolt = false;
+  private boards = new Map<string, Nano>();
+  private plans = new Map<string, Plan>();
+  /** ახლანდელი ნაბიჯის სიგრძე: გასაშუალოებისას მნიშვნელობის წონაა. */
+  private weight = 1;
+  /** ერთ კადრზე გამოთვლის დროის ზღვარი, ms. ცალკე ნაკადში მეტია, რადგან გვერდს არ აყოვნებს. */
+  budget = BUDGET;
   /** ელემენტების დარჩენილი მუხტი, %, და ის მნიშვნელობა, რომლითაც წრედი ახლა ითვლება. */
   private charge = new Map<string, number>(); private used = new Map<string, number>();
 
@@ -98,7 +111,38 @@ export class Simulation {
     // ომმეტრი მხოლოდ გამორთულ წრედში მუშაობს
     const instruments = this.project.instruments.filter((q) => q.kind !== 'meter' || q.mode !== 'R');
     const { els, con } = build(this.bounces.size ? { ...this.project, parts: this.project.parts.map((q) => { const b = this.bounces.get(q.uuid); return b ? { ...q, control: b.now } : q; }) } : this.project, { broken: this.broken, instruments, relays: this.relays, charge: this.drain ? this.charge : undefined });
-    this.con = con; this.used = new Map(this.charge); this.circuit.tune(els, thermal((this.project.conditions ?? ideal).temp));
+    this.con = con; this.used = new Map(this.charge); this.plans.clear(); this.circuit.tune(els, thermal((this.project.conditions ?? ideal).temp));
+    for (const id of this.boards.keys()) if (!this.project.parts.some((q) => q.uuid === id)) this.boards.delete(id);
+    for (const q of this.project.parts) if (q.def === 'nano') {
+      const want = q.program ? (fresh(q.program) ? q.program.image! : '') : undefined; let b = this.boards.get(q.uuid);
+      if (!b) { this.boards.set(q.uuid, (b = want === undefined ? new Nano(q.uuid, this) : new Nano(q.uuid, this, want ? readImage(want) : idle()))); this.loaded.set(q.uuid, want); }
+      b.bind(els); b.usb = q.control !== 0; if (this.loaded.get(q.uuid) !== want) { this.loaded.set(q.uuid, want); b.load(want ? readImage(want) : idle()); }
+    }
+    if (this.boards.size) this.wire();
+    this.smooth = els.some((e) => e.k === 'C' || e.k === 'L');
+  }
+  private loaded = new Map<string, string | undefined>();
+  /** რომელ ფეხს რა უერთდება: ამაზეა დამოკიდებული, რამდენად წვრილად უნდა ითვლებოდეს სიგნალი. */
+  private wire() {
+    const parts = new Map(this.project.parts.map((q) => [q.ref, q])), plain = (n: string) => n.replace(/~.*/, ''), probed = new Set(this.project.instruments.flatMap((q) => (q.kind === 'scope' || q.kind === 'logic' ? q.channels.map((c) => c.red) : [])).flatMap((h) => (h ? [plain(this.con.netOfHole(h))] : [])));
+    this.lively = this.project.parts.some((q) => q.def === 'generator' || (defOf(q.def).box && q.def !== 'nano'));
+    for (const [id, b] of this.boards) {
+      const me = this.project.parts.find((q) => q.uuid === id)!, near = new Set<string>(), wired = new Set<string>();
+      for (const net of this.con.nets) { const mine = net.pins.filter((q) => q.part === me.ref); if (!mine.length) continue; const others = net.pins.length > mine.length || mine.length > 1, digital = probed.has(plain(net.name)) || net.pins.some((q) => q.part !== me.ref && defOf(parts.get(q.part)!.def).box) || mine.length > 1; for (const q of mine) { if (others || digital) wired.add(q.pin); if (digital) near.add(q.pin); } }
+      b.near = near; b.wired = wired;
+    }
+  }
+  /** წრედში თავისით ცვალებადი სიგნალია: პროგრამამ ის დროულად უნდა დაინახოს. */
+  private lively = false;
+  /** კომპიუტერიდან დაფაზე გაგზავნილი ბაიტები. */
+  send(uuid: string, bytes: ArrayLike<number>) { this.boards.get(uuid)?.send(bytes); }
+  /** დაფის გადატვირთვის ღილაკი. */
+  reset(uuid: string) { this.boards.get(uuid)?.reset(); }
+  board(uuid: string) { return this.boards.get(uuid); }
+  /** დაფის შუქდიოდების სიკაშკაშე: L, PWR, RX, TX. */
+  lamps(uuid: string): [number, number, number, number] {
+    const m = this.light.get(uuid), r = this.readings.get(uuid), b = this.boards.get(uuid), v = r ? r.v['5V'] - r.v.GND : 0, talk = b?.on ? b.talk : undefined; if (m) this.light.delete(uuid);
+    return [Math.min(1, Math.max(0, m?.mean ?? 0) / 0.0032), this.broken.has(uuid) ? 0 : Math.min(1, Math.max(0, (v - 1.8) / 3)), +!!talk?.rx, +!!talk?.tx];
   }
   isBroken(uuid: string) { return this.broken.has(uuid); }
   relay(uuid: string) { return this.relays.get(uuid) ?? 0; }
@@ -113,8 +157,9 @@ export class Simulation {
       const k = `m${m.uuid}${m.mode[0]}${m.red}${m.black}`, q = this.shown.get(k) ?? this.sums.get(k); return [m.uuid, q && (m.mode[1] ? q.ac : q.mean)];
     }));
   }
-  private sample(key: string, x: number) { let m = this.sums.get(key); if (!m) this.sums.set(key, (m = new Mean())); m.add(x); }
+  private sample(key: string, x: number) { let m = this.sums.get(key); if (!m) this.sums.set(key, (m = new Mean())); m.add(x, this.weight); }
   private get waves() { return this.project.parts.filter((q) => q.def === 'generator' || q.def === 'microphone').map((q) => q.params.frequency); }
+
   holeVoltage(hole: string): number { return this.circuit.voltage(nodeName(this.con.netOfHole(hole))); }
 
   /** real: გასული რეალური წამები, speed: დროის მასშტაბი. */
@@ -122,8 +167,10 @@ export class Simulation {
     // სპექტრის ანალიზატორს წამში იმდენი ნიმუში სჭირდება, რომ ეკრანის ბოლო სიხშირე ნაიკვისტის ზღვარზე დაბალი იყოს
     const f = Math.max(0, ...this.waves), most = Math.min(speed / STEPS_PER_SECOND, ...this.project.instruments.flatMap((q) => (q.kind === 'spectrum' && q.red && q.black ? [1 / (2.56 * q.to)] : [])));
     // პერიოდი ნაბიჯების ლუწ რაოდენობად იყოფა, რომ მართკუთხა სიგნალის ფრონტი ზუსტად ნაბიჯზე მოხვდეს
-    const h = f ? 1 / (2 * Math.ceil(Math.max(PER_PERIOD, 1 / (f * most)) / 2) * f) : most, end = performance.now() + BUDGET;
+    const h = f ? 1 / (2 * Math.ceil(Math.max(PER_PERIOD, 1 / (f * most)) / 2) * f) : most, end = performance.now() + this.budget;
     this.speed = speed;
+    // ოსცილოსკოპზე ყოველი ფრონტი უნდა ჩანდეს, ამიტომ მიერთებული ხელსაწყო უფრო ზუსტ გამოთვლას ითხოვს
+    for (const b of this.boards.values()) b.exact = Math.max(4, 4 / speed);
     this.debt = Math.min(this.debt + real * speed, 0.06 * speed);
     const due = this.debt;
     while (this.debt >= h * 0.999 && !this.stuck) { this.tick(h); this.debt -= h; if (performance.now() > end) break; }
@@ -131,18 +178,46 @@ export class Simulation {
     if (late) this.debt = 0;
   }
 
+  /** წრედი t მომენტამდე. ფეხის გადართვის შემდეგ ნაბიჯი 1 µs-დან იზრდება: ოსცილოსკოპზე ფრონტი ვერტიკალურია, კონდენსატორი და კოჭა კი ზუსტად ითვლება. */
+  reach(t: number) {
+    if (this.stuck) return;
+    if (this.jolt) { this.jolt = false; if (this.smooth || this.channels().length) for (let k = 1e-6; this.circuit.time + k < t - 1e-9; k *= this.smooth ? 4 : 1e9) if (!this.move(k)) return; }
+    if (t - this.circuit.time > 1e-9) this.move(t - this.circuit.time);
+  }
+  kick() { this.circuit.kick(); this.jolt = true; }
+  settle() { if (!this.stuck) this.move(1e-6); }
+  /** წრედში კონდენსატორი ან კოჭაა. */
+  private smooth = false;
+  private move(h: number): boolean {
+    if (!this.circuit.step(h)) { this.stuck = true; return false; }
+    this.observe(h); for (const b of this.boards.values()) b.watch(); return true;
+  }
+  /** ნაბიჯი მიკროკონტროლერებთან ერთად: წრედს პროგრამის დრო მიჰყავს. */
+  private lead(h: number) {
+    const end = this.circuit.time + h, all = [...this.boards.values()], turn = Math.min(h, this.lively ? NOTICE : h, all.length > 1 ? Math.min(TURN, ...all.map((b) => b.patience)) : h);
+    for (let t = this.circuit.time; t < end - 1e-9 && !this.stuck;) { t = Math.min(end, t + turn); for (const b of all) b.run(t); if (this.lively && t - this.circuit.time >= NOTICE - 1e-9) this.reach(t); }
+    this.reach(end);
+  }
+
   tick(h: number) {
+    if (this.boards.size) { this.lead(h); return; }
     // გადართვის შემდეგ კოჭის ძაბვა მიკროწამებში იცვლება, ამიტომ ნაბიჯი 1 µs-დან იზრდება
     if (this.jolt) { this.jolt = false; let done = 0; for (let k = 1e-6; done + k < h * 0.5; k *= 2) { if (!this.circuit.step(k)) { this.stuck = true; return; } done += k; this.record(); } h -= done; }
     if (!this.circuit.step(h)) { this.stuck = true; return; }
+    this.observe(h);
+  }
+  /** ნაბიჯის შემდეგ: ხელსაწყოები, დაზიანება, რელე და მუხტი. */
+  private observe(h: number) {
+    this.weight = this.boards.size ? h : 1;
     let changed = this.bounces.size > 0 && this.bouncing();
     for (const part of this.project.parts) {
-      const broken = this.broken.has(part.uuid), r = readPart(this.circuit, this.con, part, broken);
+      const broken = this.broken.has(part.uuid); let plan = this.plans.get(part.uuid); if (!plan) this.plans.set(part.uuid, (plan = planOf(this.con, part, broken))); const r = readPlan(this.circuit, plan);
       this.readings.set(part.uuid, r);
       if (part.def === 'supply') { if (-r.i['+'] > part.params.current * 0.99) this.limiting.add(part.uuid); else this.limiting.delete(part.uuid); }
-      if (part.def === 'led') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(Math.max(0, r.i.A)); }
-      if (part.def === 'sevenseg') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = SEGMENTS.map(() => new Mean()))); segmentCurrents(r, !!part.params.type).forEach((i, k) => l[k].add(broken ? 0 : i)); }
-      if (part.def === 'lamp') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.heat(`${part.uuid}:0`)); }
+      if (part.def === 'led') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(Math.max(0, r.i.A), this.weight); }
+      if (part.def === 'nano') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.current(`${part.uuid}:${nanoAt.led}`)[0] ?? 0, this.weight); }
+      if (part.def === 'sevenseg') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = SEGMENTS.map(() => new Mean()))); segmentCurrents(r, !!part.params.type).forEach((i, k) => l[k].add(broken ? 0 : i, this.weight)); }
+      if (part.def === 'lamp') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.heat(`${part.uuid}:0`), this.weight); }
       if (this.drain && 'capacity' in part.params && !broken) changed = this.discharge(part, r, h) || changed;
       if (part.def === 'relay' && !broken) changed = this.armature(part, r, h) || changed;
       if (!broken) changed = this.wear(part, r, h) || changed;

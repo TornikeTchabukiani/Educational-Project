@@ -13,6 +13,7 @@ import { newLogic, spans } from './store';
 import { LogicBody, leadNames } from './Logic';
 import { leadColors } from '../three/pod';
 import type { Snapshot } from './useSimulation';
+import { useWindow, type Place } from './Pane';
 
 /** რას ელოდება ხელსაწყო: შუპის ადგილს ან კომპონენტს, რომელზეც მომჭერი დაედება. */
 export interface Aim { id: string; channel?: string; side: 'red' | 'black' | 'clamp' }
@@ -93,22 +94,10 @@ function Leads({ q, view, sheet, name, aim, setAim, change }: Common & { q: Logi
     <p className="fine">რიცხვში მონიშნული არხებიდან პირველი უმცროსი ბიტია.</p></div>;
 }
 
-type Place = 'dock' | 'float' | 'window';
 /** ხელსაწყოს ჩარჩო: პანელში, მოძრავ ფანჯარაში ან ბრაუზერის ცალკე ფანჯარაში. */
 function Frame({ title, place, setPlace, onRemove, wide, children }: { title: string; place: Place; setPlace(p: Place): void; onRemove(): void; wide: boolean; children: ReactNode }) {
-  const [pos, setPos] = useState({ x: Math.max(20, innerWidth - (wide ? 860 : 660)), y: 130 }), grip = useRef<{ x: number; y: number }>(undefined), [host, setHost] = useState<HTMLElement>(), win = useRef<Window>(undefined);
-  useEffect(() => {
-    if (place !== 'window') return;
-    const w = window.open('', '', wide ? 'width=560,height=620' : 'width=360,height=330');
-    if (!w) { setPlace('float'); return; }
-    w.document.title = title; w.document.documentElement.lang = 'ka';
-    for (const s of document.querySelectorAll('style, link[rel=stylesheet]')) w.document.head.append(w.document.importNode(s, true));
-    const el = w.document.createElement('div'); el.className = 'popped'; w.document.body.append(el);
-    win.current = w; setHost(el);
-    const back = () => setPlace('dock'), close = () => w.close();
-    w.addEventListener('pagehide', back); addEventListener('pagehide', close);
-    return () => { w.removeEventListener('pagehide', back); removeEventListener('pagehide', close); w.close(); setHost(undefined); };
-  }, [place === 'window']);
+  const [pos, setPos] = useState({ x: Math.max(20, innerWidth - (wide ? 860 : 660)), y: 130 }), grip = useRef<{ x: number; y: number }>(undefined);
+  const host = useWindow(place === 'window', title, wide ? 'width=560,height=620' : 'width=360,height=330', () => setPlace('dock'), () => setPlace('float'));
   const head = (
     <div className="ihead" onPointerDown={(e) => { if (place !== 'float' || (e.target as HTMLElement).closest('button')) return; e.currentTarget.setPointerCapture(e.pointerId); grip.current = { x: e.clientX - pos.x, y: e.clientY - pos.y }; }}
       onPointerMove={(e) => { if (grip.current) setPos({ x: Math.min(innerWidth - 80, Math.max(-200, e.clientX - grip.current.x)), y: Math.min(innerHeight - 50, Math.max(0, e.clientY - grip.current.y)) }); }} onPointerUp={() => { grip.current = undefined; }}>

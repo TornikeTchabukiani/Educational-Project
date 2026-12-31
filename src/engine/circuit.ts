@@ -53,7 +53,9 @@ export class Circuit {
     if (parent.has('0')) refs.set(find('0'), '0');
     for (const n of parent.keys()) if (!refs.has(find(n))) refs.set(find(n), n);
     const grounded = new Set(refs.values());
-    this.names = [...parent.keys()].filter((n) => !grounded.has(n));
+    // ჯერ ის კვანძები გამოირიცხება, რომლებსაც ცოტა მეზობელი ჰყავს: მატრიცა თითქმის ცარიელი რჩება და ამოხსნა რამდენჯერმე სწრაფია
+    const degree = new Map<string, number>(); for (const e of els) for (const n of new Set(Object.values(e.node))) degree.set(n, (degree.get(n) ?? 0) + 1);
+    this.names = [...parent.keys()].filter((n) => !grounded.has(n)).sort((a, b) => degree.get(a)! - degree.get(b)!);
     this.index = new Map(this.names.map((n, i) => [n, i]));
     this.x = Float64Array.from(this.names, (n) => old.get(n) ?? 0);
     this.A = this.names.map(() => new Float64Array(this.names.length));
@@ -66,6 +68,8 @@ export class Circuit {
   }
   /** იგივე წრედი სხვა რიცხვებით: მაგალითად, ელემენტის ძაბვა დაცლისას. */
   tune(els: Placed[], vt = this.vt) { this.vt = vt; if (els.length !== this.els.length || els.some((e, i) => e.key !== this.els[i].key)) this.setElements(els); else { this.els = els; this.chips = els.filter((e) => e.k === 'G'); } }
+  /** ელემენტის წინაღობა ნახტომით შეიცვალა: წინა ნაბიჯები მომავლის გამოსათვლელად აღარ გამოდგება. */
+  kick() { this.lastH = 0; }
   /** რომელი გასაღებები მუშაობს: ხელსაწყოები და ტესტები კითხულობს. */
   logic(key: string): Memory | undefined { return this.memory.get(key); }
   /** single: თუ გამოსავლები დიდხანს ვერ მყარდება, ისინი სათითაოდ იცვლება. ნამდვილ ლაჩშიც ერთი ელემენტი ყოველთვის უფრო სწრაფია. */
@@ -73,6 +77,8 @@ export class Circuit {
 
   /** ვარვარა ძაფის ტემპერატურა, K. */
   heat(key: string): number { return this.state.get(key)?.x1 ?? 0; }
+  /** ყოველი კვანძის ძაბვა ერთად. */
+  volts(): Map<string, number> { return new Map(this.names.map((n, i) => [n, this.x[i]])); }
   voltage(node: string): number { const i = this.index.get(node); return i === undefined ? 0 : this.x[i]; }
   /** დენი, რომელიც ელემენტის კონტაქტებში შედის, node-ის თანმიმდევრობით. */
   current(key: string): number[] { return this.currents.get(key) ?? []; }

@@ -52,13 +52,13 @@ describe('სამაკეტო დაფა', () => {
   });
   it('ყოველი კომპონენტი ეტევა, ტრიალდება და გადაიტანება', () => {
     // ლოგიკური მიკროსქემები მხოლოდ კორპუსის ზომით განსხვავდება: თითო ზომიდან ერთი მოწმდება
-    const sizes = new Set<number>(), some = [...library.values()].filter((d) => !d.box || (!sizes.has(d.pins.length) && sizes.add(d.pins.length)));
+    const sizes = new Set<number>(), some = [...library.values()].filter((d) => !d.box || d.id === 'nano' || (!sizes.has(d.pins.length) && sizes.add(d.pins.length)));
     for (const d of some) {
       const p = { ...circuits.ohm, parts: [], jumpers: [] };
       if (d.place.kind === 'leads') { expect(defaultLeads(p)).toEqual({ '+': ['FP1'], '-': ['FN1'] }); continue; }
       if (twoRow(d)) {
         // მიკროსქემა დაფის ნებისმიერ ადგილას მიტანისას ღარზე ჯდება და ფეხები ერთმანეთს არ უერთდება
-        for (const at of [[-10, 0], [-12, 14], [20, -13], [36, 3]] as [number, number][]) for (const r of [0, 90, 180, 270]) { const b = seat(d, at, r)!; expect(b, d.id).toBeDefined(); expect(shorts(d, b), d.id).toBe(false); expect(fits(p, d, b), d.id).toBe(true); if (d.place.kind === 'rigid' && d.place.chip) expect(new Set(Object.values(b).flat().map((h) => h[0]))).toEqual(new Set(['e', 'f'])); const n = rotate(d, b)!; expect(n, d.id).toBeDefined(); expect(shorts(d, n)).toBe(false); expect(turnOf(d, n)).not.toBe(turnOf(d, b)); }
+        for (const at of [[-10, 0], [-12, 14], [20, -13], [36, 3]] as [number, number][]) for (const r of [0, 90, 180, 270]) { const b = seat(d, at, r)!; expect(b, d.id).toBeDefined(); expect(shorts(d, b), d.id).toBe(false); expect(fits(p, d, b), d.id).toBe(true); if (d.place.kind === 'rigid' && d.place.chip && d.id !== 'nano') expect(new Set(Object.values(b).flat().map((h) => h[0]))).toEqual(new Set(['e', 'f'])); const n = rotate(d, b)!; expect(n, d.id).toBeDefined(); expect(shorts(d, n)).toBe(false); expect(turnOf(d, n)).not.toBe(turnOf(d, b)); }
         continue;
       }
       const board = placeAt(d, holeOf('e10'), 0)!;

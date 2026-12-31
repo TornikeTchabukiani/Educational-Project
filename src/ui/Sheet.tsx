@@ -1,6 +1,6 @@
 import { segmentCurrents, shine } from '../model/segments';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { Simulation } from '../engine/simulation';
+import type { Runner } from '../engine/runner';
 import { connections, loosePins, pinAt, sheetView, spot, spotAt } from '../model/connect';
 import { at as pointAt, dots, inside, same, type Placed, type XY } from '../model/geometry';
 import { defaults, defOf, eng } from '../model/library';
@@ -19,7 +19,7 @@ import type { Snapshot } from './useSimulation';
 export interface SheetHandle { fit(): void; drop(x: number, y: number): boolean; over(x: number, y: number): boolean }
 interface Props {
   project: Project; tool: Tool; setTool(t: Tool): void; chosen: string[]; choose(ids: string[]): void;
-  running: boolean; active: boolean; snap?: Snapshot; sim: RefObject<Simulation | undefined>; level: string;
+  running: boolean; active: boolean; snap?: Snapshot; sim: RefObject<Runner | undefined>; level: string;
   onActivate(): void; /** მარჯვენა ღილაკი დასმამდე აბრუნებს. */ onTurn(): void; say(text: string): void; setControl(id: string, v: number): void; aimAt(at: string | undefined, item?: string): void; onTrace(expr: string): void;
   /** კვანძების ძაბვები .op ანალიზის შემდეგ. */ tags?: Map<string, string>; showNets: boolean; handle: RefObject<SheetHandle | undefined>;
 }

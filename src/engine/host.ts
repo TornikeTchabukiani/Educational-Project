@@ -1,0 +1,81 @@
+import { shine } from '../model/segments';
+import type { Project, Reading } from '../model/types';
+import { Simulation, type Detail, type Failure } from './simulation';
+
+/** გვერდი სიმულაციას ამ ბრძანებებს უგზავნის. */
+export type Order =
+  | { k: 'start'; project: Project }
+  | { k: 'project'; project: Project }
+  | { k: 'tick'; speed: number; focus?: string }
+  | { k: 'reset'; uuid: string }
+  | { k: 'send'; uuid: string; bytes: Uint8Array };
+
+/** ოსცილოსკოპის ჩანაწერის ახალი ნაწილი; fresh ნიშნავს, რომ ჩანაწერი თავიდან დაიწყო. */
+export interface Strip { fresh: boolean; t: Float64Array; y: [id: string, values: Float64Array][] }
+/** რიცხვები, რომლებსაც ინტერფეისი წამში რამდენჯერმე კითხულობს. */
+export interface Report {
+  time: number; readings: Map<string, Reading>; meters: Map<string, number | undefined>; failures: Failure[]; warnings: Failure[]; limiting: Set<string>; stuck: boolean; detail?: Detail; pace: number;
+  /** ელემენტების დარჩენილი მუხტი, %. */
+  charge: Map<string, number>;
+  /** წრედის ყოველი კვანძის ძაბვა. */
+  volts: Map<string, number>; strip: Strip;
+  /** მიკროკონტროლერის დაფებიდან სერიული კავშირით ახლახან მოსული ბაიტები და ხაზების დასრულების დრო. */
+  serial: [uuid: string, bytes: Uint8Array, ends: Float64Array][];
+}
+/** ერთი კადრი 3D სცენისთვის. */
+export interface Frame {
+  burnt: string[]; glow: [uuid: string, x: number][]; faces: [uuid: string, x: number[]][]; relays: [uuid: string, on: number][];
+  /** მიკროკონტროლერის დაფის შუქდიოდები: L, PWR, RX, TX. */
+  lamps: [uuid: string, x: number[]][];
+  report?: Report;
+}
+/** ანგარიშებს შორის უმცირესი დრო, ms. */
+const PAUSE = 80;
+
+/** სიმულაცია ინტერფეისის გარეშე: ცალკე ნაკადში ან, თუ ბრაუზერი ნაკადს ვერ ქმნის, თავად გვერდზე მუშაობს. */
+export class Engine {
+  private sim?: Simulation; private project!: Project; private last = 0; private shown = 0; private sent = -1; private trace?: object;
+  constructor(private budget?: number) {}
+
+  take(o: Order): Frame | undefined {
+    if (o.k === 'start') { this.project = o.project; this.sim = new Simulation(o.project); if (this.budget && this.sim.budget !== Infinity) this.sim.budget = this.budget; this.last = performance.now(); return undefined; }
+    if (!this.sim) return undefined;
+    if (o.k === 'project') { this.project = o.project; this.sim.update(o.project); return undefined; }
+    if (o.k === 'send') { this.sim.send(o.uuid, o.bytes); return undefined; }
+    if (o.k === 'reset') { this.sim.reset(o.uuid); return undefined; }
+    const now = performance.now(); this.sim.focus = o.focus; this.sim.advance(Math.min(0.1, (now - this.last) / 1000), o.speed); this.last = now;
+    return this.frame(this.sim, now);
+  }
+
+  private frame(s: Simulation, now: number): Frame {
+    const f: Frame = { burnt: [], glow: [], faces: [], relays: [], lamps: [] };
+    for (const p of this.project.parts) {
+      if (s.isBroken(p.uuid)) { f.burnt.push(p.uuid); if (p.def === 'nano') f.lamps.push([p.uuid, [0, 0, 0, 0]]); }
+      // თვალი სიკაშკაშეს არაწრფივად აღიქვამს, ამიტომ ფესვი
+      else if (p.def === 'lamp') { const T = s.brightness(p.uuid); if (T !== undefined) f.glow.push([p.uuid, T < 900 ? 0 : Math.min(1.35, (T / 2400) ** 7)]); }
+      else if (p.def === 'led') { const i = s.brightness(p.uuid); if (i !== undefined) f.glow.push([p.uuid, shine(i, p.params.iMax)]); }
+      else if (p.def === 'sevenseg') { const l = s.segments(p.uuid); if (l) f.faces.push([p.uuid, l.map((i) => shine(i, p.params.iMax))]); }
+      else if (p.def === 'relay') f.relays.push([p.uuid, s.relay(p.uuid)]);
+      else if (p.def === 'nano') { const l = s.lamps(p.uuid); if (l) f.lamps.push([p.uuid, l]); }
+    }
+    if (now - this.shown > PAUSE) { this.shown = now; f.report = this.report(s); }
+    return f;
+  }
+  private report(s: Simulation): Report {
+    return {
+      time: s.circuit.time, readings: s.readings, meters: s.meters(), failures: s.failures, warnings: s.warnings, limiting: s.limiting, stuck: s.stuck, detail: s.detail, pace: s.pace, volts: s.circuit.volts(), strip: this.strip(s), serial: this.serial(s),
+      charge: new Map(this.project.parts.flatMap((p) => { const v = s.left(p.uuid); return v === undefined ? [] : [[p.uuid, v] as const]; })),
+    };
+  }
+  private told = new Map<string, number>();
+  private serial(s: Simulation): Report['serial'] {
+    return this.project.parts.flatMap((p): Report['serial'] => { const b = s.board(p.uuid); if (!b) return []; const n = b.total - (this.told.get(p.uuid) ?? 0); this.told.set(p.uuid, b.total); if (!n) return []; const bytes = Uint8Array.from(b.sent.slice(-Math.min(n, b.sent.length))), lines = bytes.reduce((s, x) => s + +(x === 10), 0); return [[p.uuid, bytes, Float64Array.from(lines ? b.ends.slice(-lines) : [])]]; });
+  }
+  /** ჩანაწერიდან მხოლოდ ახალი წერტილები გადადის: მთელი ჩანაწერის გადაცემა ყოველ ჯერზე ძვირია. */
+  private strip(s: Simulation): Strip {
+    const { t, y } = s.trace, fresh = this.trace !== s.trace; this.trace = s.trace; if (fresh) this.sent = -1;
+    let from = t.length; while (from > 0 && t[from - 1] > this.sent) from--;
+    if (t.length) this.sent = t[t.length - 1];
+    return { fresh, t: Float64Array.from(t.slice(from)), y: [...y].map(([id, v]) => [id, Float64Array.from(v.slice(from))]) };
+  }
+}

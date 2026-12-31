@@ -1,4 +1,5 @@
 import { chipDefs } from './chips';
+import { mcuDefs } from './mcu';
 import { SEGMENTS, segmentShapes } from './segments';
 import type { ComponentDef, El, Limit, ParamDef, Params, PinDef, Prim, Reading } from './types';
 
@@ -536,6 +537,7 @@ const defs: ComponentDef[] = [
     limits: [current('1', (p) => p.iMax, 10, 2, 'დენი შეამცირეთ.')], valueText: () => 'PUSH', elements: (_, c) => contact('1', '2', !!c),
   },
   ...chipDefs,
+  ...mcuDefs,
 ];
 
 export const library = new Map(defs.map((d) => [d.id, d]));
@@ -548,6 +550,8 @@ export function defOf(id: string): ComponentDef {
 }
 /** წყარო დაფის გარეთ დგას და სადენებით უერთდება. */
 export const isSource = (id: string) => defOf(id).place.kind === 'leads';
+/** კვების ფეხები: წყაროს პლიუსი და მინუსი ან USB-ით ჩართული დაფის 5V და GND. */
+export const polesOf = (q: { def: string; control?: number }): [plus: string, minus: string] | undefined => (isSource(q.def) ? ['+', '-'] : q.def === 'nano' && q.control !== 0 ? ['5V', 'GND'] : undefined);
 export const defaults = (d: ComponentDef): Params => Object.fromEntries(d.params.map((q) => [q.key, q.default]));
 export const elementsOf = (def: string, p: Params, control: number | undefined, broken = false, t = 27): El[] => (broken ? [] : defOf(def).elements({ ...defaults(defOf(def)), ...p }, control ?? defOf(def).control?.default ?? 0, t));
 const rank = { child: 0, hobby: 1, pro: 2 } as const;

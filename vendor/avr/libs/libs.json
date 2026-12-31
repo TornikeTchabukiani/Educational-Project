@@ -1,0 +1,81 @@
+{
+ "headers": {
+  "EEPROM.h": "EEPROM",
+  "SPI.h": "SPI",
+  "Servo.h": "Servo",
+  "SoftwareSerial.h": "SoftwareSerial",
+  "Wire.h": "Wire"
+ },
+ "libs": {
+  "EEPROM": {
+   "name": "EEPROM",
+   "inc": [
+    "/lib/EEPROM/src"
+   ],
+   "deps": [],
+   "objects": {
+    "nano": []
+   }
+  },
+  "SPI": {
+   "name": "SPI",
+   "inc": [
+    "/lib/SPI/src"
+   ],
+   "deps": [],
+   "objects": {
+    "nano": [
+     "/libobj/SPI/SPI.cpp.o"
+    ]
+   }
+  },
+  "Servo": {
+   "name": "Servo",
+   "inc": [
+    "/lib/Servo/src"
+   ],
+   "deps": [],
+   "objects": {
+    "nano": [
+     "/libobj/Servo/avr/Servo.cpp.o",
+     "/libobj/Servo/esp32/Servo.cpp.o",
+     "/libobj/Servo/mbed/Servo.cpp.o",
+     "/libobj/Servo/megaavr/Servo.cpp.o",
+     "/libobj/Servo/nrf52/Servo.cpp.o",
+     "/libobj/Servo/renesas/Servo.cpp.o",
+     "/libobj/Servo/sam/Servo.cpp.o",
+     "/libobj/Servo/samd/Servo.cpp.o",
+     "/libobj/Servo/stm32f4/Servo.cpp.o",
+     "/libobj/Servo/xmc/Servo.cpp.o",
+     "/libobj/Servo/zephyr/Servo.cpp.o"
+    ]
+   }
+  },
+  "SoftwareSerial": {
+   "name": "SoftwareSerial",
+   "inc": [
+    "/lib/SoftwareSerial/src"
+   ],
+   "deps": [],
+   "objects": {
+    "nano": [
+     "/libobj/SoftwareSerial/SoftwareSerial.cpp.o"
+    ]
+   }
+  },
+  "Wire": {
+   "name": "Wire",
+   "inc": [
+    "/lib/Wire/src"
+   ],
+   "deps": [],
+   "objects": {
+    "nano": [
+     "/libobj/Wire/Wire.cpp.o",
+     "/libobj/Wire/utility/twi.c.o"
+    ]
+   },
+   "incs": {}
+  }
+ }
+}

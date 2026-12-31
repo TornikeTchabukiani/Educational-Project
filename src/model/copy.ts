@@ -4,9 +4,9 @@ import type { Part, Project, SchematicView } from './types';
 import { newId } from './uuid';
 
 export function nextRef(p: Project, prefix: string) { let n = 1; while (p.parts.some((q) => q.ref === `${prefix}${n}`)) n++; return `${prefix}${n}`; }
-/** რა გადადის ასლში: მნიშვნელობები, ჩამრთველის მდგომარეობა და SPICE-ის მოდელი. */
-export type Like = Pick<Part, 'params' | 'control' | 'model'>;
-export const likeOf = (q: Part): Like => ({ params: { ...q.params }, ...(q.control !== undefined && defOf(q.def).control?.kind !== 'hold' ? { control: q.control } : {}), ...(q.model ? { model: q.model } : {}) });
+/** რა გადადის ასლში: მნიშვნელობები, ჩამრთველის მდგომარეობა, SPICE-ის მოდელი და მიკროკონტროლერის პროგრამა. */
+export type Like = Pick<Part, 'params' | 'control' | 'model' | 'program' | 'plot'>;
+export const likeOf = (q: Part): Like => ({ params: { ...q.params }, ...(q.control !== undefined && defOf(q.def).control?.kind !== 'hold' ? { control: q.control } : {}), ...(q.model ? { model: q.model } : {}), ...(q.program ? { program: q.program } : {}), ...(q.plot ? { plot: q.plot } : {}) });
 /** სქემის მონიშნული ნაწილი. */
 export interface Clip extends SchematicView { parts: Part[] }
 export function clipOf(p: Project, ids: ReadonlySet<string>): Clip {

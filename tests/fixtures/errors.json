@@ -1,0 +1,317 @@
+{
+ "semicolon": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13, HIGH)\n  delay(500);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:7:3: error: expected ';' before 'delay'\n"
+ },
+ "semicolon-end": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(500)\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:7:1: error: expected ';' before '}' token\n"
+ },
+ "semicolon-var": {
+  "lang": "ino",
+  "code": "int led = 13\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(500);\n}\n",
+  "log": "sketch/sketch.ino:2:1: error: expected ',' or ';' before 'void'\n"
+ },
+ "brace-end": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(2)) {\n    delay(5);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:8:1: error: expected '}' at end of input\n"
+ },
+ "brace-func": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void setup()':\nsketch/sketch.ino:4:13: error: a function-definition is not allowed here before '{' token\nsketch/sketch.ino:6:1: error: expected '}' at end of input\n"
+ },
+ "brace-extra": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:4:1: error: expected declaration before '}' token\n"
+ },
+ "paren": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13, HIGH;\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:24: error: expected ')' before ';' token\n"
+ },
+ "paren-if": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(2) == HIGH {\n    delay(5);\n  }\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:30: error: expected ')' before '{' token\nsketch/sketch.ino:9:1: error: expected primary-expression before '}' token\n"
+ },
+ "case": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalwrite(13, HIGH);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:3: error: 'digitalwrite' was not declared in this scope\nsketch/sketch.ino:6:3: note: suggested alternative: 'digitalWrite'\n"
+ },
+ "case2": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  serial.println(5);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:3: error: 'serial' was not declared in this scope\nsketch/sketch.ino:6:3: note: suggested alternative: 'Serial'\n"
+ },
+ "case3": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13, high);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:20: error: 'high' was not declared in this scope\nsketch/sketch.ino:6:20: note: suggested alternative: 'sinh'\n"
+ },
+ "undeclared": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(led, HIGH);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:16: error: 'led' was not declared in this scope\n"
+ },
+ "undeclared-fn": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  blinkTwice();\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:3: error: 'blinkTwice' was not declared in this scope\n"
+ },
+ "type": {
+  "lang": "ino",
+  "code": "Int led = 13;\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:1:1: error: 'Int' does not name a type; did you mean 'int'?\n"
+ },
+ "member": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  Serial.printn(5);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:10: error: 'class HardwareSerial' has no member named 'printn'; did you mean 'print'?\n"
+ },
+ "few": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:18: error: too few arguments to function 'void digitalWrite(uint8_t, uint8_t)'\nIn file included from /s/sketch.ino.cpp:1:0:\n/hw/cores/arduino/Arduino.h:135:6: note: declared here\n void digitalWrite(uint8_t pin, uint8_t val);\n      ^~~~~~~~~~~~\n"
+ },
+ "many": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5, 6);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:13: error: too many arguments to function 'void delay(long unsigned int)'\nIn file included from /s/sketch.ino.cpp:1:0:\n/hw/cores/arduino/Arduino.h:143:6: note: declared here\n void delay(unsigned long ms);\n      ^~~~~\n"
+ },
+ "georgian": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  int ფეხი = 5;\n}\n",
+  "log": "sketch/sketch.ino:6:7: error: stray '\\341' in program\nsketch/sketch.ino:6:8: error: stray '\\203' in program\nsketch/sketch.ino:6:9: error: stray '\\244' in program\nsketch/sketch.ino:6:10: error: stray '\\341' in program\nsketch/sketch.ino:6:11: error: stray '\\203' in program\nsketch/sketch.ino:6:12: error: stray '\\224' in program\nsketch/sketch.ino:6:13: error: stray '\\341' in program\nsketch/sketch.ino:6:14: error: stray '\\203' in program\nsketch/sketch.ino:6:15: error: stray '\\256' in program\nsketch/sketch.ino:6:16: error: stray '\\341' in program\nsketch/sketch.ino:6:17: error: stray '\\203' in program\nsketch/sketch.ino:6:18: error: stray '\\230' in program\nsketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:20: error: expected unqualified-id before '=' token\n"
+ },
+ "quotes": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  Serial.println(“hello”);\n}\n",
+  "log": "sketch/sketch.ino:6:18: error: stray '\\342' in program\nsketch/sketch.ino:6:19: error: stray '\\200' in program\nsketch/sketch.ino:6:20: error: stray '\\234' in program\nsketch/sketch.ino:6:26: error: stray '\\342' in program\nsketch/sketch.ino:6:27: error: stray '\\200' in program\nsketch/sketch.ino:6:28: error: stray '\\235' in program\nsketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:21: error: 'hello' was not declared in this scope\n"
+ },
+ "string": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  Serial.println(\"hello);\n}\n",
+  "log": "sketch/sketch.ino:6:18: error: missing terminating \" character\nsketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:7:1: error: expected primary-expression before '}' token\n"
+ },
+ "char": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  Serial.println('hello);\n}\n",
+  "log": "sketch/sketch.ino:6:18: error: missing terminating ' character\nsketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:7:1: error: expected primary-expression before '}' token\n"
+ },
+ "loop-missing": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n",
+  "log": "/core/nano.a(main.cpp.o): In function `main':\n(.text.startup.main+0x10): undefined reference to `loop'\n"
+ },
+ "setup-missing": {
+  "lang": "ino",
+  "code": "void loop() {\n}\n",
+  "log": "/core/nano.a(main.cpp.o): In function `main':\n(.text.startup.main+0x8): undefined reference to `setup'\n"
+ },
+ "header": {
+  "lang": "ino",
+  "code": "#include <LiquidCrystal.h>\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:1:10: fatal error: LiquidCrystal.h: No such file or directory\ncompilation terminated.\n"
+ },
+ "redef": {
+  "lang": "ino",
+  "code": "int led = 13;\nint led = 12;\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:2:5: error: redefinition of 'int led'\nsketch/sketch.ino:1:5: note: 'int led' previously defined here\n"
+ },
+ "redef-fn": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\nvoid loop() {\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:8:6: error: redefinition of 'void loop()'\nsketch/sketch.ino:5:6: note: 'void loop()' previously defined here\n"
+ },
+ "conflict": {
+  "lang": "ino",
+  "code": "int led = 13;\nfloat led = 12;\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:2:7: error: conflicting declaration 'float led'\nsketch/sketch.ino:1:5: note: previous declaration as 'int led'\n"
+ },
+ "global-call": {
+  "lang": "ino",
+  "code": "pinMode(12, OUTPUT);\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:1:8: error: expected constructor, destructor, or type conversion before '(' token\n"
+ },
+ "global-assign": {
+  "lang": "ino",
+  "code": "int a;\na = 5;\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:2:1: error: 'a' does not name a type\n"
+ },
+ "else": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(2));\n  { delay(5); }\n  else { delay(6); }\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:8:3: error: 'else' without a previous 'if'\n"
+ },
+ "convert": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  int x = \"abc\"; delay(x);\n}\n",
+  "log": "",
+  "sizes": {
+   "flash": 866,
+   "ram": 13
+  },
+  "ms": 131
+ },
+ "convert2": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  String s = 5; int y = s; delay(y);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:14: error: conversion from 'int' to 'String' is ambiguous\nIn file included from /hw/cores/arduino/Arduino.h:232:0,\n                 from /s/sketch.ino.cpp:1:\n/hw/cores/arduino/WString.h:61:2: note: candidate: String::String(const __FlashStringHelper*) <near match>\n  String(const __FlashStringHelper *str);\n  ^~~~~~\n/hw/cores/arduino/WString.h:61:2: note:   conversion of argument 1 would be ill-formed:\n/hw/cores/arduino/WString.h:59:2: note: candidate: String::String(const char*) <near match>\n  String(const char *cstr = \"\");\n  ^~~~~~\n/hw/cores/arduino/WString.h:59:2: note:   conversion of argument 1 would be ill-formed:\nsketch/sketch.ino:6:25: error: cannot convert 'String' to 'int' in initialization\n"
+ },
+ "const": {
+  "lang": "ino",
+  "code": "const int led = 13;\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  led = 5;\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:7:9: error: assignment of read-only variable 'led'\n"
+ },
+ "lvalue": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(2) = HIGH) delay(5);\n}\n",
+  "log": "In file included from /s/sketch.ino.cpp:1:0:\nsketch/sketch.ino: In function 'void loop()':\n/hw/cores/arduino/Arduino.h:40:14: error: lvalue required as left operand of assignment\n #define HIGH 0x1\n              ^\nsketch/sketch.ino:6:24: note: in expansion of macro 'HIGH'\n"
+ },
+ "void": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  int x = delay(5);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:18: error: void value not ignored as it ought to be\n"
+ },
+ "define": {
+  "lang": "ino",
+  "code": "#define LED 13;\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED, HIGH);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:1:15: error: expected ')' before ';' token\nsketch/sketch.ino:7:16: note: in expansion of macro 'LED'\nsketch/sketch.ino:7:19: error: expected primary-expression before ',' token\n"
+ },
+ "array": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  int a[3] = {1, 2, 3, 4}; delay(a[0]);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:25: error: too many initializers for 'int [3]'\n"
+ },
+ "break": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  break;\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:3: error: break statement not within loop or switch\n"
+ },
+ "return": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  return 5;\n}\n",
+  "log": "",
+  "sizes": {
+   "flash": 636,
+   "ram": 9
+  },
+  "ms": 97
+ },
+ "notfn": {
+  "lang": "ino",
+  "code": "int led = 13;\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  led(5);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:7:8: error: 'led' cannot be used as a function\n"
+ },
+ "for": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  for (int i = 0, i < 5, i++) delay(5);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:21: error: expected ';' before '<' token\nsketch/sketch.ino:6:21: error: expected primary-expression before '<' token\nsketch/sketch.ino:6:29: error: expected ';' before ')' token\n"
+ },
+ "comma": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13 HIGH);\n}\n",
+  "log": "In file included from /s/sketch.ino.cpp:1:0:\nsketch/sketch.ino: In function 'void loop()':\n/hw/cores/arduino/Arduino.h:40:14: error: expected ')' before numeric constant\n #define HIGH 0x1\n              ^\nsketch/sketch.ino:6:19: note: in expansion of macro 'HIGH'\nsketch/sketch.ino:6:23: error: too few arguments to function 'void digitalWrite(uint8_t, uint8_t)'\nIn file included from /s/sketch.ino.cpp:1:0:\n/hw/cores/arduino/Arduino.h:135:6: note: declared here\n void digitalWrite(uint8_t pin, uint8_t val);\n      ^~~~~~~~~~~~\n"
+ },
+ "big": {
+  "lang": "ino",
+  "code": "byte buf[3000];\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  buf[analogRead(A0)] = 1; Serial.println(buf[3]);\n}\n",
+  "log": "",
+  "sizes": {
+   "flash": 1946,
+   "ram": 3188
+  },
+  "ms": 106
+ },
+ "pointer": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  int x = 5; x->y = 3;\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:15: error: base operand of '->' is not a pointer\n"
+ },
+ "operator": {
+  "lang": "ino",
+  "code": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  int x = 5 +; delay(x);\n}\n",
+  "log": "sketch/sketch.ino: In function 'void loop()':\nsketch/sketch.ino:6:14: error: expected primary-expression before ';' token\n"
+ },
+ "inc": {
+  "lang": "ino",
+  "code": "#include \"my.h\"\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:1:10: fatal error: my.h: No such file or directory\ncompilation terminated.\n"
+ },
+ "hash": {
+  "lang": "ino",
+  "code": "#inclde <Servo.h>\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  delay(5);\n}\n",
+  "log": "sketch/sketch.ino:1:2: error: invalid preprocessing directive #inclde\n"
+ },
+ "servo": {
+  "lang": "ino",
+  "code": "#include <Servo.h>\nServo s;\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  s.write(\"90\");\n}\n",
+  "log": "",
+  "sizes": {
+   "flash": 1974,
+   "ram": 54
+  },
+  "ms": 167
+ },
+ "c-semicolon": {
+  "lang": "c",
+  "code": "#include <avr/io.h>\nint main(void) {\n  DDRB |= 1 << 5\n  while (1) {}\n}\n",
+  "log": "sketch/main.c: In function 'main':\nsketch/main.c:4:3: error: expected ';' before 'while'\n"
+ },
+ "c-undeclared": {
+  "lang": "c",
+  "code": "int main(void) {\n  DDRB |= 1 << 5;\n  while (1) {}\n}\n",
+  "log": "sketch/main.c: In function 'main':\nsketch/main.c:2:3: error: 'DDRB' undeclared (first use in this function)\nsketch/main.c:2:3: note: each undeclared identifier is reported only once for each function it appears in\n"
+ },
+ "c-nomain": {
+  "lang": "c",
+  "code": "#include <avr/io.h>\nvoid blink(void) { PORTB ^= 1; }\n",
+  "log": "/core/nano.a(main.cpp.o): In function `main':\n(.text.startup.main+0x8): undefined reference to `setup'\n/core/nano.a(main.cpp.o): In function `main':\n(.text.startup.main+0x10): undefined reference to `loop'\n"
+ },
+ "c-delay": {
+  "lang": "c",
+  "code": "#include <avr/io.h>\nint main(void) {\n  _delay_ms(5);\n  while (1) {}\n}\n",
+  "log": "/s/main.c.o: In function `main':\n//sketch/main.c:3: undefined reference to `_delay_ms'\n"
+ },
+ "c-ardu": {
+  "lang": "c",
+  "code": "#include <avr/io.h>\nint main(void) {\n  digitalWrite(13, 1);\n  while (1) {}\n}\n",
+  "log": "",
+  "sizes": {
+   "flash": 390,
+   "ram": 0
+  },
+  "ms": 143
+ },
+ "c-header": {
+  "lang": "c",
+  "code": "#include <avr/oi.h>\nint main(void) { return 0; }\n",
+  "log": "sketch/main.c:1:10: fatal error: avr/oi.h: No such file or directory\ncompilation terminated.\n"
+ },
+ "c-brace": {
+  "lang": "c",
+  "code": "#include <avr/io.h>\nint main(void) {\n  while (1) {\n}\n",
+  "log": "sketch/main.c: In function 'main':\nsketch/main.c:4:1: error: expected declaration or statement at end of input\n"
+ },
+ "c-few": {
+  "lang": "c",
+  "code": "#include <avr/io.h>\nstatic int f(int a) { return a; }\nint main(void) {\n  f();\n  while (1) {}\n}\n",
+  "log": "sketch/main.c: In function 'main':\nsketch/main.c:4:3: error: too few arguments to function 'f'\nsketch/main.c:2:12: note: declared here\n"
+ },
+ "c-ok": {
+  "lang": "c",
+  "code": "#include <avr/io.h>\n#include <util/delay.h>\nint main(void) {\n  DDRB |= 1 << 5;\n  while (1) { PORTB ^= 1 << 5; _delay_ms(500); }\n}\n",
+  "log": "",
+  "sizes": {
+   "flash": 162,
+   "ram": 0
+  },
+  "ms": 171
+ }
+}

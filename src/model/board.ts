@@ -136,9 +136,15 @@ export function idlePins(def: ComponentDef, board: Part['board']): string[] {
   return ['IN-', 'IN+', 'V-'].flatMap((pin) => { const h = holeOf(board[pin][0]), q = nearestHole(h.x + b.x - a.x, h.z + b.z - a.z, 0.3, 'full'); return q ? [q.id] : []; });
 }
 
+/** ხვრელები, რომლებსაც მიკროკონტროლერის პლატა ფარავს: იქ ვერც სხვა კომპონენტი ჩაჯდება და ვერც სადენი. */
+export function covered(def: ComponentDef, board: Part['board'], size: BoardSize = 'half'): string[] {
+  if (def.id !== 'nano' || !board.TX) return []; const own = Object.values(board).flat(), at = own.map(holeOf), x = at.map((h) => h.x), z = at.map((h) => h.z), wide = Math.max(...x) - Math.min(...x) > Math.max(...z) - Math.min(...z), dx = wide ? 3 : 1, dz = wide ? 1 : 3;
+  return holesOn(size).filter((h) => h.x > Math.min(...x) - dx && h.x < Math.max(...x) + dx && h.z > Math.min(...z) - dz && h.z < Math.max(...z) + dz && !own.includes(h.id)).map((h) => h.id);
+}
+
 export function occupied(p: Project, except?: string): Map<string, string> {
   const m = new Map<string, string>();
-  for (const q of p.parts) if (q.uuid !== except) for (const h of [...Object.values(q.board).flat(), ...idlePins(library.get(q.def)!, q.board)]) m.set(h, q.ref);
+  for (const q of p.parts) if (q.uuid !== except) for (const h of [...Object.values(q.board).flat(), ...idlePins(library.get(q.def)!, q.board), ...covered(library.get(q.def)!, q.board, p.size)]) m.set(h, q.ref);
   for (const j of p.jumpers) if (j.uuid !== except) { m.set(j.from, 'სადენი'); m.set(j.to, 'სადენი'); }
   return m;
 }
@@ -182,7 +188,7 @@ export function alignBend(q: Point, near: Point[]): Point {
 
 /** ჯდება თუ არა კომპონენტი: ხვრელები თავისუფალია და ფეხები საკმარისად სწვდება. */
 export function fits(p: Project, def: ComponentDef, board: Part['board'], except?: string): boolean {
-  const ids = [...Object.values(board).flat(), ...idlePins(def, board)], used = occupied(p, except);
+  const ids = [...Object.values(board).flat(), ...idlePins(def, board), ...covered(def, board, p.size)], used = occupied(p, except);
   if (new Set(ids).size !== ids.length || ids.some((h) => used.has(h) || !isOn(h, p.size))) return false;
   if (def.place.kind !== 'flex') return !shorts(def, board);
   const [a, b] = def.place.pins.map((q) => holeOf(board[q][0]));
@@ -192,7 +198,7 @@ export function fits(p: Project, def: ComponentDef, board: Part['board'], except
 
 /** რატომ არ ჯდება კომპონენტი არჩეულ ადგილას და რომელ ხვრელებშია მიზეზი. */
 export function misfit(p: Project, def: ComponentDef, board: Part['board'], except?: string): { holes: string[]; text: string } | undefined {
-  if (fits(p, def, board, except)) return undefined; const own = Object.values(board).flat(), ids = [...own, ...idlePins(def, board)], used = occupied(p, except), taken = [...new Set(ids)].filter((h) => used.has(h)), off = ids.filter((h) => !isOn(h, p.size));
+  if (fits(p, def, board, except)) return undefined; const own = Object.values(board).flat(), ids = [...own, ...idlePins(def, board)], used = occupied(p, except), taken = [...new Set([...ids, ...covered(def, board, p.size)])].filter((h) => used.has(h)), off = ids.filter((h) => !isOn(h, p.size));
   if (taken.length === 1) return { holes: taken, text: `ხვრელი ${taken[0]} დაკავებულია, იქ უკვე ${used.get(taken[0])} დევს.` };
   if (taken.length) return { holes: taken, text: `ხვრელები დაკავებულია: ${taken.slice(0, 5).map((h) => `${h} (${used.get(h)})`).join(', ')}${taken.length > 5 ? ' და სხვა' : ''}.` };
   if (off.length) return { holes: ids.filter((h) => isOn(h, p.size)), text: 'ფეხების ნაწილი დაფის კიდეს სცდება.' };

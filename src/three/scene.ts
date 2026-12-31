@@ -94,7 +94,7 @@ export class BoardScene {
     // ზედხედი თითქმის პარალელური პროექციაა, რომ მაღალი კომპონენტი ხვრელს არ ასცდეს
     // კადრში დაფაც ეტევა და მის გარშემო მდგომი ყველა მოწყობილობაც
     let [x0, x1, z0, z1] = [LEFT - 0.75, rightOf(this.size) + 0.75, -28, 28]; const devices = this.project?.parts.filter((q) => isSource(q.def)) ?? [];
-    for (const [[x, z], d] of devices.length ? devices.map((q) => [q.at ?? HOME, q.def === 'cell-liion' ? 12 : 0] as const) : [[HOME, 0] as const]) { x0 = Math.min(x0, x - 21); x1 = Math.max(x1, x + 21); z0 = Math.min(z0, z - 27 - d); z1 = Math.max(z1, z + 32 + d); }
+    for (const [[x, z], d] of devices.length ? devices.map((q) => [q.at ?? HOME, q.def === 'cell-liion' ? 12 : 0] as const) : this.project?.parts.some((q) => q.def === 'nano') ? [] : [[HOME, 0] as const]) { x0 = Math.min(x0, x - 21); x1 = Math.max(x1, x + 21); z0 = Math.min(z0, z - 27 - d); z1 = Math.max(z1, z + 32 + d); }
     if (this.pod) z1 = Math.max(z1, 82);
     const { aspect } = this.camera, k = Math.max(1, (x1 - x0 + 17) / 79 / aspect, (z1 - z0 + 18) / (top ? 79 : 92)), cx = (x0 + x1) / 2, cz = z1 - z0 > 70 ? (z0 + z1) / 2 : 0;
     const reach = Math.max(75, (x1 - x0) / 2 + 12); this.sun.position.set(cx - 45, 120, 55); this.sun.target.position.set(cx, 0, 0); Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, far: 200 + reach }); this.sun.shadow.camera.updateProjectionMatrix();
@@ -127,6 +127,8 @@ export class BoardScene {
   control(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.control?.(x); }
   display(uuid: string, s: SupplyState) { this.built.get(uuid)?.obj.userData.display?.(s); }
   glow(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.glow?.(x); }
+  /** მიკროკონტროლერის დაფის შუქდიოდები: L, PWR, RX, TX. */
+  lamps(uuid: string, x: number[]) { this.built.get(uuid)?.obj.userData.lamps?.(x); }
   segments(uuid: string, x: number[]) { this.built.get(uuid)?.obj.userData.segments?.(x); }
   burn(uuid: string) { const b = this.built.get(uuid); if (b && !b.sig.startsWith('!')) { b.obj.userData.glow?.(0); char(b.obj); b.sig = `!${b.sig}`; } }
 
@@ -216,12 +218,12 @@ export class BoardScene {
     return q ? [q.x, q.z] : undefined;
   }
   itemAt(clientX: number, clientY: number): string | undefined { return this.hitAt(clientX, clientY)?.id; }
-  /** pin ივსება, როცა მოწყობილობის სადენს მოვხვდით და არა კორპუსს. */
-  hitAt(clientX: number, clientY: number): { id: string; pin?: string } | undefined {
+  /** pin ივსება, როცა მოწყობილობის სადენს მოვხვდით და არა კორპუსს; key დაფის ღილაკია, pad კი მიკროკონტროლერის დაფის ფეხი კურსორთან. */
+  hitAt(clientX: number, clientY: number): { id: string; pin?: string; key?: string; pad?: string } | undefined {
     this.aim(clientX, clientY);
-    let o: THREE.Object3D | null = this.ray.intersectObjects(this.items.children, true)[0]?.object ?? null; const pin = o?.userData.pin as string | undefined;
+    const first = this.ray.intersectObjects(this.items.children, true)[0]; let o: THREE.Object3D | null = first?.object ?? null; const pin = o?.userData.pin as string | undefined, key = o?.userData.key as string | undefined;
     while (o && !o.userData.uuid) o = o.parent;
-    return o ? { id: o.userData.uuid, pin } : undefined;
+    return o ? { id: o.userData.uuid, pin, key, pad: o.userData.padAt?.(first.point) } : undefined;
   }
   private resize() {
     const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return;
@@ -250,11 +252,12 @@ export function thumbnails(): Record<string, string> {
     };
     for (const d of library.values()) {
       // ლოგიკურ მიკროსქემებს პანელში სია აქვს და არა სურათები
-      if (d.box) continue;
-      const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), board: d.place.kind === 'leads' ? {} : boards[d.id] ?? (d.place.kind === 'rigid' ? placeAt(d, holeOf('b13'), 0) : undefined) ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
+      const nano = d.id === 'nano'; if (d.box && !nano) continue;
+      r.setSize(nano ? 340 : 168, nano ? 170 : 120); cam.aspect = nano ? 2 : 1.4; cam.updateProjectionMatrix();
+      const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), ...(nano ? { control: 0 } : {}), board: nano ? placeAt(d, holeOf('d8'), 0)! : d.place.kind === 'leads' ? {} : boards[d.id] ?? (d.place.kind === 'rigid' ? placeAt(d, holeOf('b13'), 0) : undefined) ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
       scene.add(g);
       const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
-      cam.position.copy(c).add(new THREE.Vector3(-0.35, d.id === 'supply' || d.id === 'generator' ? 0.3 : d.id === 'relay' || isSource(d.id) ? 1.1 : 0.75, 1).normalize().multiplyScalar(s * (isSource(d.id) ? 1.9 : 2.05))); cam.lookAt(c);
+      cam.position.copy(c).add(new THREE.Vector3(-0.35, d.id === 'supply' || d.id === 'generator' ? 0.3 : nano ? 1.5 : d.id === 'relay' || isSource(d.id) ? 1.1 : 0.75, 1).normalize().multiplyScalar(s * (nano ? 1.3 : isSource(d.id) ? 1.9 : 2.05))); cam.lookAt(c);
       r.render(scene, cam); out[d.id] = r.domElement.toDataURL(); g.removeFromParent(); dispose(g);
     }
     r.dispose(); r.forceContextLoss();

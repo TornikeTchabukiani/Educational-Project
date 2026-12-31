@@ -1,7 +1,7 @@
 import { stripOf } from './board';
 import { floating } from './chips';
 import { at, inside, type Placed, type XY } from './geometry';
-import { defOf, isSource } from './library';
+import { defOf, isSource, polesOf } from './library';
 import type { Instrument, Net, Part, Project } from './types';
 
 class Union {
@@ -49,7 +49,7 @@ function finish(p: Project, u: Union, names: Map<string, string>, rootOf: (q: Pa
   const map = new Map(p.parts.map((q) => [q.uuid, q]));
   return { nets: [...nets.values()], netOfHole, netOfPin: (id, pin) => names.get(u.find(rootOf(map.get(id)!, pin)))! };
 }
-const mainSource = (parts: Part[]) => parts.find((q) => q.def === 'supply') ?? parts.find((q) => isSource(q.def));
+const mainSource = (parts: Part[]) => parts.find((q) => q.def === 'supply') ?? parts.find((q) => isSource(q.def)) ?? parts.find((q) => q.def === 'nano');
 
 /** შეერთებები დაფიდან: ხვრელების ზოლები და სადენები. კვების მინუსი GND-ია. */
 function boardConnections(all: Project): Connections {
@@ -57,8 +57,8 @@ function boardConnections(all: Project): Connections {
   const u = new Union(), names = new Map<string, string>();
   for (const j of p.jumpers) u.join(stripOf(j.from), stripOf(j.to));
   for (const q of p.parts) for (const list of Object.values(q.board)) for (const h of list.slice(1)) u.join(stripOf(h), stripOf(list[0]));
-  const supply = mainSource(p.parts);
-  if (supply) { names.set(u.find(stripOf(supply.board['-'][0])), 'GND'); const plus = u.find(stripOf(supply.board['+'][0])); if (!names.has(plus)) names.set(plus, 'VCC'); }
+  const supply = mainSource(p.parts), [up, down] = (supply && polesOf(supply)) ?? ['5V', 'GND'];
+  if (supply) { names.set(u.find(stripOf(supply.board[down][0])), 'GND'); const plus = u.find(stripOf(supply.board[up][0])); if (!names.has(plus)) names.set(plus, 'VCC'); }
   return finish(p, u, names, (q, pin) => stripOf(q.board[pin][0]), (h) => names.get(u.find(stripOf(h))) ?? `H${u.find(stripOf(h))}`);
 }
 
@@ -74,11 +74,11 @@ function sheetConnections(all: Project): Connections {
   const tie = (id: string, q: XY) => { if (first.has(id)) u.join(key(q), first.get(id)!); else first.set(id, key(q)); };
   for (const g of view.grounds) tie('GND', [g.x, g.y]);
   for (const l of view.labels) tie(isGround(l.text) ? 'GND' : `=${l.text.toLowerCase()}`, [l.x, l.y]);
-  const supply = mainSource(p.parts);
+  const supply = mainSource(p.parts), [up, down] = (supply && polesOf(supply)) ?? ['5V', 'GND'];
   // მიწის სიმბოლოს გარეშე ათვლა კვების მინუსიდან იწყება
-  if (first.has('GND')) names.set(u.find(first.get('GND')!), 'GND'); else if (supply) names.set(u.find(key(pinAt(supply, '-'))), 'GND');
+  if (first.has('GND')) names.set(u.find(first.get('GND')!), 'GND'); else if (supply) names.set(u.find(key(pinAt(supply, down))), 'GND');
   for (const l of view.labels) { const r = u.find(key([l.x, l.y])); if (!names.has(r)) names.set(r, l.text); }
-  if (supply) { const plus = u.find(key(pinAt(supply, '+'))); if (!names.has(plus) && ![...names.values()].includes('VCC')) names.set(plus, 'VCC'); }
+  if (supply) { const plus = u.find(key(pinAt(supply, up))); if (!names.has(plus) && ![...names.values()].includes('VCC')) names.set(plus, 'VCC'); }
   const netOfHole = (h: string) => {
     const q = spotAt(h), on = points.has(key(q)) ? q : view.wires.find((w) => inside(w.from, w.to, q))?.from ?? q, root = u.find(key(on));
     return names.get(root) ?? `H${root}`;

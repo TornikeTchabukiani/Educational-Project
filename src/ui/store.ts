@@ -1,3 +1,4 @@
+import { readLabels, readProgram } from '../code/program';
 import { newId } from '../model/uuid';
 import { useSyncExternalStore } from 'react';
 import { boards, HOME, isOn } from '../model/board';
@@ -58,7 +59,7 @@ export function parseProject(text: string): Project {
     const loose = !p.board || !Object.keys(p.board).length, board = loose ? {} : Object.fromEntries(d.pins.map((pin) => { const h = p.board?.[pin.id]; if (!Array.isArray(h) || !h.length || h.length > 2) throw bad('კომპონენტების ადგილები დაზიანებულია.'); return [pin.id, h.map(hole)]; }));
     const control = d.control && typeof p.control === 'number' ? Math.min(d.control.max, Math.max(d.control.min, p.control)) : undefined;
     const cords = isSource(d.id) ? Object.fromEntries(d.pins.map((pin) => [pin.id, bends(p.via?.[pin.id])] as const).filter(([, v]) => v.length)) : {};
-    return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }), ...(isSource(d.id) && point(p.at) && p.at.join() !== HOME.join() ? { at: p.at } : {}), ...(Object.keys(cords).length ? { via: cords } : {}), ...(placed(p.sch) ? { sch: placed(p.sch) } : {}), ...(typeof p.model === 'string' && /^[A-Za-z][\w-]{0,40}$/.test(p.model) ? { model: p.model } : {}) };
+    return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }), ...(isSource(d.id) && point(p.at) && p.at.join() !== HOME.join() ? { at: p.at } : {}), ...(Object.keys(cords).length ? { via: cords } : {}), ...(placed(p.sch) ? { sch: placed(p.sch) } : {}), ...(typeof p.model === 'string' && /^[A-Za-z][\w-]{0,40}$/.test(p.model) ? { model: p.model } : {}), ...(d.id === 'nano' && readProgram(p.program) ? { program: readProgram(p.program) } : {}), ...(d.id === 'nano' && readLabels(p.plot) ? { plot: readLabels(p.plot) } : {}) };
   }).filter((p) => p.sch || Object.keys(p.board).length);
   const jumpers = j.jumpers.map((w) => ({ uuid: id(w.uuid), from: hole(w.from), to: hole(w.to), color: /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : '#22262b', ...(bends(w.via).length ? { via: bends(w.via) } : {}) }));
   const spot = (v: unknown) => (typeof v === 'string' && isHole(v) ? v : undefined), own = new Set(parts.map((p) => p.uuid));
@@ -109,13 +110,19 @@ let state: State = { origin: origin(), project: initial(), past: [], future: [],
 const listeners = new Set<() => void>();
 function set(next: Partial<State>) { state = { ...state, ...next }; write(KEY, JSON.stringify(state.project)); listeners.forEach((f) => f()); }
 
+/** „უკან“ და „წინ“ წრედს აბრუნებს, კოდს კი არ ეხება: მას რედაქტორში საკუთარი „უკან“ აქვს. */
+const keepCode = (p: Project): Project => {
+  const now = new Map(state.project.parts.map((q) => [q.uuid, q])); if (p.parts.every((q) => !now.has(q.uuid) || (now.get(q.uuid)!.program === q.program && now.get(q.uuid)!.plot === q.plot))) return p;
+  return { ...p, parts: p.parts.map((q) => { if (!now.has(q.uuid)) return q; const { program: _, plot: __, ...rest } = q, { program, plot } = now.get(q.uuid)!; return { ...rest, ...(program ? { program } : {}), ...(plot ? { plot } : {}) }; }) };
+};
+
 export const store = {
   get: () => state,
   /** track=false: ცვლილება, რომელიც „უკან“ ღილაკში არ ხვდება (მაგ. ჩამრთველის გადართვა). */
   edit(project: Project, track = true) { if (project === state.project) return; set(track ? { project, past: [...state.past.slice(-99), state.project], future: [] } : { project }); },
   /** სხვა წრედზე დაბრუნებისას სტატიის ბმული აღარ ეხება იმას, რაც დაფაზეა. */
-  undo() { const p = state.past.at(-1); if (p && p.uuid !== state.project.uuid) store.origin(undefined); if (p) set({ project: p, past: state.past.slice(0, -1), future: [state.project, ...state.future] }); },
-  redo() { const p = state.future[0]; if (p) set({ project: p, future: state.future.slice(1), past: [...state.past, state.project] }); },
+  undo() { const p = state.past.at(-1); if (p && p.uuid !== state.project.uuid) store.origin(undefined); if (p) set({ project: keepCode(p), past: state.past.slice(0, -1), future: [state.project, ...state.future] }); },
+  redo() { const p = state.future[0]; if (p) set({ project: keepCode(p), future: state.future.slice(1), past: [...state.past, state.project] }); },
   origin(o?: Origin) { write(ORIGIN, JSON.stringify(o ?? null)); set({ origin: o }); },
   level(level: Level) { write(LEVEL, level); set({ level }); },
   /** წრედის ასლი სახელოსნოში; წინა წრედი „უკან“ ღილაკით ბრუნდება. */
