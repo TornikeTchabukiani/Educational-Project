@@ -6,6 +6,7 @@ import { drawings, withSheet } from '../content/schematics';
 import { usePhone } from './device';
 import { Control } from './Inspector';
 import { Schematic } from './Schematic';
+import { CodePad, usePad } from './CodePad';
 import { display } from './Instruments';
 import { AnalyzerBody, LcrBody } from './Pro';
 import { LogicBody } from './Logic';
@@ -17,19 +18,22 @@ const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტ�
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
-export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip }: { initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
+export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, bare }: { /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიული კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
   const [control, setControl] = useState<Record<string, number>>({}), [failed, setFailed] = useState(false), [visible, setVisible] = useState(true), [tuned, setTuned] = useState<Analyzer | Lcr | LogicScan>(), [view, setView] = useState<'angle' | 'top'>('angle');
-  const project: Project = { ...initial, parts: initial.parts.map((p) => (p.uuid in control ? { ...p, control: control[p.uuid] } : p)) };
+  const pad = usePad(program, !bare), mcu = pad && initial.parts.find((p) => p.def === 'nano'), lamp = useRef<HTMLElement>(null);
+  const project: Project = { ...initial, parts: initial.parts.map((p) => ({ ...p, ...(p.uuid in control ? { control: control[p.uuid] } : {}), ...(p === mcu ? { program: pad!.loaded } : {}) })) };
   const key = JSON.stringify(project), stable = useRef({ key, project });
   if (stable.current.key !== key) stable.current = { key, project };
   const current = stable.current.project, phone = usePhone();
-  const { snap } = useSimulation(current, visible && !failed && !off, 1, scene);
+  // დაფის გარეშე მხოლოდ L შუქდიოდი ჩანს, ამიტომ სცენის ადგილას მისი ნიშანი დგას
+  const shade = useRef({ lamps: (_: string, x: number[]) => { if (lamp.current) lamp.current.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow() {}, segments() {}, control() {}, display() {} } as unknown as BoardScene);
+  const { snap, sim, logOf } = useSimulation(current, (bare || visible) && !failed && !off && (!pad || pad.on), 1, bare ? shade : scene), log = mcu && logOf(mcu.uuid);
   const set = (id: string, v: number) => setControl((c) => ({ ...c, [id]: v }));
   const latest = useRef(current); latest.current = current;
 
   useEffect(() => {
-    const el = host.current!;
+    if (bare) return; const el = host.current!;
     try { scene.current = new BoardScene(el); scene.current.setProject(latest.current); scene.current.view('angle'); } catch { setFailed(true); return; }
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting)); io.observe(el);
     const down = (e: PointerEvent) => {
@@ -48,8 +52,10 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   const controls = current.parts.filter((p) => defOf(p.def).control), meters = current.instruments.filter((q): q is Meter => q.kind === 'meter'), scope = current.instruments.find((q) => q.kind === 'scope'), analyzer = current.instruments.find((q) => q.kind === 'spectrum'), lcr = current.instruments.find((q) => q.kind === 'lcr'), logic = current.instruments.find((q) => q.kind === 'logic');
   const open = () => {
     try { sessionStorage.setItem(scrollKey(origin.id), String(scrollY)); } catch { /* დაბრუნებისას სტატია თავიდან გაიხსნება */ }
-    store.open(drawings[sheet] ? withSheet(current, drawings[sheet], flip) : current, origin); location.hash = 'workshop';
+    const out: Project = pad ? { ...current, parts: current.parts.map((p) => (p.uuid === mcu?.uuid ? { ...p, program: pad.current() } : p)) } : current; store.open(drawings[sheet] ? withSheet(out, drawings[sheet], flip) : out, origin); location.hash = 'workshop';
   };
+  const written = pad && log && <CodePad pad={pad} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamp={bare ? lamp : undefined} onOpen={bare && !phone ? open : undefined} />;
+  if (bare) return <div className="liveboard">{written}</div>;
   return (
     <div className="liveboard">
       <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა.</p>}<div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>
@@ -57,6 +63,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
       {analyzer && <div className="livescope"><AnalyzerBody q={tuned && tuned.kind === 'spectrum' ? tuned : analyzer} snap={snap} change={setTuned} probes={null} /></div>}
       {lcr && <div className="livescope"><LcrBody q={tuned && tuned.kind === 'lcr' ? tuned : lcr} view={current} seen={tuned && tuned.kind === 'lcr' ? tuned : lcr} change={setTuned} probes={null} /></div>}
       {logic && <div className="livescope"><LogicBody q={tuned && tuned.kind === 'logic' ? tuned : logic} view={current} snap={snap} change={setTuned} /></div>}
+      {written}
       <div className="under">
         <div className="knobs">{children}{controls.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div>
         {meters.map((m, i) => <div className="reads" key={m.uuid}><span>{names[m.mode]}{meters.length > 1 ? ` ${i + 1}` : ''}</span><output className="lcd">{display(m, current, snap)}</output></div>)}

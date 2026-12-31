@@ -46,7 +46,7 @@ const spot = (id: string): Pick<PinDef, 'x' | 'y' | 'dir'> => {
 };
 const graphics: Prim[] = [{ t: 'rect', a: [-W, TOP], b: [W, r2(TOP - 15 * G)] }];
 export const mcuDefs: ComponentDef[] = [{
-  id: 'nano', article: 'microchip', name: 'Arduino Nano · ATmega328P, 16 MHz', refPrefix: 'A', group: MCU, basic: true, box: true,
+  id: 'nano', article: 'mcu', name: 'Arduino Nano · ATmega328P, 16 MHz', refPrefix: 'A', group: MCU, basic: true, box: true,
   description: {
     child: 'პატარა კომპიუტერი, რომელიც თავის მეხსიერებაში ჩაწერილ პროგრამას ასრულებს: შუქდიოდს ანთებს, ღილაკს კითხულობს და ძაბვას ზომავს.',
     hobby: 'Nano-ს ATmega328P მიკროკონტროლერი მართავს, რომელსაც პროგრამისთვის 32 KB, მონაცემებისთვის კი 2 KB მეხსიერება აქვს. 14 ციფრული ფეხიდან ექვსს PWM სიგნალის მიცემა შეუძლია, 8 ანალოგური ფეხი კი ძაბვას ზომავს. ერთი ფეხიდან 20 mA-ზე მეტი დენი არ უნდა აიღოთ.',

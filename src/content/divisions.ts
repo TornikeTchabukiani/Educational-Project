@@ -44,6 +44,9 @@ export const divisions: Division[] = [
       ch('ლოგიკა', 'რატომ ჰყოფნის წრედს ორი მნიშვნელობა, როგორ იწერება მათით რიცხვი და ასო, და როგორ მივიდეთ პირობიდან ჭეშმარიტების ცხრილამდე, ფორმულამდე და მოქმედ წრედამდე. თავის ბოლოს წრედი ციფრს დაწერს, სიგნალს აირჩევს და რიცხვებს შეკრებს.', 'microchip digsignal binary codes gates families boolean karnaugh buffers decoders multiplexer adders'),
       ch('მეხსიერება, თვლა და დრო', 'ლაჩი, ტრიგერი, რეგისტრი, მთვლელი და მდგომარეობების მანქანა. შემდეგ დროის გაზომვა, რიცხვის ძაბვად და ძაბვის რიცხვად გარდაქმნა, თავის ბოლოს კი მეხსიერება და პროცესორი, რომელიც პროგრამას ასრულებს.', 'latch flipflop registers counters synccount fsm multivibrator timer555 dac adc processor'),
     ] },
+    { id: 'microcontrollers', name: 'მიკროკონტროლერები', about: 'Arduino Nano და პროგრამირება: პირველი პროგრამიდან ბრძანებებამდე.', example: 'ციკლი', chapters: [
+      ch('პირველი ნაბიჯები', 'რა არის მიკროკონტროლერი, როგორ იწერება პროგრამა, სად ინახება რიცხვი, როგორ ირჩევს პროგრამა გზას და როგორ უსმენს კომპიუტერს. ყოველ პროგრამას სტატიაშივე გაუშვებ და შეცვლი.', 'mcu sketch variables conditions loops commands'),
+    ] },
     { id: 'instruments', name: 'ხელსაწყოები და სიმულაცია', about: 'სამაკეტო დაფა, წყაროები, მულტიმეტრი, ოსცილოსკოპი და SPICE.', example: 'ოსცილოსკოპი', chapters: [
       ch('სახელოსნო და წყაროები', 'სახელოსნოს სახელმძღვანელო, სამაკეტო დაფა, ელემენტები, აკუმულატორი, კვების ბლოკი და სიგნალის გენერატორი.', 'workshop breadboard battery liion psu siggen'),
       ch('გამზომი ხელსაწყოები', 'როგორ მუშაობს მულტიმეტრი, ოსცილოსკოპი, ლოგიკური ანალიზატორი, LC მეტრი და სპექტრის ანალიზატორი და როგორ გამოვიყენოთ ისინი.', 'multimeter oscilloscope logicanalyzer lcmeter spectrum'),
@@ -83,5 +86,6 @@ export const routes: Route[] = [
   route('to-circuit', 'პირველი წრედი სახელოსნოში', 'ამ გზის ბოლოს შუქდიოდს თავად აანთებ, რეზისტორს სწორად შეარჩევ და ძაბვასა და დენს მულტიმეტრით გაზომავ.', 'voltage current resistance ohm workshop breadboard psu multimeter led'),
   route('to-transformer', 'მაგნიტიდან ტრანსფორმატორამდე', 'ეს გზა გიჩვენებს, როგორ ქმნის დენი მაგნიტურ ველს, მაგნიტური ველი კი დენს.', 'magnet fieldcurrent force induction coil relay ac transformer'),
   route('to-resonance', 'ცვლადი დენიდან რეზონანსამდე', 'რეზონანსი ფიზიკაშია, ფილტრები კი ელექტრონიკაში. ამ გზაზე სტატიები ისეა დალაგებული, რომ ყოველი შემდეგი წინას ეყრდნობა.', 'ac filter microphone decibel rl rlc acpower'),
+  route('to-program', 'პირველი პროგრამა', 'თუ პროგრამა არასდროს დაგიწერია, აქედან დაიწყე. ამ გზის ბოლოს დაფა შენს ბრძანებებს შეასრულებს.', 'mcu sketch variables conditions loops commands'),
   route('to-counter', 'ბიტიდან მთვლელამდე', 'გზა, რომელზეც ორი მდგომარეობიდან ისეთ წრედამდე მიხვალ, რომელიც თვლის. დაწყებამდე ტრანზისტორის სტატია წაიკითხე.', 'microchip digsignal binary gates decoders latch flipflop counters'),
 ];

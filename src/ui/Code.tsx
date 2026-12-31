@@ -17,7 +17,7 @@ const percent = (a: number, b: number) => `${Math.round((a / b) * 100)}%`;
 const SPEAK = 'gonieri.errors', recall = () => { try { return localStorage.getItem(SPEAK) === 'en' ? 'en' : 'ka'; } catch { return 'ka'; } };
 
 /** შეცდომების ახსნა ქართულად ან ინგლისურად. ინგლისურ ხედში კომპილატორის ნამდვილი ტექსტიც ჩანს, რადგან სხვა გარემოში მოსწავლე სწორედ მას შეხვდება. */
-function Problems({ list, go }: { list: Problem[]; go(p: Problem): void }) {
+export function Problems({ list, go }: { list: Problem[]; go(p: Problem): void }) {
   const [tongue, setTongue] = useState<'ka' | 'en'>(recall), pick = (x: 'ka' | 'en') => { setTongue(x); try { localStorage.setItem(SPEAK, x); } catch { /* არჩევანი მხოლოდ ამ ჩანართში დარჩება */ } }, en = tongue === 'en';
   return <div className="problems" role="alert" lang={tongue}>
     <div className="ptop"><b>{en ? (list.length > 1 ? `${list.length} errors` : 'Error') : list.length > 1 ? `${list.length} შეცდომა` : 'შეცდომა'}</b><span className="segmented" role="group" aria-label="ახსნის ენა"><button aria-pressed={!en} onClick={() => pick('ka')}>ქართულად</button><button aria-pressed={en} onClick={() => pick('en')}>English</button></span></div>
@@ -27,7 +27,7 @@ function Problems({ list, go }: { list: Problem[]; go(p: Problem): void }) {
 /** რა ემატება გაგზავნილ ტექსტს ბოლოში. */
 const endings: [string, string][] = [['\n', 'ახალი ხაზი'], ['', 'არაფერი'], ['\r', 'CR'], ['\r\n', 'CR + LF']];
 /** სერიული კავშირი: მონიტორი და პლოტერი. ბრძანების გაგზავნა ორივედან შეიძლება. */
-function Serial({ log, version, running, usb, labels, setLabels, onSend, refresh, pop }: { log: SerialLog; version: number; running: boolean; usb: boolean; labels: PlotLabels; setLabels(l: PlotLabels): void; onSend(text: string): void; refresh(): void; pop?: ReactNode }) {
+export function Serial({ log, version, running, usb, labels, setLabels, onSend, refresh, pop }: { log: SerialLog; version: number; running: boolean; usb: boolean; labels: PlotLabels; setLabels(l: PlotLabels): void; onSend(text: string): void; refresh(): void; pop?: ReactNode }) {
   const [tab, setTab] = useState(log.view.tab), [text, setText] = useState(''), [end, setEnd] = useState('\n'), past = useRef<string[]>([]), at = useRef(0), pre = useRef<HTMLPreElement>(null), stick = useRef(true);
   log.view.tab = tab;
   useEffect(() => { const e = pre.current; if (e && stick.current) e.scrollTop = e.scrollHeight; }, [version, tab]);

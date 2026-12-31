@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { build, defineConfig, parseAst, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { filesOf, pack, type Built } from './src/code/image';
+import { stamp } from './src/code/program';
 import { extract } from './src/edit/extract';
+import { compiler, kit } from './vendor/avr/node';
 
 /** ngspice მთავარ ფაილში არ შედის (12 MB): ngspice.js გვერდით იდება და მხოლოდ SPICE-ის გამოთვლისას იტვირთება. */
 function ngspice(): Plugin {
@@ -23,21 +26,27 @@ function ngspice(): Plugin {
 
 /** მიკროკონტროლერის კომპილატორი: avr.js Arduino-ს კოდისთვის (8 MB), avr-c.js სუფთა C-სთვის (5 MB). ორივე მხოლოდ პროგრამის ჩაწერისას იტვირთება. */
 function avr(): Plugin {
-  const dir = new URL('./vendor/avr/', import.meta.url), base = (f: string) => readFileSync(new URL(f, dir)).toString('base64');
-  let made: Promise<Record<string, string>> | undefined;
-  const make = async () => {
-    const out = await build({ configFile: false, logLevel: 'error', build: { write: false, minify: true, lib: { entry: fileURLToPath(new URL('entry.js', dir)), formats: ['iife'], name: 'x' }, rollupOptions: { external: [/^node:/, 'module', 'fs', 'path', 'url'] } } });
-    const code = (Array.isArray(out) ? out[0] : out as Exclude<typeof out, unknown[]>) as { output: { code?: string }[] }, libs = readdirSync(new URL('libs/', dir)).map((f) => `libs/${f}`), tools = ['cc1plus', 'as', 'ld', 'objcopy', 'ctags'];
-    const pack = (part: string, x: object) => `(self.gonieriAvr??={}).${part}=${JSON.stringify(x)}`;
-    return {
-      'avr.js': pack('main', { code: code.output[0].code, files: Object.fromEntries([...tools.map((t) => [`${t}.wasm`, base(`${t}.wasm.gz`)]), ['sysroot.bin.gz', base('sysroot.bin.gz')], ...libs.map((f) => [f, base(f)])]) }),
-      'avr-c.js': pack('c', { files: { 'cc1.wasm': base('cc1.wasm.gz') } }),
-    };
-  };
+  const pack = (part: string, x: object) => `(self.gonieriAvr??={}).${part}=${JSON.stringify(x)}`;
+  const make = async (): Promise<Record<string, string>> => { const k = await kit(); return { 'avr.js': pack('main', { code: k.code, files: k.files }), 'avr-c.js': pack('c', { files: k.c }) }; };
   return {
-    name: 'avr', async generateBundle() { for (const [fileName, source] of Object.entries(await (made ??= make()))) this.emitFile({ type: 'asset', fileName, source }); },
-    configureServer(server) { for (const f of ['avr.js', 'avr-c.js']) server.middlewares.use(`/${f}`, async (_, res) => { res.setHeader('Content-Type', 'text/javascript'); res.end((await (made ??= make()))[f]); }); },
+    name: 'avr', async generateBundle() { for (const [fileName, source] of Object.entries(await make())) this.emitFile({ type: 'asset', fileName, source }); },
+    configureServer(server) { for (const f of ['avr.js', 'avr-c.js']) server.middlewares.use(`/${f}`, async (_, res) => { res.setHeader('Content-Type', 'text/javascript'); res.end((await make())[f]); }); },
   };
+}
+
+/** სტატიების პროგრამები აწყობისას ითარგმნება, ამიტომ მოსწავლე მათ კომპილატორის ჩამოტვირთვის გარეშე უშვებს. */
+function lessons(): Plugin {
+  const id = 'virtual:lessons'; let made: Promise<string> | undefined;
+  const make = async () => {
+    const run = await compiler(), out: Record<string, Built> = {};
+    // Blockly ძველი ფორმატის პაკეტია, ამიტომ სიის შემდგენელი ჯერ ერთ ფაილად იკვრება
+    const dir = fileURLToPath(new URL('./node_modules/.vite-lessons/', import.meta.url)); await build({ configFile: false, logLevel: 'error', ssr: { noExternal: ['blockly'], external: ['jsdom'] }, build: { ssr: fileURLToPath(new URL('./src/blocks/build.ts', import.meta.url)), outDir: dir, emptyOutDir: true, rollupOptions: { output: { entryFileNames: 'list.mjs' } } } });
+    const { everyProgram } = await import(`${pathToFileURL(`${dir}list.mjs`).href}?${Date.now()}`) as typeof import('./src/blocks/build');
+    for (const [name, lang, code] of everyProgram()) { const r = await run(filesOf(lang, code)); if (!('hex' in r)) throw new Error(`სტატიის პროგრამა „${name}“ არ ითარგმნა:\n${'log' in r ? r.log : r.crash}`); out[stamp(lang, code)] = { image: pack(r.hex), flash: r.sizes.flash, ram: r.sizes.ram }; }
+    return `export default ${JSON.stringify(out)}`;
+  };
+  // ტესტები პროგრამებს ცალკე თარგმნის (tests/lessons.test.ts)
+  return { name: 'lessons', resolveId: (q) => (q === id ? `\0${id}` : undefined), load: (q) => (q !== `\0${id}` ? undefined : process.env.VITEST ? 'export default {}' : (made ??= make())) };
 }
 
 /** ბლოკებით პროგრამირების რედაქტორი (Blockly): blocks.js მხოლოდ ბლოკების გახსნისას იტვირთება. */
@@ -61,4 +70,4 @@ function texts(): Plugin {
 }
 
 // ერთი ფაილი, რომელიც სერვერის გარეშე, ორმაგი დაჭერით იხსნება
-export default defineConfig({ plugins: [react(), viteSingleFile(), ngspice(), avr(), blocks(), texts()], worker: { format: 'iife' }, build: { chunkSizeWarningLimit: 60000 } });
+export default defineConfig({ plugins: [react(), viteSingleFile(), ngspice(), avr(), lessons(), blocks(), texts()], worker: { format: 'iife' }, build: { chunkSizeWarningLimit: 60000 } });

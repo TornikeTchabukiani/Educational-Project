@@ -1,6 +1,7 @@
 import type { BoardSize, MeterMode, Params, Part, Project } from '../model/types';
 import { holeOf, PITCH, rightOf } from '../model/board';
 import { defaults, defOf } from '../model/library';
+import { nanoPins } from '../model/mcu';
 
 type Row = [ref: string, def: string, board: Record<string, string>, params?: Params, control?: number];
 const uid = (circuit: number, n: number) => `5e1f0000-0000-4000-8000-${String(circuit).padStart(4, '0')}${String(n).padStart(8, '0')}`;
@@ -26,6 +27,8 @@ const VR: Row = ['V1', 'supply', { '+': 'BP50', '-': 'FN50' }], bridge: [string,
 const ties = (r: 'BP' | 'BN' | 'FP' | 'FN', cols: number[]) => { let past = 0; return cols.map((c): [string, string, string] => { const h = rail(r, c, past); past = +h.slice(2); return [`${r[0] === 'B' ? 'j' : 'a'}${c}`, h, r[1] === 'P' ? '#c62f2f' : '#22262b']; }); };
 const V: Row = ['V1', 'supply', { '+': 'FP1', '-': 'FN1' }], VB: Row = ['V1', 'supply', { '+': 'BP1', '-': 'FN1' }], G: Row = ['G1', 'generator', { '+': 'FP1', '-': 'FN1' }];
 
+/** Nano დაფის შუა ღარზე: TX ფეხი d რიგში, c სვეტშია. */
+const NANO = (c: number): Row => ['A1', 'nano', Object.fromEntries(nanoPins.map((id, i) => [id, i < 15 ? `d${c + i}` : `h${c + 29 - i}`]))];
 /** მიკროსქემა დაფის შუა ღარზე: პირველი ფეხი e რიგში, c სვეტშია. */
 const dip = (ref: string, def: string, c: number): Row => { const pins = defOf(def).pins, n = pins.length; return [ref, def, Object.fromEntries(pins.map((q, i) => [q.id, i < n / 2 ? `e${c + i}` : `f${c + n - 1 - i}`]))]; };
 /** შუქდიოდი და მისი რეზისტორი: ანოდი c სვეტშია, კათოდი რეზისტორით მიწის ზოლს უერთდება. */
@@ -204,6 +207,8 @@ export const circuits = {
       ['d19', 'd33', YELLOW], ['c16', 'c38', ORANGE], ['h16', 'h38', YELLOW], ['g19', 'g33', ORANGE],
       ['b17', 'b35', GREEN], ['a14', 'a36', BLUE, '14/-1.45 36/-1.45'], ['i17', 'i36', GREEN], ['j20', 'j35', BLUE, '20/12.45 35/12.45'],
       ['a30', 'a32', VIOLET], ['h39', 'h41', VIOLET], ['g34', 'g45', RED], flat('i37', 49, RED), ['b37', 'b53', RED], flat('d34', 56, RED)], [], 'full'),
+  mcu: make(92, 'Arduino Nano და L შუქდიოდი', [NANO(9)], []),
+  commands: make(93, 'ორი შუქდიოდი და Arduino Nano', [NANO(15), ['R1', 'resistor', { '1': 'c20', '2': 'c8' }, { resistance: 330 }], ['R2', 'resistor', { '1': 'b22', '2': 'b12' }, { resistance: 330 }], ['D1', 'led', { A: 'e8', K: 'e7' }, { color: 0 }], ['D2', 'led', { A: 'e12', K: 'e11' }, { color: 2 }]], [['a7', 'FN6', BLACK], ['a11', 'FN9', BLACK], ['a18', 'FN15', BLACK]]),
 } satisfies Record<string, Project>;
 circuits.logicanalyzer.instruments.push({ kind: 'logic', uuid: uid(86, 200), channels: ['g12', 'b11', 'b10', 'b9', 'b8', undefined, undefined, undefined].map((red, i) => ({ id: uid(86, 201 + i), ...(red ? { red } : {}), ...(red && i ? { bus: true } : {}) })), black: 'FN12', span: 5, trigger: -1, edge: 'up', level: 2.5, base: 10 });
 circuits.multivibrator.instruments.push({ kind: 'scope', uuid: uid(87, 200), view: 'yt', span: 5, channels: [{ id: uid(87, 201), source: 'V', red: 'a5', black: 'FN5' }, { id: uid(87, 202), source: 'V', red: 'a9', black: 'FN7' }] });

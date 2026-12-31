@@ -15,6 +15,8 @@ import { coulomb, field, gauss, levels, potential, work } from './Fields';
 import { emwave, maxwell } from './Maxwell';
 import { lamp, liquids, plasma, vacuum } from './Media';
 import { piezo, superconductor, thermo } from './MediaSolid';
+import { mcu, sketch, variables } from './Mcu';
+import { commands, conditions, loops } from './McuFlow';
 import { ohmLaw } from './Ohm';
 import { captypes, contacts, mosfet, pwm } from './Parts';
 import { semiconductors } from './Semiconductor';
@@ -45,10 +47,11 @@ export const chapters: Stage[] = [
   { title: 'ციფრული ელექტრონიკა: ლოგიკა', pages: [...logic, ...combo].map(page) },
   { title: 'ციფრული ელექტრონიკა: მეხსიერება, თვლა და დრო', pages: digital.map(page) },
   { title: 'ხელსაწყოები და სიმულაცია', pages: devices.map(page) },
+  { title: 'მიკროკონტროლერები', pages: [mcu, sketch, variables, conditions, loops, commands].map(page) },
 ];
 /** რომელ სტატიაში ჩნდება კომპონენტი პირველად. */
 export const introduced: Record<string, string> = {
   supply: 'voltage', resistor: 'current', potentiometer: 'rheostat', 'capacitor-pol': 'capacitor', capacitor: 'capacitor', button: 'capacitor', switch: 'rc', inductor: 'coil', relay: 'relay', generator: 'ac', 'cell-aa': 'battery', nmos: 'mosfet',
   lamp: 'lamp', photoresistor: 'photo', thermistor: 'thermistor', speaker: 'speaker', microphone: 'microphone', photodiode: 'photodiode', diode: 'diode', led: 'led', npn: 'transistor', zener: 'zener', njfet: 'jfet', comparator: 'comparator', opamp: 'opamp',
-  hc00: 'gates', hc10: 'karnaugh', hc05: 'buffers', hc125: 'buffers', hc74: 'flipflop', hc164: 'registers', hc4017: 'registers', hc393: 'counters', hc160: 'synccount', hc163: 'synccount', hc02: 'fsm', hc14: 'multivibrator', hc175: 'processor', hc139: 'decoders', sevenseg: 'decoders', hc4511: 'decoders', hc151: 'multiplexer', hc283: 'adders', hc86: 'adders', hc08: 'adders', ne555: 'timer555',
+  nano: 'mcu', hc00: 'gates', hc10: 'karnaugh', hc05: 'buffers', hc125: 'buffers', hc74: 'flipflop', hc164: 'registers', hc4017: 'registers', hc393: 'counters', hc160: 'synccount', hc163: 'synccount', hc02: 'fsm', hc14: 'multivibrator', hc175: 'processor', hc139: 'decoders', sevenseg: 'decoders', hc4511: 'decoders', hc151: 'multiplexer', hc283: 'adders', hc86: 'adders', hc08: 'adders', ne555: 'timer555',
 };

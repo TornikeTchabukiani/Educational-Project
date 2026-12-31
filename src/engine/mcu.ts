@@ -101,12 +101,16 @@ export class Nano {
       if (want !== this.ref) { this.host.reach(this.time); this.ref = want; if (this.aref) this.aref.r = want; this.host.kick(); }
       if (this.time - this.host.circuit.time > FRESH) this.host.reach(this.time);
       adc.avcc = Math.max(0.1, this.volt('5V')); adc.aref = Math.max(0.1, this.volt('AREF'));
-      if (input.type === ADCMuxInputType.SingleEnded) adc.channelValues[input.channel] = this.volt(`A${input.channel}`);
+      if (input.type === ADCMuxInputType.SingleEnded) adc.channelValues[input.channel] = this.loose(`A${input.channel}`) ? this.air() : this.volt(`A${input.channel}`);
       read(input);
     };
     for (const p of Object.values(this.ports)) p.addListener(() => { this.dirty = true; });
     this.free(); this.levels();
   }
+  /** ანალოგური შესავალი ჰაერშია: არაფერთან არის მიერთებული და არც შიდა რეზისტორი აქვს. */
+  private loose(id: string) { return !this.wired.has(id) && (this.pins.find((p) => p.id === id)?.state ?? PinState.Input) === PinState.Input; }
+  /** ასეთი ფეხი ანტენასავით ქსელის 50 Hz ხმაურს იჭერს, ამიტომ მისი ჩვენება ყოველ ჯერზე სხვაა. */
+  private air() { return 1.4 + 0.7 * Math.sin(100 * Math.PI * this.time) + 0.5 * Math.random(); }
   /** ერთი ბიტის სიგრძე ტაქტებში. */
   private get bit() { return CLOCK / Math.max(1, this.uart.baudRate); }
   /** გადაცემული ბაიტი TX ფეხზე: საწყისი ნული, რვა ბიტი უმცროსიდან და ბოლო ერთიანი. */

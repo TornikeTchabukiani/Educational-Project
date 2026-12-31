@@ -1,8 +1,7 @@
 import type { Lang } from '../model/types';
 import { explain, type Problem } from './explain';
+import { filesOf, pack, type Built } from './image';
 
-/** მზა პროგრამა: image მეხსიერების შიგთავსია (base64), flash და ram დაკავებული ადგილი ბაიტებში. */
-export interface Built { image: string; flash: number; ram: number; ms: number }
 export class CodeError extends Error { constructor(readonly problems: Problem[], readonly log: string) { super(problems[0]?.text ?? log); } }
 
 /** Nano-ს მეხსიერება: 32 KB-დან 2 KB ჩამტვირთავს უჭირავს. */
@@ -36,14 +35,6 @@ function start(): Promise<Worker> {
 /** კომპილატორს წინასწარ ტვირთავს: მაგალითად, როცა მოსწავლე კოდის პანელს ხსნის. */
 export const warm = () => { start().catch(() => {}); };
 
-const pack = (hex: string) => {
-  let end = 0; const m = new Uint8Array(0x8000).fill(0xff);
-  for (const l of hex.split('\n')) if (l[0] === ':' && l.slice(7, 9) === '00') { const n = parseInt(l.slice(1, 3), 16), a = parseInt(l.slice(3, 7), 16); for (let i = 0; i < n; i++) m[a + i] = parseInt(l.slice(9 + 2 * i, 11 + 2 * i), 16); end = Math.max(end, a + n); }
-  let s = ''; for (let i = 0; i < end; i++) s += String.fromCharCode(m[i]); return btoa(s);
-};
-/** რა ფაილებად გადაეცემა კოდი კომპილატორს. */
-export const filesOf = (lang: Lang, code: string) => ({ main: 'sketch.ino', files: lang === 'c' ? [{ name: 'sketch.ino', content: '' }, { name: 'main.c', content: code }] : [{ name: 'sketch.ino', content: code }] });
-
 export async function compile(lang: Lang, code: string): Promise<Built> {
   const w = await start();
   if (lang === 'c') await (pure ??= load('avr-c.js', 'c').then((p) => { w.postMessage({ add: p.files }); p.files = {}; }).catch((e) => { pure = undefined; throw e; }));
@@ -52,5 +43,5 @@ export async function compile(lang: Lang, code: string): Promise<Built> {
   if ('log' in r) throw new CodeError(explain(r.log, code, lang), r.log);
   const { flash, ram } = r.sizes;
   if (flash > FLASH || ram > RAM) { const big = flash > FLASH, [now, most] = big ? [flash, FLASH] : [ram, RAM]; throw new CodeError([{ text: `პროგრამა მეხსიერებაში არ ეტევა: ${big ? 'ის' : 'ცვლადები'} ${now} ბაიტს იკავებს, Nano-ს კი ${most} აქვს.`, hint: big ? 'ზედმეტი ბიბლიოთეკები და ფუნქციები ამოიღეთ.' : 'მასივები შეამცირეთ, უცვლელი ტექსტები კი F("…") სახით ჩაწერეთ.', en: { text: `The program does not fit: ${big ? 'it takes' : 'its variables take'} ${now} bytes, and the Nano has ${most}.`, hint: big ? 'Remove libraries and functions you do not need.' : 'Make the arrays smaller and write constant texts as F("…").' }, raw: `${big ? 'Sketch uses' : 'Global variables use'} ${now} bytes, maximum is ${most} bytes.` }], ''); }
-  return { image: pack(r.hex), flash, ram, ms: r.ms };
+  return { image: pack(r.hex), flash, ram };
 }
