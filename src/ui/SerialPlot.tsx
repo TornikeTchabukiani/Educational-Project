@@ -10,7 +10,7 @@ const short = (v: number) => (Math.abs(v) >= 1e5 || (v && Math.abs(v) < 1e-3) ? 
 /** ბოლო რამდენი წამი ჩანს; 0 მთელ ჩანაწერს ნიშნავს. */
 const windows: [number, string][] = [[0, 'სრული ჩანაწერი'], [5, 'ბოლო 5 წამი'], [20, 'ბოლო 20 წამი'], [60, 'ბოლო წუთი']];
 
-/** სერიული პლოტერი: რამდენიმე სიგნალი, სრული ჩანაწერი, გადიდება, ნიშნულები და წარწერები. */
+/** სერიალური პლოტერი: რამდენიმე სიგნალი, სრული ჩანაწერი, გადიდება, ნიშნულები და წარწერები. */
 export function SerialPlot({ log, version, labels, setLabels, refresh }: { log: SerialLog; version: number; labels: PlotLabels; setLabels(l: PlotLabels): void; refresh(): void }) {
   const box = useRef<HTMLDivElement>(null), [size, setSize] = useState({ w: 480, h: 180 }), [span, setSpan] = useState(log.view.span), [zoom, setZoom] = useState(log.view.zoom), [off, setOff] = useState(log.view.off), [form, setForm] = useState(false), [pin, setPin] = useState(false), [edit, setEdit] = useState<number>(), [over, setOver] = useState<number>(), drag = useRef<{ x: number; v: [number, number]; moved: boolean }>(undefined);
   Object.assign(log.view, { span, zoom, off });

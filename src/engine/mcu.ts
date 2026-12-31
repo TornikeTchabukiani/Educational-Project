@@ -51,7 +51,7 @@ const portOf = (id: string): [PortName, number] => { if (id === 'TX') return ['D
 /** Arduino Nano წრედში: ATmega328P ნამდვილ მანქანურ კოდს ასრულებს, მისი ფეხები კი წრედის წინაღობებია. */
 export class Nano {
   on = false;
-  /** სერიული პორტით კომპიუტერთან გაგზავნილი ბაიტები; total მათი რაოდენობაა ჩართვიდან. */
+  /** სერიალური პორტით კომპიუტერთან გაგზავნილი ბაიტები; total მათი რაოდენობაა ჩართვიდან. */
   sent: number[] = []; total = 0;
   /** ყოველი გაგზავნილი ხაზის დასრულების დრო, s. */
   ends: number[] = [];
@@ -160,7 +160,7 @@ export class Nano {
     this.idle = Math.max(this.idle, t);
   }
   private limit(p: Pin) { return this.near.has(p.id) ? Math.max(100, this.exact) : this.exact; }
-  /** სერიულ კავშირში მონაწილე დაფა სხვა დაფებს ერთ ბიტზე ბევრად ხშირად უნდა დაელოდოს, s. */
+  /** სერიალურ კავშირში მონაწილე დაფა სხვა დაფებს ერთ ბიტზე ბევრად ხშირად უნდა დაელოდოს, s. */
   get patience() { return this.on && !this.held && (this.near.has('TX') && this.uart.txEnable || this.near.has('RX') && this.uart.rxEnable) ? this.bit / CLOCK / 6 : Infinity; }
   private drive(p: Pin): [number, number] { return [p.state === PinState.High ? OUT : p.state === PinState.InputPullUp ? PULL : LEAK, p.state === PinState.Low ? OUT : OPEN]; }
   private switched() {
@@ -186,6 +186,6 @@ export class Nano {
     const cpu = this.cpu; this.host.reach(this.time); if (!this.on || cpu !== this.cpu) return;
     for (const [p, u, d] of next) this.put(p, u, d); this.host.kick();
   }
-  /** რომელი შუქდიოდი ციმციმებს: სერიული გადაცემის კვალი 50 ms ჩანს. */
+  /** რომელი შუქდიოდი ციმციმებს: სერიალური გადაცემის კვალი 50 ms ჩანს. */
   get talk() { const t = this.time, lit = (x: number) => x >= 0 && t - x < 0.05; return { tx: lit(this.seen.tx), rx: lit(this.seen.rx) }; }
 }

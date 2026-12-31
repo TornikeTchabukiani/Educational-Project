@@ -81,7 +81,7 @@ void loop() {
 void loop() {
 }
 ` },
-  box: { title: 'სამი უჯრა და ჯამი', code: `void setup() {
+  box: { title: 'სამი ცვლადი და მათი ჯამი', code: `void setup() {
   Serial.begin(9600);
   int box1 = 3;
   int box2 = 542;
@@ -90,7 +90,7 @@ void loop() {
   Serial.print("ჯამი: ");
   Serial.println(jami);
 
-  box1 = box1 + 100;   // უჯრაში ახალი რიცხვი იწერება
+  box1 = box1 + 100;   // ცვლადში ახალი რიცხვი იწერება
   Serial.print("box1: ");
   Serial.println(box1);
   Serial.print("ჯამი: ");
@@ -100,7 +100,7 @@ void loop() {
 void loop() {
 }
 ` },
-  overflow: { title: 'როცა რიცხვი უჯრაში აღარ ეტევა', code: `void setup() {
+  overflow: { title: 'როცა რიცხვი ცვლადში აღარ ეტევა', code: `void setup() {
   Serial.begin(9600);
   int x = 32767;        // int ტიპის უდიდესი რიცხვი
   x = x + 1;
@@ -165,7 +165,7 @@ void loop() {
   delay(1000);
 }
 ` },
-  traps: { title: 'სამი ხაფანგი', code: `void setup() {
+  traps: { title: 'სამი ხშირი შეცდომა', code: `void setup() {
   Serial.begin(9600);
   int t = 5;
 
@@ -212,7 +212,7 @@ void loop() {
 void loop() {
 }
 ` },
-  scope: { title: 'ცვლადი, რომელსაც loop ვერ ხედავს', broken: true, code: `void setup() {
+  scope: { title: 'ცვლადი, რომელიც მხოლოდ setup-ში არსებობს', broken: true, code: `void setup() {
   Serial.begin(9600);
   int count = 0;
 }
@@ -223,7 +223,7 @@ void loop() {
   delay(500);
 }
 ` },
-  shared: { title: 'საერთო ცვლადი', code: `int count = 0;   // ფუნქციების გარეთ: მას ყველა ხედავს
+  shared: { title: 'გლობალური ცვლადი', code: `int count = 0;   // გლობალური ცვლადი
 
 void setup() {
   Serial.begin(9600);
@@ -267,7 +267,7 @@ void loop() {
 }
 ` },
 
-  echo: { title: 'რას ხედავს დაფა, როცა ვწერთ?', code: `void setup() {
+  echo: { title: 'რას იღებს დაფა, როცა ტექსტს ვაგზავნით?', code: `void setup() {
   Serial.begin(9600);
   Serial.println("რამე დაწერე და გამოაგზავნე");
 }
@@ -326,7 +326,7 @@ void loop() {
   bigger: { title: 'რომელი რიცხვია მეტი?', code: `const int LED1 = 3;
 const int LED2 = 5;
 
-// ელოდება, სანამ რიცხვი მოვა, და კითხულობს მას
+// რიცხვის მიღებას ელოდება და შემდეგ კითხულობს
 float ricxvi() {
   while (Serial.available() == 0) {
   }

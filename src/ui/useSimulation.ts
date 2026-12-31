@@ -13,7 +13,7 @@ export function useSimulation(project: Project, running: boolean, speed: number,
   const sim = useRef<Runner>(undefined), latest = useRef({ project, speed, focus });
   const [snap, setSnap] = useState<Snapshot>();
   latest.current = { project, speed, focus };
-  /** სერიული კავშირის ჩანაწერები დაფების მიხედვით; წრედის გაჩერების შემდეგაც რჩება. */
+  /** სერიალური კავშირის ჩანაწერები დაფების მიხედვით; წრედის გაჩერების შემდეგაც რჩება. */
   const logs = useRef(new Map<string, SerialLog>()), logOf = useCallback((uuid: string) => { let l = logs.current.get(uuid); if (!l) logs.current.set(uuid, (l = new SerialLog())); return l; }, []);
   useEffect(() => { if (sim.current) sim.current.update(project); }, [project]);
   useEffect(() => {

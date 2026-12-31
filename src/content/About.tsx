@@ -30,7 +30,7 @@ export function About() {
       <div className="scroll"><table><tbody>
         <tr><th>გამოთვლა</th><td>საკუთარი ძრავა: კვანძური ანალიზი, ნიუტონის მეთოდი, BDF2 ინტეგრირება</td></tr>
         <tr><th>SPICE და ძრავის შემოწმება</th><td>ngspice (BSD), EEcircuit-engine-ის საშუალებით (MIT). ავტომატური ტესტები ორ პასუხს ერთმანეთს ადარებს</td></tr>
-        <tr><th>Arduino Nano</th><td>AVR8js (MIT): ATmega328P-ის ბრძანებებს ნამდვილი სიჩქარით ასრულებს. კოდს avr-gcc და Arduino-ს ბირთვი თარგმნის, რომლებიც ბრაუზერისთვის <a href="https://github.com/edrys-labs/avr-gcc-wasm">avr-gcc-wasm</a> პროექტმა (GPL-3.0) მოამზადა. რედაქტორი CodeMirror-ია (MIT), ბლოკებს კი Blockly ხატავს (Apache-2.0)</td></tr>
+        <tr><th>Arduino Nano</th><td>AVR8js (MIT): ATmega328P-ის ბრძანებებს ნამდვილი სიჩქარით ასრულებს. კოდს avr-gcc და არდუინოს ბირთვი თარგმნის, რომლებიც ბრაუზერისთვის <a href="https://github.com/edrys-labs/avr-gcc-wasm">avr-gcc-wasm</a> პროექტმა (GPL-3.0) მოამზადა. რედაქტორი CodeMirror-ია (MIT), ბლოკებს კი Blockly ხატავს (Apache-2.0)</td></tr>
         <tr><th>3D გრაფიკა</th><td>three.js (MIT)</td></tr>
         <tr><th>ინტერფეისი</th><td>TypeScript, React, Vite (MIT, Apache-2.0)</td></tr>
         <tr><th>ფორმულები და შრიფტი</th><td>KaTeX (MIT), Noto Sans Georgian (OFL)</td></tr>

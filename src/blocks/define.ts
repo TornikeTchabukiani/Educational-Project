@@ -27,7 +27,7 @@ const list = [
   { type: 'analog_volts', message0: '%1 ფეხის ძაბვა, V', args0: [pin('PIN', analog)], output: 'Number', style: 'input_blocks' },
   { type: 'clock_ms', message0: 'ჩართვიდან გასული დრო, %1', args0: [{ type: 'field_dropdown', name: 'U', options: [['მილიწამი', 'ms'], ['წამი', 's']] }], output: 'Number', style: 'input_blocks' },
 
-  { type: 'serial_text', message0: 'მონიტორში %1 დაწერე', args0: [{ type: 'field_input', name: 'T', text: 'გამარჯობა' }], ...line, style: 'serial_blocks', tooltip: 'ტექსტი სერიულ მონიტორში ახალ ხაზზე გამოჩნდება.' },
+  { type: 'serial_text', message0: 'მონიტორში %1 დაწერე', args0: [{ type: 'field_input', name: 'T', text: 'გამარჯობა' }], ...line, style: 'serial_blocks', tooltip: 'ტექსტი სერიალურ მონიტორში ახალ ხაზზე გამოჩნდება.' },
   { type: 'serial_value', message0: 'მონიტორში %1 = %2 დაწერე', args0: [{ type: 'field_input', name: 'T', text: 'x' }, { type: 'input_value', name: 'V' }], ...line, style: 'serial_blocks', tooltip: 'რიცხვი სახელთან ერთად იწერება, ამიტომ პლოტერი მას სიგნალად ხატავს.' },
   { type: 'serial_has', message0: 'კომპიუტერიდან ბრძანება მოვიდა', output: 'Boolean', style: 'serial_blocks' },
   { type: 'serial_number', message0: 'კომპიუტერიდან მოსული რიცხვი', output: 'Number', style: 'serial_blocks' },
@@ -61,7 +61,7 @@ export const toolbox = {
     { kind: 'category', name: 'მართვა', categorystyle: 'control', contents: ['wait', 'if_do', 'if_else', 'repeat', 'count', 'while_do', 'leave', 'note'].map((t) => block(t)) },
     { kind: 'category', name: 'მათემატიკა', categorystyle: 'math', contents: [block('num'), block('arith'), block('rescale'), block('dice'), gap('შედარება'), block('compare'), block('both'), block('not')] },
     { kind: 'category', name: 'ცვლადები', categorystyle: 'variable', custom: 'GVARS' },
-    { kind: 'category', name: 'სერიული', categorystyle: 'serial', contents: ['serial_text', 'serial_value', 'serial_has', 'serial_number'].map((t) => block(t)) },
+    { kind: 'category', name: 'სერიალური', categorystyle: 'serial', contents: ['serial_text', 'serial_value', 'serial_has', 'serial_number'].map((t) => block(t)) },
   ],
 };
 /** ბლოკის კიდე იმავე ფერის უფრო მუქი ტონია. */

@@ -8,7 +8,7 @@ export const latin = (name: string) => { const s = [...name.slice(0, 24)].map((c
 
 const O = { atom: 0, unary: 10, mul: 20, add: 30, rel: 40, eq: 50, and: 60, or: 70, none: 99 };
 type Kind = 'int' | 'long' | 'float';
-/** ბლოკებიდან Arduino-ს კოდს წერს. ფეხების აწყობა და ცვლადების გამოცხადება კოდს თავისით ემატება. */
+/** ბლოკებიდან არდუინოს კოდს წერს. ფეხების აწყობა და ცვლადების გამოცხადება კოდს თავისით ემატება. */
 class Arduino extends Blockly.CodeGenerator {
   includes = new Set<string>(); globals = new Set<string>(); starts = new Set<string>(); helpers = new Set<string>(); private modes = new Map<string, string>(); names = new Map<string, string>(); kinds = new Map<string, Kind>(); /** რომელი ბლოკი კოდის რომელ ხაზებს წერს. */ lines = new Map<string, [number, number]>(); private n = 0;
   constructor() { super('Arduino'); this.INDENT = '  '; }

@@ -36,7 +36,7 @@ export function usePad(id: string | undefined, auto: boolean): Pad | undefined {
 }
 const NONE: Problem[] = [];
 
-/** კოდის ველი, გაშვების ღილაკი და სერიული კავშირი. lamp: L შუქდიოდის ნიშანი, როცა დაფა სტატიაში არ ჩანს. */
+/** კოდის ველი, გაშვების ღილაკი და სერიალური კავშირი. lamp: L შუქდიოდის ნიშანი, როცა დაფა სტატიაში არ ჩანს. */
 export function CodePad({ pad, log, version, send, lamp, onOpen }: { pad: Pad; log: SerialLog; version: number; send(text: string): void; lamp?: React.Ref<HTMLElement>; onOpen?(): void }) {
   const [go, setGo] = useState<{ line: number; col: number }>(), [lines, setLines] = useState<Lines>(), [labels, setLabels] = useState<PlotLabels>(pad.spec.labels ?? {}), [, bump] = useState(0), see = (p?: Problem) => { if (p?.line) setGo({ line: p.line, col: p.col ?? 1 }); };
   useEffect(() => see(pad.problems[0]), [pad.problems]);

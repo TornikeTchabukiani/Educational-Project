@@ -6,7 +6,7 @@ export const MCU = 'მიკროკონტროლერები';
 export const nanoPins = 'TX RX RST GND D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13 3V3 AREF A0 A1 A2 A3 A4 A5 A6 A7 5V RST2 GND2 VIN'.split(' ');
 /** როგორ წერია ფეხის სახელი თავად დაფაზე. */
 export const silk = (id: string) => ({ TX: 'TX1', RX: 'RX0', RST2: 'RST', GND2: 'GND', AREF: 'REF' })[id] ?? id;
-const notes: Record<string, string> = { TX: 'D1, სერიული გადაცემა', RX: 'D0, სერიული მიღება', RST: 'გადატვირთვა (0)', RST2: 'გადატვირთვა (0)', GND: 'მინუსი', GND2: 'მინუსი', '5V': 'კვება 5 V', '3V3': 'კვება 3.3 V, 50 mA-მდე', VIN: 'კვება 7–12 V', AREF: 'ADC-ის საყრდენი ძაბვა', D3: 'PWM', D5: 'PWM', D6: 'PWM', D9: 'PWM', D10: 'PWM, SPI SS', D11: 'PWM, SPI MOSI', D12: 'SPI MISO', D13: 'SPI SCK, დაფის შუქდიოდი L', A4: 'I²C SDA', A5: 'I²C SCL', A6: 'მხოლოდ ანალოგური', A7: 'მხოლოდ ანალოგური' };
+const notes: Record<string, string> = { TX: 'D1, სერიალური გადაცემა', RX: 'D0, სერიალური მიღება', RST: 'გადატვირთვა (0)', RST2: 'გადატვირთვა (0)', GND: 'მინუსი', GND2: 'მინუსი', '5V': 'კვება 5 V', '3V3': 'კვება 3.3 V, 50 mA-მდე', VIN: 'კვება 7–12 V', AREF: 'ADC-ის საყრდენი ძაბვა', D3: 'PWM', D5: 'PWM', D6: 'PWM', D9: 'PWM', D10: 'PWM, SPI SS', D11: 'PWM, SPI MOSI', D12: 'SPI MISO', D13: 'SPI SCK, დაფის შუქდიოდი L', A4: 'I²C SDA', A5: 'I²C SCL', A6: 'მხოლოდ ანალოგური', A7: 'მხოლოდ ანალოგური' };
 const LEFT = ['RX', 'TX', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13'], RIGHT = ['', 'RST', 'RST2', '', 'AREF', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'], W = 5 * G, TOP = 8 * G;
 /** ფეხები, რომლებსაც პროგრამა მართავს. A6 და A7 მხოლოდ ძაბვას ზომავს. */
 export const nanoIO = nanoPins.filter((q) => /^(TX|RX|D\d+|A[0-5])$/.test(q));

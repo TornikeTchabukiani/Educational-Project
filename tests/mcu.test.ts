@@ -113,7 +113,7 @@ describe('Arduino Nano', () => {
   });
 });
 
-describe('სერიული კავშირი და სწრაფი სიგნალები', () => {
+describe('სერიალური კავშირი და სწრაფი სიგნალები', () => {
   it('კომპიუტერს ტექსტს უგზავნის და პასუხს კითხულობს, ქართულის ჩათვლით', () => {
     const p = project([nano()]), s = start(p, firmware('echo')); run(s, 0.3); expect(heard(s, 'A1')).toBe('გამარჯობა\r\n');
     s.send('A1', new TextEncoder().encode('ტესტი 1\n')); run(s, 0.3); expect(heard(s, 'A1')).toBe('გამარჯობა\r\n> ტესტი 1\r\n');

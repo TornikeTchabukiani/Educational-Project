@@ -26,7 +26,7 @@ export function Problems({ list, go }: { list: Problem[]; go(p: Problem): void }
 
 /** რა ემატება გაგზავნილ ტექსტს ბოლოში. */
 const endings: [string, string][] = [['\n', 'ახალი ხაზი'], ['', 'არაფერი'], ['\r', 'CR'], ['\r\n', 'CR + LF']];
-/** სერიული კავშირი: მონიტორი და პლოტერი. ბრძანების გაგზავნა ორივედან შეიძლება. */
+/** სერიალური კავშირი: მონიტორი და პლოტერი. ბრძანების გაგზავნა ორივედან შეიძლება. */
 export function Serial({ log, version, running, usb, labels, setLabels, onSend, refresh, pop }: { log: SerialLog; version: number; running: boolean; usb: boolean; labels: PlotLabels; setLabels(l: PlotLabels): void; onSend(text: string): void; refresh(): void; pop?: ReactNode }) {
   const [tab, setTab] = useState(log.view.tab), [text, setText] = useState(''), [end, setEnd] = useState('\n'), past = useRef<string[]>([]), at = useRef(0), pre = useRef<HTMLPreElement>(null), stick = useRef(true);
   log.view.tab = tab;
@@ -34,7 +34,7 @@ export function Serial({ log, version, running, usb, labels, setLabels, onSend, 
   const send = () => { if (!text && !end) return; onSend(text + end); if (text) { past.current = [...past.current.filter((x) => x !== text), text].slice(-30); if (log.on) log.mark(log.now, text, true); } at.current = 0; setText(''); refresh(); };
   const older = (k: number) => { const n = Math.min(past.current.length, Math.max(0, at.current + k)); at.current = n; setText(n ? past.current[past.current.length - n] : ''); };
   return <section className={`serial${tab === 'plot' ? ' plotting' : ''}`}>
-    <div className="tabs"><span className="segmented" role="group" aria-label="სერიული კავშირი"><button aria-pressed={tab === 'text'} onClick={() => setTab('text')}>სერიალური მონიტორი</button><button aria-pressed={tab === 'plot'} onClick={() => setTab('plot')}>პლოტერი</button></span>{tab === 'text' && <button onClick={() => { log.clear(); refresh(); }} disabled={!log.lines.length}>გასუფთავება</button>}{pop}</div>
+    <div className="tabs"><span className="segmented" role="group" aria-label="სერიალური კავშირი"><button aria-pressed={tab === 'text'} onClick={() => setTab('text')}>სერიალური მონიტორი</button><button aria-pressed={tab === 'plot'} onClick={() => setTab('plot')}>პლოტერი</button></span>{tab === 'text' && <button onClick={() => { log.clear(); refresh(); }} disabled={!log.lines.length}>გასუფთავება</button>}{pop}</div>
     {tab === 'text' ? <pre ref={pre} tabIndex={0} onScroll={(e) => { const q = e.currentTarget; stick.current = q.scrollHeight - q.scrollTop - q.clientHeight < 30; }}>{log.lines.length ? log.lines.slice(-600).map((l) => l.text).join('\n') : <i>{!usb ? 'USB კაბელი გამორთულია, ამიტომ კომპიუტერი დაფას ვერ უკავშირდება.' : running ? 'დაფიდან ჯერ არაფერი მოსულა.' : 'აქ ის ტექსტი გამოჩნდება, რომელსაც პროგრამა Serial.print ბრძანებით გამოგზავნის.'}</i>}</pre> : <SerialPlot log={log} version={version} labels={labels} setLabels={setLabels} refresh={refresh} />}
     <form onSubmit={(e) => { e.preventDefault(); send(); }}><input aria-label="ბრძანება დაფისთვის" placeholder="ბრძანება დაფისთვის" value={text} disabled={!running || !usb} maxLength={200} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); older(1); } if (e.key === 'ArrowDown') { e.preventDefault(); older(-1); } }} /><select aria-label="რა ემატება ბოლოში" title="რა ემატება გაგზავნილ ტექსტს ბოლოში" value={end} onChange={(e) => setEnd(e.target.value)}>{endings.map(([v, n]) => <option key={n} value={v}>{n}</option>)}</select><button disabled={!running || !usb || (!text && !end)}>გაგზავნა</button></form>
   </section>;
@@ -42,7 +42,7 @@ export function Serial({ log, version, running, usb, labels, setLabels, onSend, 
 
 type Mode = 'blocks' | 'split' | 'code';
 interface Props { level: Level; parts: Part[]; id: string; pick(id: string): void; running: boolean; build: Build; log: SerialLog; onProgram(p: Program | undefined): void; onLabels(l: PlotLabels): void; onUpload(): void; onSend(text: string): void; onClose(): void; place: Place; setPlace(p: Place): void }
-/** მიკროკონტროლერის პროგრამა: რედაქტორი, შეცდომები და სერიული კავშირი. კოდიც და სერიული კავშირიც ცალკე ფანჯარაში გადის. */
+/** მიკროკონტროლერის პროგრამა: რედაქტორი, შეცდომები და სერიალური კავშირი. კოდიც და სერიალური კავშირიც ცალკე ფანჯარაში გადის. */
 export function CodePanel({ level, parts, id, pick, running, build, log, onProgram, onLabels, onUpload, onSend, onClose, place, setPlace }: Props) {
   const part = parts.find((q) => q.uuid === id) ?? parts[0], program = part.program ?? { lang: 'ino' as const, code: starter.ino }, [menu, setMenu] = useState(false), [go, setGo] = useState<{ line: number; col: number }>(), [away, setAway] = useState<Place>('dock'), [version, setVersion] = useState(0), refresh = () => setVersion((v) => v + 1);
   const kept = useRef<Partial<Record<string, Program>>>({}), ready = part.program ? fresh(part.program) : false, problems = useMemo(() => build.problems ?? [], [build.problems]), see = (p?: Problem) => { if (p?.line) setGo({ line: p.line, col: p.col ?? 1 }); };
@@ -83,10 +83,10 @@ export function CodePanel({ level, parts, id, pick, running, build, log, onProgr
     {build.error && <p className="warn" role="alert">{build.error}</p>}
     <div className="upload"><button className="primary" disabled={build.busy} onClick={send} title="Ctrl+Enter">{build.busy ? 'ითარგმნება…' : running ? 'ჩაწერა' : 'ჩაწერა და ჩართვა'}</button>
       <span>{ready ? <>პროგრამა {part.program!.flash} ბაიტი <small>({percent(part.program!.flash ?? 0, FLASH)})</small>, ცვლადები {part.program!.ram} ბაიტი <small>({percent(part.program!.ram ?? 0, RAM)})</small></> : part.program ? 'კოდი შეიცვალა და Nano-ში ჯერ არ ჩაწერილა.' : 'Nano-ში ქარხნული პროგრამა წერია.'}</span></div>
-    {away === 'dock' ? serial(<PopButton title="სერიული კავშირის გატანა მოძრავ ფანჯარაში" onClick={() => setAway('float')} />) : <div className="awaynote">სერიული კავშირი ცალკე ფანჯარაშია. <button onClick={() => setAway('dock')}>დაბრუნება</button></div>}
+    {away === 'dock' ? serial(<PopButton title="სერიალური კავშირის გატანა მოძრავ ფანჯარაში" onClick={() => setAway('float')} />) : <div className="awaynote">სერიალური კავშირი ცალკე ფანჯარაშია. <button onClick={() => setAway('dock')}>დაბრუნება</button></div>}
   </>;
   return <>
     {place === 'dock' ? <aside className="side code" aria-label="პროგრამის კოდი">{body}</aside> : <Popped title={`${part.ref}: პროგრამის კოდი`} place={place} setPlace={setPlace} size={[drawn ? 980 : 620, Math.min(760, innerHeight - 40)]} className="codepop code">{body}</Popped>}
-    <Popped title={`${part.ref}: სერიული კავშირი`} place={away} setPlace={setAway} size={[640, 420]} at={[236, innerHeight - 440]} className="codepop">{serial()}</Popped>
+    <Popped title={`${part.ref}: სერიალური კავშირი`} place={away} setPlace={setAway} size={[640, 420]} at={[236, innerHeight - 440]} className="codepop">{serial()}</Popped>
   </>;
 }

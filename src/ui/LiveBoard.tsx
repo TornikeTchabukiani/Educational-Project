@@ -18,7 +18,7 @@ const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტ�
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
-export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, bare }: { /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიული კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
+export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, bare }: { /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიალური კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
   const [control, setControl] = useState<Record<string, number>>({}), [failed, setFailed] = useState(false), [visible, setVisible] = useState(true), [tuned, setTuned] = useState<Analyzer | Lcr | LogicScan>(), [view, setView] = useState<'angle' | 'top'>('angle');
   const pad = usePad(program, !bare), mcu = pad && initial.parts.find((p) => p.def === 'nano'), lamp = useRef<HTMLElement>(null);

@@ -3,7 +3,7 @@ import { LiveBoard } from '../ui/LiveBoard';
 import { circuits, type CircuitId } from './circuits';
 import { titles } from './titles';
 
-/** სტატიაში ჩასმული პროგრამა დაფის გარეშე: კოდი, გაშვების ღილაკი და სერიული კავშირი. of: რომელ სტატიას ეკუთვნის. */
+/** სტატიაში ჩასმული პროგრამა დაფის გარეშე: კოდი, გაშვების ღილაკი და სერიალური კავშირი. of: რომელ სტატიას ეკუთვნის. */
 export const Prog = ({ id, of }: { id: string; of: string }) => <LiveBoard bare program={id} initial={circuits.mcu} origin={{ id: of, title: titles[of] }} />;
 /** წრედი დაფასთან ერთად, რომლის Nano-ში ეს პროგრამა წერია. */
 export const ProgBoard = ({ id, of, circuit }: { id: string; of: string; circuit: CircuitId }) => <LiveBoard program={id} initial={circuits[circuit]} origin={{ id: of, title: titles[of] }} />;

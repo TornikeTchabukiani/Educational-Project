@@ -97,7 +97,7 @@ export function explain(log: string, code: string, lang: Lang): Problem[] {
   all.forEach((l, i) => {
     const own = new RegExp(`${file}:(\\d+):(\\d+): (?:fatal )?error: (.*)`).exec(l), core = !own && /^\/\S+:\d+:\d+: (?:fatal )?error: (.*)/.exec(l), link = !own && !core && /undefined reference to .*/.exec(l), next = all.slice(i + 1, i + 14), stop = next.findIndex((x) => / error: /.test(x)), notes = stop < 0 ? next : next.slice(0, stop);
     if (own) { const prev = notes.map((n) => /:(\d+):\d+: note: .*previous/.exec(n)?.[1]).find(Boolean); out.push({ line: +own[1], col: +own[2], msg: own[3], near: prev }); }
-    // შეცდომა Arduino-ს ფაილში ჩანს, მაგრამ მიზეზი ის ადგილია, სადაც მოსწავლემ ეს სახელი გამოიყენა
+    // შეცდომა არდუინოს ფაილში ჩანს, მაგრამ მიზეზი ის ადგილია, სადაც მოსწავლემ ეს სახელი გამოიყენა
     else if (core) { const spot = notes.map((n) => new RegExp(`${file}:(\\d+):(\\d+): note: in expansion`).exec(n)).find(Boolean); out.push({ ...(spot ? { line: +spot[1], col: +spot[2] } : {}), msg: core[1] }); }
     else if (link) { const line = new RegExp(`${file}:(\\d+)`).exec(l); out.push({ ...(line ? { line: +line[1] } : {}), msg: link[0] }); }
   });
