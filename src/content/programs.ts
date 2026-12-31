@@ -360,6 +360,301 @@ int main(void) {
   }
 }
 ` },
+  potread: { title: 'A0 ფეხზე არსებული ძაბვა', first: 'blocks', blocks: program([], [b('serial_value', { T: 'n' }, { V: b('analog_raw', { PIN: 'A0' }) }), b('serial_value', { T: 'U' }, { V: b('analog_volts', { PIN: 'A0' }) }), wait(300, 'ms')]), code: `void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int n = analogRead(A0);      // 0-დან 1023-მდე
+  float u = n * 5.0 / 1024;    // ვოლტებში
+  Serial.print("n = ");
+  Serial.print(n);
+  Serial.print("\\tU = ");
+  Serial.println(u);
+  delay(300);
+}
+` },
+  average: { title: 'ერთი გაზომვა და 32 გაზომვის საშუალო', view: 'plot', labels: { x: 'დრო, წმ', y: 'n' }, code: `void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int erti = analogRead(A0);
+
+  long jami = 0;
+  for (int i = 0; i < 32; i++) {
+    jami += analogRead(A0);
+  }
+  float sashualo = jami / 32.0;
+
+  Serial.print("ერთი:");
+  Serial.print(erti);
+  Serial.print(",საშუალო:");
+  Serial.println(sashualo);
+  delay(50);
+}
+` },
+  air: { title: 'ფეხი, რომელსაც არაფერი უერთდება', view: 'plot', labels: { x: 'დრო, წმ', y: 'n' }, code: `void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  Serial.print("A7:");
+  Serial.println(analogRead(A7));
+  delay(10);
+}
+` },
+  adcreg: { title: 'გაზომვა რეგისტრებით', code: `// ერთი გაზომვა analogRead ბრძანების გარეშე
+int gazomva(byte arxi) {
+  ADMUX = (1 << REFS0) | arxi;       // 5 V და არხის ნომერი
+  ADCSRA |= (1 << ADSC);             // გაზომვა დაიწყოს
+  while (ADCSRA & (1 << ADSC)) {     // სანამ არ დასრულდება
+  }
+  return ADC;                        // ათბიტიანი შედეგი
+}
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  unsigned long t = micros();
+  int n = gazomva(0);
+  t = micros() - t;
+  Serial.print(n);
+  Serial.print("\\tდრო, მიკროწამი: ");
+  Serial.println(t);
+  delay(500);
+}
+` },
+  potblink: { title: 'ციმციმის სიჩქარე სახელურით', view: 'none', first: 'blocks', blocks: program([], [set('დაყოვნება', b('rescale', {}, { X: b('analog_raw', { PIN: 'A0' }), A: 0, B: 1023, C: 50, D: 1000 })), pin('3', 'HIGH'), b('wait', { U: 'ms' }, { T: get('დაყოვნება') }), pin('3', 'LOW'), b('wait', { U: 'ms' }, { T: get('დაყოვნება') })], ['დაყოვნება']), code: `const int LED = 3;
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int n = analogRead(A0);
+  int dro = map(n, 0, 1023, 50, 1000);  // მილიწამები
+
+  digitalWrite(LED, HIGH);
+  delay(dro);
+  digitalWrite(LED, LOW);
+  delay(dro);
+}
+` },
+  uptime: { title: 'რამდენი ხანია, რაც დაფა ჩართულია?', code: `void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  Serial.println(millis());
+  delay(1000);
+}
+` },
+  potmillis: { title: 'ციმციმი delay ბრძანების გარეშე', view: 'none', first: 'blocks', blocks: program([], [set('დაყოვნება', b('rescale', {}, { X: b('analog_raw', { PIN: 'A0' }), A: 0, B: 1023, C: 50, D: 1000 })), b('if_do', {}, { IF: b('compare', { OP: '>=' }, { A: b('arith', { OP: '-' }, { A: b('clock_ms', { U: 'ms' }), B: get('ბოლო') }), B: get('დაყოვნება') }) }, { DO: [set('ბოლო', b('clock_ms', { U: 'ms' })), pin('3', 'FLIP')] })], ['დაყოვნება', 'ბოლო']), code: `const int LED = 3;
+unsigned long bolo = 0;   // როდის შეიცვალა შუქდიოდი ბოლოს
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int n = analogRead(A0);
+  unsigned int dro = map(n, 0, 1023, 50, 1000);
+
+  if (millis() - bolo >= dro) {
+    bolo = millis();
+    digitalWrite(LED, !digitalRead(LED));
+  }
+}
+` },
+  tworhythms: { title: 'ორი შუქდიოდი ორი რიტმით', view: 'none', code: `const int LED1 = 3;
+const int LED2 = 5;
+unsigned long bolo1 = 0;
+unsigned long bolo2 = 0;
+
+void setup() {
+  pinMode(LED1, OUTPUT);
+  pinMode(LED2, OUTPUT);
+}
+
+void loop() {
+  unsigned long axla = millis();
+
+  if (axla - bolo1 >= 300) {   // პირველი რიტმი
+    bolo1 = axla;
+    digitalWrite(LED1, !digitalRead(LED1));
+  }
+  if (axla - bolo2 >= 700) {   // მეორე რიტმი
+    bolo2 = axla;
+    digitalWrite(LED2, !digitalRead(LED2));
+  }
+}
+` },
+  rollover: { title: 'რა ხდება მთვლელის გადავსებისას?', code: `void setup() {
+  Serial.begin(9600);
+  unsigned long bolo = 4294967000UL;  // გადავსებამდე 296 ms რჩება
+  unsigned long axla = 704;           // გავიდა 1000 ms
+  Serial.println(axla - bolo);
+
+  axla = 4294967100UL;                // გავიდა მხოლოდ 100 ms
+  Serial.println(axla - bolo >= 1000);   // სწორი ჩანაწერი
+  Serial.println(axla >= bolo + 1000);   // მცდარი ჩანაწერი
+}
+
+void loop() {
+}
+` },
+  btnled: { title: 'შუქდიოდი ანთია, სანამ ღილაკს აჭერ', view: 'none', first: 'blocks', blocks: program([], [b('if_else', {}, { IF: b('button_down', { PIN: '2' }) }, { DO: [pin('3', 'HIGH')], ELSE: [pin('3', 'LOW')] })]), code: `const int GILAKI = 2;
+const int LED = 3;
+
+void setup() {
+  pinMode(GILAKI, INPUT_PULLUP);  // შიდა ამწევი რეზისტორი
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  if (digitalRead(GILAKI) == LOW) {   // დაჭერილია
+    digitalWrite(LED, HIGH);
+  } else {
+    digitalWrite(LED, LOW);
+  }
+}
+` },
+  btncount: { title: 'დაჭერების დათვლა რხევამაქრის გარეშე', code: `const int GILAKI = 2;
+int wina = HIGH;   // წინა წაკითხული დონე
+int n = 0;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+}
+
+void loop() {
+  int axla = digitalRead(GILAKI);
+
+  if (axla == LOW && wina == HIGH) {  // დაჭერის მომენტი
+    n++;
+    Serial.println(n);
+  }
+  wina = axla;
+}
+` },
+  debounce: { title: 'დაჭერების დათვლა რხევამაქრით', code: `const int GILAKI = 2;
+const int LED = 3;
+const int PAUZA = 20;        // რამდენი ms უნდა იყოს დონე უცვლელი
+
+int wina = HIGH;             // წინა წაკითხული დონე
+int mdgomareoba = HIGH;      // დადასტურებული დონე
+unsigned long bolo = 0;      // როდის შეიცვალა დონე ბოლოს
+int n = 0;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int axla = digitalRead(GILAKI);
+
+  if (axla != wina) {        // დონე შეიცვალა, თვლა თავიდან იწყება
+    wina = axla;
+    bolo = millis();
+  }
+  if (millis() - bolo >= PAUZA && axla != mdgomareoba) {
+    mdgomareoba = axla;
+    if (mdgomareoba == LOW) {
+      n++;
+      Serial.println(n);
+      digitalWrite(LED, !digitalRead(LED));
+    }
+  }
+}
+` },
+  fade: { title: 'სიკაშკაშის თანდათანობითი შეცვლა', view: 'none', first: 'blocks', blocks: program([], [b('count', { VAR: { id: 'სიკაშკაშე' } }, { A: 0, B: 255, S: 1 }, { DO: [b('pin_pwm', { PIN: '3' }, { V: get('სიკაშკაშე') }), wait(6, 'ms')] }), b('count', { VAR: { id: 'სიკაშკაშე' } }, { A: 255, B: 0, S: -1 }, { DO: [b('pin_pwm', { PIN: '3' }, { V: get('სიკაშკაშე') }), wait(6, 'ms')] })], ['სიკაშკაშე']), code: `const int LED = 3;
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  for (int x = 0; x <= 255; x++) {   // ინთება
+    analogWrite(LED, x);
+    delay(6);
+  }
+  for (int x = 255; x >= 0; x--) {   // ქრება
+    analogWrite(LED, x);
+    delay(6);
+  }
+}
+` },
+  dimmer: { title: 'სიკაშკაშის მართვა სახელურით', view: 'none', first: 'blocks', blocks: program([], [set('სიკაშკაშე', b('rescale', {}, { X: b('analog_raw', { PIN: 'A0' }), A: 0, B: 1023, C: 0, D: 255 })), b('pin_pwm', { PIN: '3' }, { V: get('სიკაშკაშე') })], ['სიკაშკაშე']), code: `const int LED = 3;
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int n = analogRead(A0);                 // 0-დან 1023-მდე
+  int x = map(n, 0, 1023, 0, 255);
+  analogWrite(LED, x);
+}
+` },
+  pwmvolt: { title: 'დაფა საკუთარ ძაბვას ზომავს', code: `const int PWM_FEXI = 3;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(PWM_FEXI, OUTPUT);
+}
+
+void loop() {
+  for (int x = 0; x <= 255; x += 51) {   // 0, 1, 2, 3, 4 და 5 ვოლტი
+    analogWrite(PWM_FEXI, x);
+    delay(300);                          // კონდენსატორი იმუხტება
+    Serial.print(x * 5.0 / 255);
+    Serial.print(" V, გაზომილია ");
+    Serial.println(analogRead(A0) * 5.0 / 1024);
+    delay(1700);
+  }
+}
+` },
+  btnc: { title: 'ღილაკის წაკითხვა სუფთა C ენაზე', lang: 'c', view: 'none', code: `#include <avr/io.h>
+
+int main(void) {
+  DDRD |= (1 << PD3);               // D3 ფეხი გამოსავალია
+  PORTD |= (1 << PD2);              // D2 ფეხის ამწევი რეზისტორი ჩაირთო
+
+  while (1) {
+    if (!(PIND & (1 << PD2))) {     // D2 ფეხზე 0 V-ია, ღილაკი დაჭერილია
+      PORTD |= (1 << PD3);
+    } else {
+      PORTD &= ~(1 << PD3);
+    }
+  }
+}
+` },
+  pwmc: { title: 'სიკაშკაშის შეცვლა სუფთა C ენაზე', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+int main(void) {
+  DDRD |= (1 << PD3);                      // D3 ფეხი გამოსავალია
+  TCCR2A = (1 << COM2B1) | (1 << WGM20);   // D3 ფეხს მე-2 ტაიმერი მართავს
+  TCCR2B = (1 << CS22);                    // ტაიმერის სიხშირე: 16 MHz / 64
+
+  while (1) {
+    for (uint8_t x = 0; x < 255; x++) {
+      OCR2B = x;
+      _delay_ms(6);
+    }
+    for (uint8_t x = 255; x > 0; x--) {
+      OCR2B = x;
+      _delay_ms(6);
+    }
+  }
+}
+` },
   bits: { title: 'ბიტური ოპერაციების შედეგები', code: `// ბაიტს რვა ბიტად ბეჭდავს
 void bitebi(const char* saxeli, byte x) {
   Serial.print(saxeli);

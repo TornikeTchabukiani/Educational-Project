@@ -3,6 +3,7 @@ import { everyProgram } from '../src/blocks/build';
 import { filesOf, pack } from '../src/code/image';
 import { stamp } from '../src/code/program';
 import { circuits } from '../src/content/circuits';
+import { buttonLevel, calm, pwmOf, rhythm } from '../src/content/FigMcu';
 import { programs } from '../src/content/programs';
 import { Simulation } from '../src/engine/simulation';
 import { nanoPins } from '../src/model/mcu';
@@ -23,17 +24,54 @@ describe('სტატიების პროგრამები', () => {
     expect(await heard('box', 0.2)).toEqual(['ჯამი: 596', 'box1: 103', 'ჯამი: 596']); expect(await heard('overflow', 0.1)).toEqual(['-32768', '10176', '600000']); expect(await heard('letters', 0.1)).toEqual(['a', '97', 'b', 'Me var Arduino', '14']);
     expect(await heard('compare', 0.1)).toEqual(['0', '1', '1', '1']); expect((await heard('traps', 0.4)).map((l) => l[0])).toEqual(['1', '2', '3', '3']); expect((await heard('clock', 0.5)).length).toBe(5); expect((await heard('stars', 0.2)).at(-1)).toBe('* * * * * *');
   });
+  it('ანალოგური შესავალი: ძაბვა, ხმაური და ციმციმის სიჩქარე სახელურით', async () => {
+    const say = async (id: string, pot: number, seconds: number, noise: boolean) => {
+      const code = programs[id].code, r = await (await compiler())(filesOf('ino', code)); if (!('hex' in r)) throw new Error(id); const c = circuits.analogin;
+      const p: Project = { ...c, conditions: noise ? c.conditions : undefined, parts: c.parts.map((q) => (q.def === 'nano' ? { ...q, program: { lang: 'ino', code, of: stamp('ino', code), image: pack(r.hex), flash: 1, ram: 1 } } : q.def === 'potentiometer' ? { ...q, control: pot } : q)) }, s = new Simulation(p), led = c.parts.find((q) => q.def === 'led')!.uuid; let flips = 0, was = false;
+      for (let t = 0; t < seconds; t += 5e-3) { s.tick(5e-3); const on = s.lamps(led)[0] > 0.5; if (on !== was) flips++; was = on; }
+      return { text: new TextDecoder().decode(Uint8Array.from(s.board(c.parts.find((q) => q.def === 'nano')!.uuid)!.sent)).trim().split('\r\n'), flips };
+    };
+    expect((await say('potread', 0.2, 0.5, false)).text[0]).toBe('n = 204\tU = 1.00'); expect((await say('potread', 1, 0.5, false)).text[0]).toBe('n = 1023\tU = 5.00');
+    const rows = (await say('average', 0.5, 4, true)).text.slice(0, -1).map((l) => l.match(/[\d.]+/g)!.map(Number)), dev = (k: number) => { const x = rows.map((q) => q[k]), m = x.reduce((a, b) => a + b) / x.length; return Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / x.length); };
+    expect(rows.length).toBeGreaterThan(40); expect(dev(0)).toBeGreaterThan(1.2); expect(dev(0) / dev(1)).toBeGreaterThan(3.5);
+    expect((await say('potblink', 0, 1, true)).flips).toBeGreaterThan(15); expect((await say('potblink', 1, 2.5, true)).flips).toBeLessThan(4);
+    expect((await say('potmillis', 0, 1, true)).flips).toBeGreaterThan(15); expect((await say('potmillis', 1, 2.5, true)).flips).toBeLessThan(4);
+    const t = (await say('adcreg', 0.5, 1.2, false)).text; expect(t[1]).toMatch(/^51[12]\t.*: 1[01]\d$/);
+  });
+  it('დრო: ორი რიტმი და გადავსება', async () => {
+    expect(await heard('rollover', 0.2)).toEqual(['1000', '0', '1']); const up = (await heard('uptime', 3.5)).map(Number); expect(up.length).toBe(4); expect(up[0]).toBeLessThan(3); expect(up[3]).toBeGreaterThanOrEqual(3000); expect(up[3]).toBeLessThan(3010);
+    const q = await lit('commands', programs.tworhythms.code, [0.2, 0.45, 0.69, 0.82, 1.05, 1.32]); expect(q.map((r) => r.on.map((x) => (x > 0.5 ? 1 : 0)).join(''))).toEqual(['00', '10', '00', '01', '11', '01']);
+    for (const [d, e] of [[600, 300], [1000, 0], [200, 1950], [450, 900]]) { const a = rhythm('delay', d, 100, e), b = rhythm('millis', d, 100, e); expect(a.seen).toBeGreaterThanOrEqual(e); expect(a.seen - e).toBeLessThanOrEqual(2 * d); expect(b.seen).toBe(e); for (const k of [a, b]) expect(k.flips.every((t, i) => !i || t > k.flips[i - 1])).toBe(true); }
+  });
   it('ბიტური ოპერაციები და ტაქტების რაოდენობა სტატიაში აღწერილს ემთხვევა', async () => {
     expect((await heard('bits', 0.4)).map((l) => l.slice(-8))).toEqual(['11001010', '00001111', '00001010', '11001111', '11000101', '00110101', '00101000', '00110010']);
     expect(await heard('mask', 0.6)).toEqual(['თავიდან:       00000101', 'ბიტი 3 ჩაირთო:  00001101', 'ბიტი 0 გაითიშა: 00001100', 'ბიტი 7 შეიცვალა:10001100', 'ბიტი 2 ჩართულია']);
     expect(await heard('date', 0.2)).toEqual(['13727', '2', '31.12.2026']); expect(await heard('cycles', 0.2)).toEqual(['digitalWrite: 73', 'PORTB: 2']);
+  });
+  /** წრედი პროგრამით: act ყოველ მომენტში ცვლის პროექტს, seen კი შუქდიოდის საშუალო სიკაშკაშეა. */
+  const board = async (id: 'buttonin' | 'digout' | 'analogin' | 'pwmrc', code: string, lang: 'ino' | 'c' = 'ino') => {
+    const r = await (await compiler())(filesOf(lang, code)); if (!('hex' in r)) throw new Error(id); const c = circuits[id] as Project, nano = c.parts.find((q) => q.def === 'nano')!.uuid, led = c.parts.find((q) => q.def === 'led')?.uuid ?? '';
+    let p: Project = { ...c, conditions: undefined, parts: c.parts.map((q) => (q.def === 'nano' ? { ...q, program: { lang, code, of: stamp(lang, code), image: pack(r.hex), flash: 1, ram: 1 } } : q)) }; const s = new Simulation(p);
+    return { s, run: (sec: number) => { for (let t = 0; t < sec - 1e-9; t += 1e-3) s.tick(1e-3); }, turn: (def: string, v: number) => { p = { ...p, parts: p.parts.map((q) => (q.def === def ? { ...q, control: v } : q)) }; s.update(p); }, lamp: () => s.lamps(led)[0], text: () => new TextDecoder().decode(Uint8Array.from(s.board(nano)!.sent)).trim().split('\r\n') };
+  };
+  it('ღილაკი: რხევის გამო ათი დაჭერა მეტად ითვლება, რხევამაქრით კი ზუსტად', async () => {
+    const press = async (code: string) => { const b = await board('buttonin', code); b.run(0.1); for (let k = 0; k < 10; k++) for (const v of [1, 0]) { b.turn('button', v); b.run(0.06); } return +b.text().at(-1)!; };
+    expect(await press(programs.btncount.code)).toBeGreaterThan(13); expect(await press(programs.debounce.code)).toBe(10); expect(await press(programs.debounce.code.replace('PAUZA = 20', 'PAUZA = 0'))).toBeGreaterThan(13);
+    for (const [id, lang] of [['btnled', 'ino'], ['btnc', 'c']] as const) { const b = await board('buttonin', programs[id].code, lang), seen: boolean[] = []; b.run(0.05); for (const v of [1, 0, 1]) { b.turn('button', v); b.run(0.02); b.lamp(); b.run(0.05); seen.push(b.lamp() > 0.5); } expect(seen, id).toEqual([true, false, true]); }
+    expect([calm(0).count, calm(2).count, calm(3).count, calm(20).count, calm(30).count]).toEqual([5, 2, 1, 1, 0]); expect([0, 1, 2, 3].map((k) => buttonLevel(k, 0))).toEqual([undefined, 1, 1, 0]);
+  });
+  it('PWM: სიკაშკაშე, სახელური, სიხშირე და RC ფილტრის ძაბვა', async () => {
+    for (const [id, lang] of [['fade', 'ino'], ['pwmc', 'c']] as const) { const b = await board('digout', programs[id].code, lang), at: number[] = []; b.run(0.05); for (let k = 0; k < 4; k++) { b.lamp(); b.run(0.02); at.push(b.lamp()); b.run(0.1); } expect(at[0], id).toBeLessThan(0.3); for (let k = 1; k < 4; k++) expect(at[k], id).toBeGreaterThan(at[k - 1]); b.run(2.48); b.lamp(); b.run(0.02); expect(b.lamp(), id).toBeLessThan(0.3); }
+    const d = await board('analogin', programs.dimmer.code), on: number[] = []; for (const v of [0, 0.1, 0.2]) { d.turn('potentiometer', v); d.run(0.05); d.lamp(); d.run(0.05); on.push(d.lamp()); } expect(on[0]).toBeCloseTo(0, 6); expect(on[1] / on[2]).toBeGreaterThan(0.44); expect(on[1] / on[2]).toBeLessThan(0.56);
+    const v = await board('pwmrc', programs.pwmvolt.code); v.run(10.6); const rows = v.text().map((l) => l.match(/[\d.]+/g)!.map(Number)); expect(rows.length).toBe(6); for (const [want, got] of rows) expect(Math.abs(want - got)).toBeLessThan(0.16);
+    const f = await heard('fade', 0.01); expect(f).toEqual(['']); expect(pwmOf(51, false).duty * 5).toBeCloseTo(1, 6); expect(Math.round(pwmOf(1, false).f)).toBe(490); expect(Math.round(pwmOf(1, true).f)).toBe(977);
   });
   it('დაფა ბრძანებას ასრულებს', async () => {
     expect((await heard('echo', 0.6, [[0.3, 'a5\n']])).slice(1)).toEqual(['a\tკოდი: 97', '5\tკოდი: 53', '', '\tკოდი: 10']); expect(await heard('lampcmd', 0.8, [[0.2, '1\n'], [0.5, '0\n']])).toEqual(['დაწერე 1 ან 0', 'ჩაირთო', 'გამოირთო']);
     expect((await heard('tempo', 3, [[0.5, '200\n']])).at(-1)).toBe('დაყოვნება: 200');
   });
   /** წრედი თავის Nano-სთან ერთად: ვოლტმეტრის ჩვენება და შუქდიოდების სიკაშკაშე მოცემულ მომენტებში. */
-  const lit = async (id: 'digout' | 'crossing' | 'portcount', code: string, times: number[], lang: 'ino' | 'c' = 'ino') => {
+  const lit = async (id: 'digout' | 'crossing' | 'portcount' | 'commands', code: string, times: number[], lang: 'ino' | 'c' = 'ino') => {
     const r = await (await compiler())(filesOf(lang, code)); if (!('hex' in r)) throw new Error(id);
     const c = circuits[id] as Project, p: Project = { ...c, parts: c.parts.map((q) => (q.def === 'nano' ? { ...q, program: { lang, code, of: stamp(lang, code), image: pack(r.hex), flash: 1, ram: 1 } } : q)) }, s = new Simulation(p), out: { u?: number; on: number[] }[] = [];
     for (let t = 0; t <= times[times.length - 1] + 1e-9; t += 5e-3) { if (out.length < times.length && t >= times[out.length] - 1e-9) out.push({ u: [...s.meters().values()][0], on: c.parts.filter((q) => q.def === 'led').map((q) => s.lamps(q.uuid)[0]) }); s.tick(5e-3); if (t < times[out.length] - 0.1) c.parts.forEach((q) => q.def === 'led' && s.lamps(q.uuid)); } return out;

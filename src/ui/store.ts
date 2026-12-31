@@ -85,7 +85,7 @@ export function parseProject(text: string): Project {
 /** რეალური პირობები ფაილიდან. */
 function conditions(v: any): Conditions | undefined {
   const n = (x: unknown, lo: number, hi: number, d: number) => (typeof x === 'number' && x >= lo && x <= hi ? x : d); if (!v || typeof v !== 'object') return undefined;
-  return { temp: n(v.temp, -40, 125, 27), spread: v.spread === true, seed: Math.round(n(v.seed, 1, 9999, 1)), contact: n(v.contact, 0, 10, 0), drain: n(v.drain, 0, 36000, 0) };
+  return { temp: n(v.temp, -40, 125, 27), spread: v.spread === true, seed: Math.round(n(v.seed, 1, 9999, 1)), contact: n(v.contact, 0, 10, 0), drain: n(v.drain, 0, 36000, 0), ...(v.noise === true ? { noise: true } : {}) };
 }
 
 /** SPICE-ის პარამეტრები ფაილიდან; საეჭვო ჩანაწერი უბრალოდ იკარგება. */

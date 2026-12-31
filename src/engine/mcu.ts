@@ -26,6 +26,9 @@ export interface Host {
   /** ახალი ძაბვები მაშინვე უნდა ჩანდეს: პროგრამამ შეიძლება ფეხი შემდეგივე ბრძანებით წაიკითხოს. */
   settle(): void;
 }
+/** რეალური დაფის ანალოგური შესავლის ხმაური, V: დაახლოებით ორი საფეხური. */
+const NOISE = 0.01;
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 /** შენახული პროგრამა (base64) → მეხსიერება. */
 export const readImage = (b64: string) => decode(b64);
 /** ცარიელი დაფა: პროცესორი ერთ ადგილას ტრიალებს. */
@@ -71,6 +74,8 @@ export class Nano {
   private pins: Pin[] = nanoIO.map((id) => { const [port, bit] = portOf(id); return { id, port, bit, state: PinState.Input, flips: 0, high: 0, since: 0, fast: false, ru: LEAK, rd: OPEN }; });
 
   constructor(readonly uuid: string, private host: Host, private flash: Uint16Array = decode(blink)) { this.idle = host.circuit.time; }
+  /** რეალურ პირობებში ანალოგური გაზომვა ოდნავ მერყეობს. */
+  noisy = false;
   /** დრო, რომლამდეც პროგრამა უკვე შესრულდა, s. */
   get time() { return this.on && !this.held ? this.base + this.cpu.cycles / CLOCK : this.idle; }
   /** წრედის ყოველი აწყობის შემდეგ ფეხებს თავის ელემენტებს ვუბრუნებთ. */
@@ -101,7 +106,7 @@ export class Nano {
       if (want !== this.ref) { this.host.reach(this.time); this.ref = want; if (this.aref) this.aref.r = want; this.host.kick(); }
       if (this.time - this.host.circuit.time > FRESH) this.host.reach(this.time);
       adc.avcc = Math.max(0.1, this.volt('5V')); adc.aref = Math.max(0.1, this.volt('AREF'));
-      if (input.type === ADCMuxInputType.SingleEnded) adc.channelValues[input.channel] = this.loose(`A${input.channel}`) ? this.air() : this.volt(`A${input.channel}`);
+      if (input.type === ADCMuxInputType.SingleEnded) adc.channelValues[input.channel] = this.loose(`A${input.channel}`) ? this.air() : this.volt(`A${input.channel}`) + (this.noisy ? NOISE * gauss() : 0);
       read(input);
     };
     for (const p of Object.values(this.ports)) p.addListener(() => { this.dirty = true; });

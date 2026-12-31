@@ -185,6 +185,8 @@ export interface Conditions {
   contact: number;
   /** ელემენტების დაცლა: რამდენჯერ უფრო სწრაფად იცლება ელემენტი; 0 ნიშნავს, რომ არ იცლება. */
   drain: number;
+  /** მიკროკონტროლერის ანალოგური შესავლის ხმაური: კვებისა და სადენების მცირე რყევა. */
+  noise?: boolean;
 }
 
 export type BoardSize = 'mini' | 'half' | 'full';

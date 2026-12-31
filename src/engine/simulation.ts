@@ -15,8 +15,10 @@ export interface Trace { t: number[]; y: Map<string, number[]> }
 
 /** რეალურ წამში ამდენ სიმულაციურ ნაბიჯს ვაკეთებთ; გენერატორი უფრო წვრილ ნაბიჯს ითხოვს. */
 const STEPS_PER_SECOND = 1000;
+/** ნამდვილი კონტაქტი ყოველ დაჭერაზე სხვადასხვანაირად ვიბრირებს, ზოგჯერ კი საერთოდ არა. */
+const TIMES = [6, 2, 4, 0, 2, 0, 0];
 /** ვიბრაციის მომენტები: ლუწი რაოდენობა, ამიტომ კონტაქტი ბოლოს იმ მდგომარეობაში რჩება, რომელშიც მოსწავლემ დატოვა. */
-export const flips = (bounce: number, seed: number) => [0.12, 0.24, 0.4, 0.55, 0.75, 1].map((x, i) => bounce * Math.min(1, x + 0.06 * Math.sin(seed * 7.3 + i * 2.1) * (i < 5 ? 1 : 0)));
+export const flips = (bounce: number, seed: number) => [0.12, 0.24, 0.4, 0.55, 0.75, 1].slice(0, TIMES[(seed - 1) % TIMES.length]).map((x, i) => bounce * Math.min(1, x + 0.06 * Math.sin(seed * 7.3 + i * 2.1) * (i < 5 ? 1 : 0)));
 /** ცვლადი ძაბვის ერთ პერიოდზე ნაბიჯების უმცირესი რაოდენობა. */
 const PER_PERIOD = 40;
 /** ოსცილოსკოპის მეხსიერება წერტილებში. */
@@ -116,7 +118,7 @@ export class Simulation {
     for (const q of this.project.parts) if (q.def === 'nano') {
       const want = q.program ? (fresh(q.program) ? q.program.image! : '') : undefined; let b = this.boards.get(q.uuid);
       if (!b) { this.boards.set(q.uuid, (b = want === undefined ? new Nano(q.uuid, this) : new Nano(q.uuid, this, want ? readImage(want) : idle()))); this.loaded.set(q.uuid, want); }
-      b.bind(els); b.usb = q.control !== 0; if (this.loaded.get(q.uuid) !== want) { this.loaded.set(q.uuid, want); b.load(want ? readImage(want) : idle()); }
+      b.bind(els); b.usb = q.control !== 0; b.noisy = !!this.project.conditions?.noise; if (this.loaded.get(q.uuid) !== want) { this.loaded.set(q.uuid, want); b.load(want ? readImage(want) : idle()); }
     }
     if (this.boards.size) this.wire();
     this.smooth = els.some((e) => e.k === 'C' || e.k === 'L');
@@ -194,8 +196,8 @@ export class Simulation {
   }
   /** ნაბიჯი მიკროკონტროლერებთან ერთად: წრედს პროგრამის დრო მიჰყავს. */
   private lead(h: number) {
-    const end = this.circuit.time + h, all = [...this.boards.values()], turn = Math.min(h, this.lively ? NOTICE : h, all.length > 1 ? Math.min(TURN, ...all.map((b) => b.patience)) : h);
-    for (let t = this.circuit.time; t < end - 1e-9 && !this.stuck;) { t = Math.min(end, t + turn); for (const b of all) b.run(t); if (this.lively && t - this.circuit.time >= NOTICE - 1e-9) this.reach(t); }
+    const end = this.circuit.time + h, all = [...this.boards.values()], lively = this.lively || this.bounces.size > 0, turn = Math.min(h, lively ? NOTICE : h, all.length > 1 ? Math.min(TURN, ...all.map((b) => b.patience)) : h);
+    for (let t = this.circuit.time; t < end - 1e-9 && !this.stuck;) { t = Math.min(end, t + turn); for (const b of all) b.run(t); if (lively && t - this.circuit.time >= NOTICE - 1e-9) this.reach(t); }
     this.reach(end);
   }
 

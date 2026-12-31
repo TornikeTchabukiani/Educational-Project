@@ -197,3 +197,101 @@ export const PortFig = () => <Figure h={286} label="როგორ მართ
     p.line(580, Y, 580, 170, { color: ink.text, w: 3 }); p.ball(580, 170, 4, ink.text); p.ball(580, 200, 4, ink.text); p.line(594 - (v.e ? 11 : 0), 170, 594 - (v.e ? 11 : 0), 200, { color: ink.text, w: 4 }); p.line(594 - (v.e ? 11 : 0), 185, 612, 185, { color: ink.text, w: 3 }); p.line(580, 200, 580, 240, { color: ink.text, w: 3 }); gnd(580, 240);
     if (short) { p.glow(X, 100, 60, '#ff3b2a', 0.55); p.text('მოკლე ჩართვა', 566, 60, { size: 15, bold: true, color: ink.plus }); }
   }} />;
+
+/* ---------- 12. ძაბვის რიცხვად გარდაქმნა ---------- */
+const WIDTHS = [2, 3, 4, 6, 10];
+/** რომელ რიცხვს იძლევა N-ბიტიანი გარდამქმნელი 5 V საყრდენით. */
+export const adcCode = (u: number, bits: number) => Math.min(2 ** bits - 1, Math.floor((u / 5) * 2 ** bits + 1e-9));
+const dec = (x: number, d: number) => x.toFixed(d).replace('.', ',');
+export const AdcStepFig = () => <Figure h={318} label="როგორ იქცევა ძაბვა რიცხვად" still knobs={[{ key: 'u', label: 'ძაბვა ფეხზე', min: 0, max: 5, def: 3.2, step: 0.01, show: (x) => `${dec(x, 2)} V` }, { key: 'k', label: 'ბიტიანობა', min: 0, max: 4, def: 1, options: WIDTHS.map((n) => `${n} ბიტი`) }]}
+  note={(v) => { const n = WIDTHS[v.k], step = 5 / 2 ** n; return `${n} ბიტი ძაბვას ${2 ** n} საფეხურად ყოფს. ერთი საფეხური ${step >= 0.1 ? `${dec(step, 2)} V` : `${dec(step * 1000, 1)} mV`}-ია, ამიტომ უფრო მცირე ცვლილება რიცხვში შეიძლება საერთოდ არ გამოჩნდეს.`; }}
+  draw={(p, _, v) => {
+    const n = WIDTHS[v.k], N = 2 ** n, c = adcCode(v.u, n), X = (u: number) => 62 + (u / 5) * 310, Y = (q: number) => 262 - q * 226, x = X(v.u), y = Y(c / N);
+    for (let u = 0; u <= 5; u++) { p.line(X(u), 36, X(u), 262, { color: '#e4ebe8', w: 1.5 }); p.text(String(u), X(u), 280, { size: 14 }); } p.text('ძაბვა, V', 217, 303, { size: 14.5 }); p.text('რიცხვი', 62, 18, { size: 14.5 }); p.text(String(N - 1), 34, Y((N - 1) / N), { size: 14 }); p.text('0', 40, 262, { size: 14 });
+    p.line(62, 262, 372, 262, { color: ink.grey, w: 2 }); p.line(62, 30, 62, 262, { color: ink.grey, w: 2 });
+    const st: P2[] = []; for (let i = 0; i < N; i++) st.push([X((5 * i) / N), Y(i / N)], [X((5 * (i + 1)) / N), Y(i / N)]); p.line(X(0), Y(0), X(5), Y(1), { color: ink.line, w: 2, dash: [6, 5] }); p.curve(st, { color: ink.green, w: n > 5 ? 2.5 : 3.5 });
+    p.line(x, 262, x, y, { color: ink.orange, w: 2.5, dash: [5, 4] }); p.line(62, y, x, y, { color: ink.orange, w: 2.5, dash: [5, 4] }); p.ball(x, y, 7, ink.orange);
+    p.rect(400, 36, 226, 226, '#f4f7f6', ink.line, 10); p.text('მიღებული რიცხვი', 513, 60, { size: 15 }); p.text(String(c), 513, 96, { size: 34, bold: true, color: ink.green }); mono(p, c.toString(2).padStart(n, '0'), 513, 134, { size: n > 8 ? 19 : 22, align: 'center', bold: true, color: ink.minus });
+    const back = (c * 5) / N; p.text('პროგრამა მიიღებს', 513, 172, { size: 15 }); p.text(`${dec(back, 3)} V`, 513, 199, { size: 22, bold: true, color: ink.text }); const err = (v.u - back) * 1000; p.text(`ცდომილება ${dec(err, err < 10 ? 1 : 0)} mV`, 513, 236, { size: 15.5, color: err > 100 ? ink.plus : ink.soft, bold: true });
+  }} />;
+
+/* ---------- 13. დაყოვნება და დროის შემოწმება ---------- */
+const SPAN = 3000;
+/** შუქდიოდის გადართვის მომენტები და სახელურის შემჩნევის დრო; d: ძველი დაყოვნება, q: ახალი, e: როდის შეიცვალა სახელური. */
+export const rhythm = (kind: 'delay' | 'millis', d: number, q: number, e: number): { flips: number[]; seen: number; reads: number[] } => {
+  const flips: number[] = [], reads: number[] = []; let seen = Infinity;
+  if (kind === 'delay') for (let t = 0; t < SPAN;) { reads.push(t); if (t >= e) seen = Math.min(seen, t); const w = t >= e ? q : d; flips.push(t, t + w); t += 2 * w; }
+  else { seen = e; let last = 0; flips.push(0); for (;;) { const old = last + d, next = old <= e ? old : Math.max(e, last + q); if (next >= SPAN) break; flips.push(next); last = next; } for (let t = 0; t < SPAN; t += 30) reads.push(t); }
+  return { flips: flips.filter((t) => t < SPAN), seen, reads };
+};
+export const RhythmFig = () => <Figure h={304} label="როგორ რეაგირებს პროგრამა სახელურის მობრუნებაზე" still knobs={[{ key: 'd', label: 'დაყოვნება', min: 200, max: 1000, def: 600, step: 50, show: (x) => `${x} ms` }, { key: 'e', label: 'როდის მოვაბრუნეთ სახელური', min: 0, max: 1700, def: 300, step: 50, show: (x) => `${x} ms` }]}
+  note={(v) => { const a = rhythm('delay', v.d, 100, v.e); return `delay-ს დროს პროგრამა A0 ფეხს აღარ კითხულობს, ამიტომ ცვლილებას ${Math.round(a.seen - v.e)} ms-ის შემდეგ ამჩნევს. millis-ის შემთხვევაში ფეხი მუდმივად იკითხება და ცვლილება მაშინვე ჩანს.`; }}
+  draw={(p, _, v) => {
+    const X = (t: number) => 26 + (t / SPAN) * 590, lane = (y: number, kind: 'delay' | 'millis', name: string) => {
+      const { flips, seen, reads } = rhythm(kind, v.d, 100, v.e), q: P2[] = [[X(0), y + 44]]; let on = false; for (const t of flips) { q.push([X(t), on ? y + 14 : y + 44]); on = !on; q.push([X(t), on ? y + 14 : y + 44]); } q.push([X(SPAN), on ? y + 14 : y + 44]);
+      p.text(name, 616, y - 6, { size: 16, align: 'right', bold: true, color: ink.text });
+      if (kind === 'delay' && seen > v.e && seen < SPAN) p.rect(X(v.e), y + 8, X(seen) - X(v.e), 42, '#fdeceb', undefined, 0);
+      p.curve(q, { color: ink.minus, w: 3 }); for (const t of reads) p.line(X(t), y + 58, X(t), y + 72, { color: ink.green, w: kind === 'delay' ? 4 : 2 });
+      if (kind === 'delay' && seen > v.e && seen < SPAN) p.arrow(X(v.e), y + 86, X(seen), y + 86, { color: ink.plus, w: 2.5 });
+    };
+    lane(38, 'delay', 'პროგრამა delay ბრძანებით'); lane(158, 'millis', 'პროგრამა millis ბრძანებით');
+    p.line(X(v.e), 26, X(v.e), 236, { color: ink.orange, w: 2.5, dash: [6, 5] }); p.text('სახელური', Math.max(62, Math.min(570, X(v.e))), 13, { size: 14, color: ink.orange, bold: true });
+    for (let t = 0; t <= SPAN; t += 500) { p.line(X(t), 246, X(t), 253, { color: ink.grey, w: 2 }); p.text(t === SPAN ? '3 წმ' : dec(t / 1000, 1), X(t), 267, { size: 13 }); } p.line(X(0), 246, X(SPAN), 246, { color: ink.grey, w: 2 });
+    p.line(150, 290, 178, 290, { color: ink.minus, w: 3 }); p.text('შუქდიოდის დონე', 186, 291, { size: 14, align: 'left' }); p.line(362, 283, 362, 297, { color: ink.green, w: 4 }); p.text('A0 ფეხის წაკითხვა', 372, 291, { size: 14, align: 'left' });
+  }} />;
+
+/* ---------- 14. ღილაკის ოთხი შეერთება ---------- */
+const joins = ['რეზისტორის გარეშე', '5V პირდაპირ', 'ამწევი რეზისტორი', 'დამწევი რეზისტორი'], ohms = [1, 10, 100];
+/** რა იკითხება ღილაკის ფეხზე; undefined ნიშნავს, რომ ძაბვა განსაზღვრული არ არის. */
+export const buttonLevel = (join: number, down: number) => (join === 3 ? (down ? 1 : 0) : down ? 0 : join === 0 ? undefined : 1);
+export const ButtonPinFig = () => <Figure h={318} label="რა იკითხება ღილაკის ფეხზე" knobs={[{ key: 'k', label: 'შეერთება', min: 0, max: 3, def: 0, options: joins }, { key: 'e', label: 'ღილაკი', min: 0, max: 1, def: 0, options: ['აშვებული', 'დაჭერილი'] }, { key: 'r', label: 'რეზისტორი', min: 0, max: 2, def: 1, options: ohms.map((x) => `${x} kΩ`) }]}
+  note={(v) => { const I = 5 / ohms[v.r], i = `${I < 0.1 ? comma(I * 1000) : comma(I)} ${I < 0.1 ? 'µA' : 'mA'}`; return v.k === 0 ? (v.e ? 'ღილაკი ფეხს GND-სთან აერთებს, ამიტომ 0 იკითხება.' : 'ფეხი არაფერთან არის შეერთებული. მასზე ძაბვა განსაზღვრული არ არის, ამიტომ ხან 1 იკითხება, ხან 0.') : v.k === 1 ? (v.e ? 'ღილაკმა 5V და GND ერთმანეთს პირდაპირ შეუერთა. ეს მოკლე ჩართვაა: დაფას კვება უწყდება და შეიძლება დაზიანდეს.' : 'ფეხზე 5 V-ია და 1 იკითხება. სანამ ღილაკს დააჭერ, შეცდომა არ ჩანს.') : v.k === 2 ? (v.e ? `ფეხი ღილაკით GND-სთან არის შეერთებული და 0 იკითხება. რეზისტორში მხოლოდ ${i} გადის.` : 'რეზისტორი ფეხს 5V-თან აერთებს, ამიტომ 1 იკითხება.') : v.e ? `ფეხი ღილაკით 5V-თან არის შეერთებული და 1 იკითხება. რეზისტორში მხოლოდ ${i} გადის.` : 'რეზისტორი ფეხს GND-სთან აერთებს, ამიტომ 0 იკითხება.'; }}
+  draw={(p, _, v) => {
+    const X = 190, Y = 158, short = v.k === 1 && v.e, lv = buttonLevel(v.k, v.e), wire = { color: ink.text, w: 3 };
+    const resistor = (y: number) => { p.line(X, y - 46, X, y - 24, wire); p.rect(X - 15, y - 24, 30, 48, '#f3e3d2', ink.text, 5); p.line(X, y + 24, X, y + 46, wire); p.text(`${ohms[v.r]} kΩ`, X - 26, y, { size: 16, bold: true, align: 'right', color: ink.text }); };
+    const button = (y: number) => { const k = p.ease('b', v.e ? 0 : 1, 14) * 13; p.line(X, y - 46, X, y - 18, wire); p.line(X, y + 18, X, y + 46, wire); p.ball(X, y - 18, 5, ink.text); p.ball(X, y + 18, 5, ink.text); p.line(X + 7 + k, y - 24, X + 7 + k, y + 24, { color: v.e ? ink.green : ink.text, w: 5 }); p.line(X + 7 + k, y, X + 34 + k, y, { color: ink.text, w: 4 }); p.line(X + 34 + k, y - 10, X + 34 + k, y + 10, { color: ink.text, w: 5 }); p.text('ღილაკი', X - 26, y, { size: 15, align: 'right' }); };
+    p.line(X - 26, 46, X + 26, 46, { color: ink.plus, w: 4 }); p.text('5 V', X - 50, 46, { size: 17, bold: true, color: ink.plus }); p.line(X, 46, X, 56, wire);
+    const top = 102, low = 214; if (v.k === 2) resistor(top); else if (v.k === 3) button(top); else if (v.k === 1) p.line(X, 56, X, 148, wire); else p.text('არაფერია', X - 12, top, { size: 14, align: 'right', color: ink.soft });
+    if (v.k === 3) resistor(low); else button(low);
+    p.line(X, 148, X, 168, wire); p.line(X, 260, X, 270, wire); for (const [w, y] of [[18, 270], [11, 277], [4, 284]]) p.line(X - w, y, X + w, y, wire); p.text('GND', X - 46, 274, { size: 15, bold: true });
+    p.line(X, Y, 372, Y, wire); p.ball(X, Y, 5, ink.text);
+    p.rect(372, 88, 240, 140, '#eef3f1', ink.grey, 12); p.rect(360, Y - 13, 26, 26, '#e3c98a', ink.text, 4); p.text('D2', 408, Y, { size: 17, bold: true, color: ink.text }); mono(p, 'digitalRead(2)', 492, 110, { size: 16, align: 'center' });
+    const tone = short ? ink.plus : lv === undefined ? ink.orange : lv ? ink.plus : ink.minus; p.text(short ? '!' : lv === undefined ? '?' : String(lv), 510, 160, { size: 44, bold: true, color: tone }); p.text(short ? 'მოკლე ჩართვა' : lv === undefined ? 'განუსაზღვრელი' : lv ? 'HIGH, 5 V' : 'LOW, 0 V', 510, 204, { size: 16, bold: true, color: tone });
+    const live = short || (v.e && v.k > 1); if (live) { const s = p.acc('i', short ? 1.1 : 0.12 + 0.12 * (2 - v.r)); for (let k = 0; k < 6; k++) p.ball(X, 50 + ((s + k / 6) % 1) * 216, short ? 7 : 5, ink.orange); } if (short) p.glow(X, Y, 90, '#ff3b2a', 0.5);
+  }} />;
+
+/* ---------- 15. როგორ მუშაობს რხევამაქრი ---------- */
+const SHAKE = [8, 10.5, 12, 15.5, 17.5, 44, 45.5, 48, 50, 51.5], WIN = 80;
+/** დადასტურებული დონის ცვლილებები; count: რამდენი დაჭერა დაითვალა პროგრამამ. */
+export const calm = (pause: number, pressed = SHAKE) => { const flips: number[] = []; let raw = 1, ok = 1, count = 0; pressed.forEach((t, i) => { raw = 1 - raw; if ((pressed[i + 1] ?? WIN) - t >= pause && raw !== ok && t + pause <= WIN) { ok = raw; flips.push(t + pause); if (!ok) count++; } }); return { flips, count }; };
+export const DebounceFig = () => <Figure h={352} label="როგორ აქრობს პროგრამა რხევას" still knobs={[{ key: 'p', label: 'PAUZA', min: 0, max: 30, def: 20, step: 1, show: (x) => `${x} ms` }]}
+  note={(v) => { const { count } = calm(v.p); return count > 1 ? `პაუზა ძალიან მოკლეა: დონე რხევის დროსაც ასწრებს დადასტურებას, ამიტომ პროგრამამ ერთი დაჭერის ნაცვლად ${count} დათვალა.` : count === 1 ? `რხევის დროს ათვლა ყოველ ცვლილებაზე ნულიდან იწყება. ${v.p} ms მხოლოდ მაშინ გროვდება, როცა კონტაქტი დაწყნარდება, ამიტომ ერთი დაჭერა ერთხელ ითვლება.` : 'პაუზა ძალიან გრძელია: თითი უფრო ადრე აიღეს, ვიდრე დონე დადასტურდებოდა, ამიტომ პროგრამამ სწრაფი დაჭერა ვერ შეამჩნია.'; }}
+  draw={(p, _, v) => {
+    const raw = SHAKE, X = (t: number) => 30 + (t / WIN) * 584, { flips, count } = calm(v.p), step = (y: number, at: number[], color: string) => { const q: P2[] = [[X(0), y]]; let on = 1; for (const t of at) { q.push([X(t), on ? y : y + 36]); on = 1 - on; q.push([X(t), on ? y : y + 36]); } q.push([X(WIN), on ? y : y + 36]); p.curve(q, { color, w: 3 }); };
+    p.text('დონე D2 ფეხზე', 30, 16, { size: 15, bold: true, align: 'left', color: ink.text }); step(32, raw, ink.minus);
+    p.text('რამდენი ms გავიდა ბოლო ცვლილებიდან', 30, 98, { size: 15, bold: true, align: 'left', color: ink.text });
+    const base = 206, H = (ms: number) => base - Math.min(38, ms) * 2.4, marks = [0, ...raw, WIN], first = 38; p.line(X(0), base, X(WIN), base, { color: ink.grey, w: 1.8 });
+    for (let i = 0; i < marks.length - 1; i++) { const a = marks[i], b = marks[i + 1], from = i ? 0 : first - 8, saw: P2[] = [[X(a), H(from)], [X(Math.min(b, a + 38 - from)), H(Math.min(38, from + b - a))], [X(b), H(Math.min(38, from + b - a))]]; p.curve([...saw, [X(b), i === marks.length - 2 ? H(Math.min(38, b - a)) : base]], { color: ink.green, w: 2.5 }); }
+    p.line(X(0), H(v.p), X(WIN), H(v.p), { color: ink.orange, w: 2.5, dash: [7, 5] }); p.text('PAUZA', X(WIN), H(v.p) - 10, { size: 13.5, bold: true, align: 'right', color: ink.orange });
+    for (const t of flips) p.line(X(t), H(v.p), X(t), 280, { color: ink.orange, w: 1.6, dash: [3, 4] });
+    p.text('დადასტურებული დონე', 30, 228, { size: 15, bold: true, align: 'left', color: ink.text }); step(244, flips, ink.purple);
+    p.line(X(0), 298, X(WIN), 298, { color: ink.grey, w: 1.8 }); for (let t = 0; t <= WIN; t += 20) { p.line(X(t), 298, X(t), 304, { color: ink.grey, w: 1.8 }); p.text(t === WIN ? '80 ms' : String(t), Math.min(594, X(t)), 316, { size: 13 }); }
+    p.text(`დათვლილი დაჭერები: ${count}`, 322, 338, { size: 17, bold: true, color: count === 1 ? ink.green : ink.plus });
+  }} />;
+
+/* ---------- 16. როგორ ქმნის ტაიმერი PWM სიგნალს ---------- */
+/** შევსება და სიხშირე: slow არის D3 და D9–D11 ფეხების რეჟიმი, fast კი D5 და D6 ფეხების. */
+export const pwmOf = (x: number, fast: boolean) => ({ duty: x <= 0 ? 0 : x >= 255 ? 1 : fast ? (x + 1) / 256 : x / 255, f: 16e6 / 64 / (fast ? 256 : 510) });
+export const TimerFig = () => <Figure h={336} label="როგორ ქმნის ტაიმერი PWM სიგნალს" still knobs={[{ key: 'x', label: 'analogWrite-ის რიცხვი', min: 0, max: 255, def: 64, step: 1 }, { key: 'm', label: 'ფეხი', min: 0, max: 1, def: 0, options: ['D3, D9, D10, D11', 'D5, D6'] }]}
+  note={(v) => { const { duty, f } = pwmOf(v.x, !!v.m); return `სიგნალი დროის ${dec(duty * 100, 1)}%-ში HIGH დონეზეა, ამიტომ საშუალო ძაბვა ${dec(duty * 5, 2)} V-ია. სიხშირე ${Math.round(f)} Hz-ია და რიცხვის შეცვლისას არ იცვლება.`; }}
+  draw={(p, _, v) => {
+    const { duty, f } = pwmOf(v.x, !!v.m), T = 1000 / f, SP = 6.12, X = (ms: number) => 66 + (ms / SP) * 440, C = (q: number) => 158 - (q / 255) * 112, n = Math.round(SP / T), saw: P2[] = [], out: P2[] = [], hi = 212, lo = 268;
+    for (let k = 0; k < n; k++) { const a = k * T; if (v.m) saw.push([X(a), C(0)], [X(a + T), C(255)]); else saw.push([X(a), C(0)], [X(a + T / 2), C(255)], [X(a + T), C(0)]);
+      const spans: [number, number][] = duty <= 0 ? [] : duty >= 1 ? [[a, a + T]] : v.m ? [[a, a + T * duty]] : [[a, a + (T * duty) / 2], [a + T - (T * duty) / 2, a + T]]; for (const [s, e] of spans) p.rect(X(s), hi, X(e) - X(s), lo - hi, '#fbe3c8', undefined, 0);
+      let level = lo; const go = (t: number, y: number) => { out.push([X(t), level], [X(t), y]); level = y; }; if (!out.length) out.push([X(0), spans.length && spans[0][0] === a ? hi : lo]); level = out[out.length - 1][1]; for (const [s, e] of spans) { if (level !== hi) go(s, hi); if (duty < 1 && !(e >= a + T - 1e-9)) go(e, lo); } out.push([X(a + T), level]); }
+    p.text('ტაიმერის მთვლელი', 66, 22, { size: 15, bold: true, align: 'left', color: ink.text }); for (const q of [0, 255]) { p.line(62, C(q), 506, C(q), { color: ink.line, w: 1.5 }); p.text(String(q), 54, C(q), { size: 13.5, align: 'right' }); }
+    p.curve(saw, { color: ink.minus, w: 2.6 }); p.line(66, C(v.x), 506, C(v.x), { color: ink.orange, w: 2.8, dash: [8, 5] }); p.text(String(v.x), 514, C(v.x), { size: 16, bold: true, align: 'left', color: ink.orange });
+    p.text('ძაბვა ფეხზე', 66, 192, { size: 15, bold: true, align: 'left', color: ink.text }); p.text('5 V', 54, hi, { size: 13.5, align: 'right' }); p.text('0 V', 54, lo, { size: 13.5, align: 'right' }); p.curve(out, { color: ink.green, w: 3 });
+    p.line(66, 292, 506, 292, { color: ink.grey, w: 1.8 }); for (let t = 0; t <= 6; t += 2) { p.line(X(t), 292, X(t), 298, { color: ink.grey, w: 1.8 }); p.text(t === 6 ? '6 ms' : String(t), X(t), 312, { size: 13 }); }
+    if (duty) p.glow(576, 226, 24 + 34 * duty, '#ff3b2a', 0.2 + 0.75 * duty); p.ball(576, 226, 17, duty ? `rgba(226,59,42,${0.35 + 0.65 * Math.sqrt(duty)})` : '#d5dcd9'); p.text('შუქდიოდი', 576, 286, { size: 14 });
+  }} />;

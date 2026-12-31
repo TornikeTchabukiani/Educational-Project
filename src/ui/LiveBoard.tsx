@@ -18,7 +18,7 @@ const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტ�
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
-export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, bare }: { /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიალური კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
+export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, bare, lit }: { /** დაფის გარეშე წრედის შუქდიოდებიც ჩანს. */ lit?: boolean;  /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიალური კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
   const [control, setControl] = useState<Record<string, number>>({}), [failed, setFailed] = useState(false), [visible, setVisible] = useState(true), [tuned, setTuned] = useState<Analyzer | Lcr | LogicScan>(), [view, setView] = useState<'angle' | 'top'>('angle');
   const pad = usePad(program, !bare), mcu = pad && initial.parts.find((p) => p.def === 'nano'), lamp = useRef<HTMLElement>(null);
@@ -26,8 +26,9 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   const key = JSON.stringify(project), stable = useRef({ key, project });
   if (stable.current.key !== key) stable.current = { key, project };
   const current = stable.current.project, phone = usePhone();
-  // დაფის გარეშე მხოლოდ L შუქდიოდი ჩანს, ამიტომ სცენის ადგილას მისი ნიშანი დგას
-  const shade = useRef({ lamps: (_: string, x: number[]) => { if (lamp.current) lamp.current.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow() {}, segments() {}, control() {}, display() {} } as unknown as BoardScene);
+  const dots = useRef(new Map<string, HTMLElement>());
+  // დაფის გარეშე მხოლოდ შუქდიოდები ჩანს, ამიტომ სცენის ადგილას მათი ნიშნები დგას
+  const shade = useRef({ lamps: (_: string, x: number[]) => { if (lamp.current) lamp.current.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow: (id: string, x: number) => { const i = dots.current.get(id); if (i) i.style.opacity = String(Math.min(1, x * 1.3)); }, segments() {}, control() {}, display() {} } as unknown as BoardScene);
   const { snap, sim, logOf } = useSimulation(current, (bare || visible) && !failed && !off && (!pad || pad.on), 1, bare ? shade : scene), log = mcu && logOf(mcu.uuid);
   const set = (id: string, v: number) => setControl((c) => ({ ...c, [id]: v }));
   const latest = useRef(current); latest.current = current;
@@ -35,7 +36,8 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   useEffect(() => {
     if (bare) return; const el = host.current!;
     try { scene.current = new BoardScene(el); scene.current.setProject(latest.current); scene.current.view('angle'); } catch { setFailed(true); return; }
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting)); io.observe(el);
+    // მაღალ წრედში ღილაკი და პროგრამა სცენისგან შორს არის, ამიტომ მთელი ბლოკის გამოჩენას ვამოწმებთ
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting)); io.observe(el.parentElement!);
     const down = (e: PointerEvent) => {
       const s = scene.current!; s.controls.enabled = true;
       const p = latest.current.parts.find((q) => q.uuid === s.itemAt(e.clientX, e.clientY)), c = p && defOf(p.def).control;
@@ -54,8 +56,10 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
     try { sessionStorage.setItem(scrollKey(origin.id), String(scrollY)); } catch { /* დაბრუნებისას სტატია თავიდან გაიხსნება */ }
     const out: Project = pad ? { ...current, parts: current.parts.map((p) => (p.uuid === mcu?.uuid ? { ...p, program: pad.current() } : p)) } : current; store.open(drawings[sheet] ? withSheet(out, drawings[sheet], flip) : out, origin); location.hash = 'workshop';
   };
-  const written = pad && log && <CodePad pad={pad} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamp={bare ? lamp : undefined} onOpen={bare && !phone ? open : undefined} />;
-  if (bare) return <div className="liveboard">{written}</div>;
+  const written = pad && log && <CodePad pad={pad} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamp={bare && !lit ? lamp : undefined} onOpen={bare && !phone ? open : undefined} />;
+  // დაფის გარეშე მუშაობისას ღილაკი და სახელური პროგრამის ქვეშ ჩანს
+  const loose = bare ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led') : [];
+  if (bare) return <div className="liveboard">{written}{loose.length + leds.length > 0 && <div className="under"><div className="knobs">{leds.length > 0 && <div className="marks">{leds.map((p) => <span key={p.uuid} className="lampmark"><i ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
   return (
     <div className="liveboard">
       <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა.</p>}<div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>

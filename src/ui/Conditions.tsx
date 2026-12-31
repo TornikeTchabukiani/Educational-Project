@@ -6,10 +6,10 @@ import { Learn } from './Learn';
 import { ParamField } from './Num';
 
 const paces: [number, string][] = [[0, 'არ იცლება'], [1, 'რეალურ დროში'], [60, '1 წამი = 1 წუთი'], [3600, '1 წამი = 1 საათი'], [36000, '1 წამი = 10 საათი']];
-export const isIdeal = (c?: Conditions) => !c || (c.temp === ideal.temp && !c.spread && !c.contact && !c.drain);
+export const isIdeal = (c?: Conditions) => !c || (c.temp === ideal.temp && !c.spread && !c.contact && !c.drain && !c.noise);
 
 /** რეალური პირობები: ტემპერატურა, ტოლერანსი, დაფის კონტაქტები და ელემენტების დაცლა. */
-export function RealPanel({ value, level, sheet, set }: { value?: Conditions; level: Level; sheet: boolean; set(c?: Conditions): void }) {
+export function RealPanel({ value, level, sheet, nano, set }: { value?: Conditions; level: Level; sheet: boolean; /** წრედში Nano დგას. */ nano: boolean; set(c?: Conditions): void }) {
   const c = value ?? ideal, still = isIdeal(value), [open, setOpen] = useState(!still), put = (x: Partial<Conditions>) => { const n = { ...c, ...x }; set(isIdeal(n) ? undefined : n); };
   if (level === 'child') return still ? null : <section className="panel real"><h2>რეალური პირობები</h2><p>ამ წრედში რეალური პირობებია ჩართული, ამიტომ ჩვენებები იდეალურისგან ოდნავ განსხვავდება.</p><button onClick={() => set(undefined)}>იდეალურ პირობებზე დაბრუნება</button></section>;
   return <section className="panel real">
@@ -22,6 +22,7 @@ export function RealPanel({ value, level, sheet, set }: { value?: Conditions; le
       {!!c.contact && <ParamField def={{ key: 'contact', label: 'ერთი კონტაქტი', unit: 'Ω', default: 0.03, min: 0.001, max: 10, level: 'hobby' }} value={c.contact} set={(contact) => put({ contact })} />}
       {!!c.contact && sheet && <p className="fine">სქემაზე სადენები იდეალურია, ამიტომ კონტაქტის წინაღობა მხოლოდ დაფის ჩართვისას მოქმედებს.</p>}
       <label className="field"><span>ელემენტების დაცლა</span><select value={c.drain} onChange={(e) => put({ drain: +e.target.value })}>{paces.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+      {nano && <label className="check"><input type="checkbox" checked={!!c.noise} onChange={(e) => put({ noise: e.target.checked || undefined })} /> Nano-ს ანალოგური შესავლის ხმაური</label>}
       {!still && <button className="wide" onClick={() => set(undefined)}>იდეალურ პირობებზე დაბრუნება</button>}
     </>}
     <p className="learnrow"><Learn id={guides.real} /></p>
