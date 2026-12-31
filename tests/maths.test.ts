@@ -3,7 +3,8 @@ import type { Entry } from '../src/content/Article';
 import { chapters } from '../src/content/chapters';
 import { absorbs, linkLevels } from '../src/content/FigPhysics';
 import { mathOf, topics } from '../src/content/maths';
-import { mathChapters, usedIn } from '../src/content/mathematics';
+import { mathChapters } from '../src/content/mathematics';
+import { usedIn } from '../src/content/UsedIn';
 import { drills } from '../src/content/drills';
 
 const ids = chapters.flatMap((c) => c.pages.map((q) => q.id)), entry = (id: string) => chapters.flatMap((c) => c.pages).find((q) => q.id === id) as unknown as Entry;

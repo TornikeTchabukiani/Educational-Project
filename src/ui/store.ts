@@ -113,7 +113,8 @@ export const store = {
   get: () => state,
   /** track=false: ცვლილება, რომელიც „უკან“ ღილაკში არ ხვდება (მაგ. ჩამრთველის გადართვა). */
   edit(project: Project, track = true) { if (project === state.project) return; set(track ? { project, past: [...state.past.slice(-99), state.project], future: [] } : { project }); },
-  undo() { const p = state.past.at(-1); if (p) set({ project: p, past: state.past.slice(0, -1), future: [state.project, ...state.future] }); },
+  /** სხვა წრედზე დაბრუნებისას სტატიის ბმული აღარ ეხება იმას, რაც დაფაზეა. */
+  undo() { const p = state.past.at(-1); if (p && p.uuid !== state.project.uuid) store.origin(undefined); if (p) set({ project: p, past: state.past.slice(0, -1), future: [state.project, ...state.future] }); },
   redo() { const p = state.future[0]; if (p) set({ project: p, future: state.future.slice(1), past: [...state.past, state.project] }); },
   origin(o?: Origin) { write(ORIGIN, JSON.stringify(o ?? null)); set({ origin: o }); },
   level(level: Level) { write(LEVEL, level); set({ level }); },

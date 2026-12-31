@@ -17,7 +17,9 @@ import { Check, Linker } from './Check';
 import { Inspector } from './Inspector';
 import { guides } from '../content/guides';
 import { Instruments, type Aim } from './Instruments';
-import { Learn, visit } from './Learn';
+import { meetsAll, partText } from '../search/find';
+import { openCircuit, Results, walk } from './Finder';
+import { forget, Learn, visit } from './Learn';
 import { Sheet, spotName, type SheetHandle } from './Sheet';
 import { newSetup, Spice } from './Spice';
 import { RealPanel } from './Conditions';
@@ -60,6 +62,9 @@ function save(name: string, data: BlobPart, type: string) {
 /** Windows-ისთვის დაუშვებელი სიმბოლოების გარეშე. */
 const fileName = (t: string) => t.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'circuit';
 
+/** რას აჩვენებს სახელოსნოს ძებნა კომპონენტების გარდა. */
+const ELSEWHERE = ['circuit', 'article', 'lab'] as const;
+
 export function Workshop() {
   const { project, past, future, level, origin } = useStore();
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), tip = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
@@ -67,8 +72,9 @@ export function Workshop() {
   const [message, setMessage] = useState(''), [view, setView] = useState<'top' | 'angle'>('top'), [broken3d, setBroken3d] = useState(false), viewRef = useRef<'top' | 'angle'>('top'), [color, setColor] = useState<string>();
   const [refused, setRefused] = useState<Refusal>(), refuse = useCallback((q: Refusal) => { setRefused(q); setMessage(q.text); }, []);
   useEffect(() => { scene.current?.refuse(refused?.text === message ? refused.holes : []); if (!message) scene.current?.ghost(); }, [refused, message]);
-  const [find, setFind] = useState('');
-  const [pics, setPics] = useState<Record<string, string>>({}), [group, setGroup] = useState(() => (remember('wredebi.group') ?? 'კვება').replace('კვება', 'წყაროები')), [left, setLeft] = useState(() => remember('wredebi.left') !== '0'), [right, setRight] = useState(true), [menu, setMenu] = useState(false);
+  const [find, setFind] = useState(() => visit.seek ?? ''); useEffect(forget, []);
+  const higher = level === 'child' && find.trim() ? offered.filter((d) => !d.basic && meetsAll(find, partText(d))).length : 0;
+  const [pics, setPics] = useState<Record<string, string>>({}), [group, setGroup] = useState(() => (remember('wredebi.group') ?? 'კვება').replace('კვება', 'წყაროები')), [left, setLeft] = useState(() => !!visit.seek || remember('wredebi.left') !== '0'), [right, setRight] = useState(true), [menu, setMenu] = useState(false);
   const selected = chosen.length === 1 ? chosen[0] : undefined, sheetPane = useRef<SheetHandle>(undefined), drawing = project.source === 'schematic';
   const [pane, renderPane] = useState<Pane>(() => (level === 'child' || innerWidth <= 720 ? 'board' : ((['sheet', 'board', 'both'] as const).find((k) => k === remember('wredebi.pane')) ?? 'both'))), [spice, setSpice] = useState(() => !!visit.back?.spice), [checking, setChecking] = useState(() => !!visit.back?.checking), [asked, setAsked] = useState<Issue>(), [tags, setTags] = useState<Map<string, string>>();
   // მოვლენები რენდერს არ ელოდება: სწრაფი დაჭერისას ხელსაწყო და მონიშვნა მაშინვე უნდა განახლდეს
@@ -469,15 +475,16 @@ export function Workshop() {
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
         </span>
       </div>
-      <aside className="palette" aria-label="კომპონენტები">
+      <aside className="palette" aria-label="კომპონენტები" onKeyDown={(e) => { if (find) walk(e, () => setFind('')); }}>
         {missing.length > 0 && !running && <section className="tray"><h2>{drawing ? 'დაფიდან სქემაზე' : 'სქემიდან დაფაზე'}</h2><p>{drawing ? 'დაფაზე დევს, სქემაზე ჯერ არ არის:' : 'სქემაზეა, დაფაზე ჯერ არ დევს:'}</p><div className="chips">{missing.map((q) => <button key={q.uuid} aria-pressed={tool.k === 'place' && tool.id === q.uuid} title={defOf(q.def).name} onPointerDown={(e) => pick(e, q.def, q.uuid)}>{q.ref}</button>)}</div>
           {drawing && <button className="wide" onClick={() => { store.edit(layOut(store.get().project)); requestAnimationFrame(() => sheetPane.current?.fit()); }}>ყველას განლაგება</button>}</section>}
-        {level !== 'child' && <input className="find" type="search" aria-label="კომპონენტის ძებნა" placeholder="ძებნა, მაგ. 595" value={find} onChange={(e) => setFind(e.target.value.slice(0, 40))} />}
-        {groups.map((g) => { const word = level === 'child' ? '' : find.trim().toLowerCase(), list = offered.filter((d) => d.group === g && (d.basic || level !== 'child') && (!word || `${d.name} ${d.valueText(defaults(d))}`.toLowerCase().includes(word))), open = group === g || !!word; return list.length > 0 && (
+        <input className="find" type="search" aria-label="ძებნა" placeholder={level === 'child' ? 'ძებნა, მაგ. დიოდი' : 'ძებნა, მაგ. 595'} value={find} onChange={(e) => setFind(e.target.value.slice(0, 60))} />
+        {groups.map((g) => { const word = find.trim(), list = offered.filter((d) => d.group === g && (d.basic || level !== 'child') && (!word || meetsAll(word, partText(d)))), open = group === g || !!word; return list.length > 0 && (
           <section key={g}><h2><button aria-expanded={open} onClick={() => { const n = open ? '' : g; setGroup(n); remember('wredebi.group', n); }}><i>{open ? '▾' : '▸'}</i>{g}<small>{list.length}</small></button></h2>
             {open && <div className={list[0].box ? 'rows' : ''}>{list.map((d) => (
               <button key={d.id} title={d.box ? d.description.hobby : undefined} aria-label={d.box ? d.name : undefined} disabled={running} aria-pressed={tool.k === 'place' && tool.def === d.id} onPointerDown={(e) => pick(e, d.id)} onKeyDown={(e) => { if (e.key === 'Enter') { if (isSource(d.id) && !drawing) addSource.current(d.id); else setTool({ k: 'place', def: d.id, rot: 0 }); } }}>
                 {pics[d.id] && <img src={pics[d.id]} alt="" draggable={false} />}{d.box ? <><b>{d.name.split(' · ')[0]}</b><span>{d.name.split(' · ')[1]}</span></> : <span>{d.name}</span>}</button>))}</div>}</section>); })}
+        {find.trim() && <>{higher > 0 && <div className="nohit">საშუალო დონეზე კიდევ {higher} კომპონენტი გამოჩნდება.<button disabled={running} onClick={() => store.level('hobby')}>საშუალო დონის ჩართვა</button></div>}<Results q={find} kinds={ELSEWHERE} busy={running} title="სხვა შედეგები" none="სხვა განყოფილებებში ვერაფერი მოიძებნა." take={(h) => { if (h.kind !== 'circuit') return false; setTool({ k: 'select' }); setSelected(undefined); setMessage(''); openCircuit(h.id); requestAnimationFrame(() => sheetPane.current?.fit()); return true; }} /></>}
       </aside>
       <div className="center">
       <div className={`sheetpane${drawing ? ' active' : ''}`}>

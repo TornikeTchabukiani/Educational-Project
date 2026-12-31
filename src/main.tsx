@@ -19,17 +19,19 @@ import { Workshop } from './ui/Workshop';
 /** მენიუ: სრული სახელი და მოკლე, ვიწრო ეკრანისთვის. */
 const pages = { workshop: ['ელექტრული წრედების სახელოსნო', 'სახელოსნო'], lab: ['ფიზიკის ლაბორატორია', 'ლაბორატორია'], reference: ['ცნობარი', 'ცნობარი'], map: ['საიტის რუკა', 'რუკა'], about: ['საიტის შესახებ', 'შესახებ'] } as const;
 type Page = keyof typeof pages | 'home';
-function route(): [Page, string | undefined] { const [p, id] = location.hash.slice(1).split('/'); return [p in pages ? (p as Page) : 'home', id]; }
+/** მისამართი: გვერდი, სტატია ან განყოფილება და სასწავლო გზა, რომლითაც მას კითხულობენ. */
+function route(): [Page, string | undefined, string | undefined] { const [p, id, way] = location.hash.slice(1).split('/'); return [p in pages ? (p as Page) : 'home', id, way]; }
 
 function App() {
-  const [[page, id], go] = useState(route), phone = usePhone();
+  const [[page, id, way], go] = useState(route), phone = usePhone();
   useEffect(() => { document.title = page === 'home' ? 'გონიერი' : `${pages[page][0]} · გონიერი`; }, [page]);
   useEffect(() => { const f = () => {
       const next = route(); go(next);
       // სახელოსნოდან დაბრუნებისას სტატია იმავე ადგილას იხსნება
+      const place = (history.state as { y?: number } | null)?.y ?? 0; // ბრაუზერის „უკან“ სტატიაში იმ ადგილას ბრუნდება, საიდანაც წავედით
       let y: string | null = null; const key = scrollKey(next[1] ?? '');
       try { y = sessionStorage.getItem(key); if (next[0] === 'reference') sessionStorage.removeItem(key); } catch { /* გაიხსნება თავიდან */ }
-      requestAnimationFrame(() => scrollTo(0, next[0] === 'reference' ? Number(y ?? 0) : 0));
+      requestAnimationFrame(() => scrollTo(0, next[0] === 'reference' ? Number(y ?? place) : 0));
     }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   return (
     <>
@@ -39,7 +41,7 @@ function App() {
         <Feedback />
       </header>
       <div id="editbar" />
-      {phone && (page === 'workshop' || page === 'lab') ? <main><BigScreen lab={page === 'lab'} /></main> : page === 'workshop' || page === 'lab' ? <main className="full">{page === 'lab' ? <Lab /> : <Workshop />}</main> : page === 'home' ? <main className="full"><Home /></main> : <main>{page === 'map' ? <SiteMap /> : page === 'reference' ? <Reference id={id} /> : <About />}</main>}
+      {phone && (page === 'workshop' || page === 'lab') ? <main><BigScreen lab={page === 'lab'} /></main> : page === 'workshop' || page === 'lab' ? <main className="full">{page === 'lab' ? <Lab /> : <Workshop />}</main> : page === 'home' ? <main className="full"><Home /></main> : <main>{page === 'map' ? <SiteMap /> : page === 'reference' ? <Reference id={id} way={way} /> : <About />}</main>}
     </>
   );
 }

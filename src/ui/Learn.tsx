@@ -1,6 +1,9 @@
 /** სტატიაში გადასვლისას ვიმახსოვრებთ, რა იყო სახელოსნოში გახსნილი, რომ დაბრუნებისას იგივე დაგვხვდეს. */
 export interface Visit { chosen: string[]; spice: boolean; checking: boolean }
-export const visit: { now: Visit; back?: Visit; /** რომელი გვერდიდან გაიხსნა სტატია. */ from?: 'workshop' | 'lab'; /** სექცია, რომელიც სტატიის გახსნისას ეკრანზე უნდა გამოჩნდეს. */ head?: string } = { now: { chosen: [], spice: false, checking: false } };
+export const visit: { now: Visit; back?: Visit; /** რომელი გვერდიდან გაიხსნა სტატია. */ from?: 'workshop' | 'lab'; /** სექცია, რომელიც სტატიის გახსნისას ეკრანზე უნდა გამოჩნდეს. */ head?: string; /** ძებნიდან არჩეული კომპონენტი ან ხელსაწყო, რომელიც მარცხენა პანელმა უნდა იპოვოს. */ seek?: string } = { now: { chosen: [], spice: false, checking: false } };
+
+/** ძებნიდან მოსული სახელი მხოლოდ ერთხელ გამოიყენება. */
+export const forget = () => { visit.seek = undefined; };
 
 /** ღილაკი, რომელიც კომპონენტის ან ხელსაწყოს სტატიას ხსნის. ხელსაწყო ცალკე ფანჯარაშიც შეიძლება იყოს, ამიტომ მისამართი მთავარ ფანჯარაში იცვლება. */
 export function Learn({ id, text = 'მუშაობის პრინციპი' }: { id: string; text?: string }) {
