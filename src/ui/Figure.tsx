@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { arrows } from '../content/Formula';
 
 export const ink = { text: '#17231f', soft: '#4f5f59', line: '#cdd6d2', plus: '#c62f2f', minus: '#2463b5', green: '#0b6b4f', orange: '#d9822b', metal: '#f3e3d2', copper: '#c98f5a', pale: '#e0ece7', yellow: '#f2c230', purple: '#7a3f98', grey: '#9aa8a2' };
@@ -42,6 +42,19 @@ export class Pen {
     return path[path.length - 1];
   }
 }
+/**
+ * მოძრაობს თუ არა სურათი მოცემულ მდგომარეობაში. ნახაზი ათი წამის განმავლობაში უხილავად იხატება და ხატვის
+ * ბრძანებები ერთმანეთს ედრება; პირველივე განსხვავებაზე ვჩერდებით, ამიტომ მოძრავ სურათს შემოწმება თითქმის არაფერი უჯდება.
+ */
+export function moves(draw: Scene['draw'], v: Record<string, number>): boolean {
+  let log = ''; const write = (x: unknown) => { log += typeof x === 'number' ? `${Math.round(x * 50)};` : typeof x === 'string' ? `${x};` : ''; };
+  const ctx = new Proxy({} as CanvasRenderingContext2D, {
+    get: (_, k) => (k === 'measureText' ? (s: string) => ({ width: s.length * 8 }) : k === 'createRadialGradient' || k === 'createLinearGradient' ? (...a: unknown[]) => { a.forEach(write); return { addColorStop: (...b: unknown[]) => b.forEach(write) }; } : (...a: unknown[]) => { log += `${String(k)}:`; a.flat().forEach(write); }),
+    set: (_, k, x) => { log += `${String(k)}=`; write(x); return true; },
+  });
+  const pen = new Pen(ctx), shot = (t: number) => { log = ''; draw(pen, t, v); return log; };
+  pen.dt = 0; let t = 1.2; const first = shot(t); for (let i = 0; i < 40; i++) { pen.dt = 0.25; t += 0.25; if (shot(t) !== first) return true; } return false;
+}
 /** განმეორებადი „შემთხვევითი“ რიცხვი 0-დან 1-მდე. */
 export const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -54,7 +67,7 @@ export interface Scene {
   note?: ReactNode | ((v: Values) => ReactNode);
   /** ურთიერთდამოკიდებული სახელურები: key სახელურის შეცვლის შემდეგ დანარჩენებს აზუსტებს. */
   link?: (next: Values, key: string) => Values;
-  /** უძრავი ნახაზი: გაჩერების ღილაკი არ სჭირდება. */
+  /** უძრავი ნახაზი: კადრები საერთოდ არ იხატება. სხვა ნახაზებზე გაჩერების ღილაკი მხოლოდ მოძრაობისას ჩანს. */
   still?: boolean;
 }
 
@@ -75,15 +88,17 @@ export function Figure({ h, label, knobs = [], draw, note, link, still }: Scene)
     return () => { cancelAnimationFrame(id); io.disconnect(); ro.disconnect(); paint.current = undefined; };
   }, [h, still]);
   useEffect(() => { if (!run) paint.current?.(0.35); }, [v, run]);
+  // გაჩერების ღილაკი მხოლოდ მოძრავ სურათს სჭირდება; თუ სხვა რეჟიმში სურათი მოძრაობს, ღილაკის ადგილი თავისუფალი რჩება
+  const alive = useMemo(() => !still && moves(draw, v), [still, draw, v]), room = useRef(alive); room.current ||= alive;
   const put = (key: string, x: number) => set((q) => { const n = { ...q, [key]: x }; return link ? link(n, key) : n; });
   const text = typeof note === 'function' ? note(v) : note;
   return (
     <figure className="figure">
       <canvas ref={canvas} style={{ aspectRatio: `640 / ${h}`, maxWidth: `calc(62vh * ${(640 / h).toFixed(3)})` }} role="img" aria-label={label} />
-      {(!still || knobs.length > 0) && <div className="knobrow">
+      {(alive || knobs.length > 0) && <div className="knobrow">
         {knobs.map((k) => k.options ? <div key={k.key} className="field"><span>{k.label}</span><div className="chips" role="group" aria-label={k.label}>{k.options.map((o, i) => <button key={o} aria-pressed={v[k.key] === i} onClick={() => put(k.key, i)}>{o}</button>)}</div></div>
           : <label key={k.key} className="field range"><span>{k.label} <b>{k.show ? k.show(v[k.key]) : v[k.key]}</b></span><input type="range" min={k.min} max={k.max} step={k.step ?? (k.max - k.min) / 100} value={v[k.key]} onChange={(e) => put(k.key, +e.target.value)} /></label>)}
-        {!still && <button className="play" onClick={() => setRun(!run)}>{run ? '❚❚ გაჩერება' : '▶ გაშვება'}</button>}
+        {(alive || (room.current && knobs.length > 0)) && <button className="play" style={alive ? undefined : { visibility: 'hidden' }} onClick={() => setRun(!run)}>{run ? '❚❚ გაჩერება' : '▶ გაშვება'}</button>}
       </div>}
       {text && <figcaption>{typeof text === 'string' ? arrows(text) : text}</figcaption>}
     </figure>

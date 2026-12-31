@@ -12,7 +12,8 @@ import { leadColors } from '../three/pod';
 import { display } from './Instruments';
 import { store } from './store';
 import { GroundArt, MeterArt, PartArt, path, U } from './Symbols';
-import type { Tool } from './tools';
+import { clipOf, isEmpty, nextRef, paste } from '../model/copy';
+import { doubling, type Tool } from './tools';
 import type { Snapshot } from './useSimulation';
 
 export interface SheetHandle { fit(): void; drop(x: number, y: number): boolean; over(x: number, y: number): boolean }
@@ -25,12 +26,11 @@ interface Props {
 interface View { x: number; y: number; k: number }
 type Drag =
   | { k: 'pan'; x: number; y: number; from: View }
-  | { k: 'move'; at: XY; ids: string[]; moved: boolean; x: number; y: number }
+  | { k: 'move'; at: XY; ids: string[]; moved: boolean; x: number; y: number; /** Ctrl დაჭერილია: საწყისი ადგილზე რჩება და ასლი გადააქვთ. */ copy?: boolean }
   | { k: 'box'; at: XY }
   /** სადენი ფეხიდან გაწევით იწყება. */
   | { k: 'pull'; from: XY; x: number; y: number; pick?: string };
 
-const nextRef = (p: Project, prefix: string) => { let n = 1; while (p.parts.some((q) => q.ref === `${prefix}${n}`)) n++; return `${prefix}${n}`; };
 const snapTo = (q: XY): XY => [Math.round(q[0]), Math.round(q[1])];
 
 export function Sheet(props: Props) {
@@ -86,7 +86,7 @@ export function Sheet(props: Props) {
     if (t.k === 'place') {
       const sch: Placed = { x, y, rot: t.rot, ...(t.mirror ? { mirror: true } : {}) };
       if (t.id) { store.edit({ ...p, schematic: s, parts: p.parts.map((q) => (q.uuid === t.id ? { ...q, sch } : q)) }); choose([t.id]); store.edit(insertInline(store.get().project, t.id), false); }
-      else { const d = defOf(t.def), uuid = newId(); store.edit(insertInline({ ...p, schematic: s, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), board: {}, sch } as Part] }, uuid)); choose([uuid]); }
+      else { const d = defOf(t.def), uuid = newId(); store.edit(insertInline({ ...p, schematic: s, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), ...t.like, board: {}, sch } as Part] }, uuid)); choose([uuid]); }
     } else if (t.k === 'meter') {
       const sch: Placed = { x, y, rot: t.rot }, id = t.id ?? newId();
       store.edit({ ...p, schematic: s, instruments: t.id ? p.instruments.map((q) => (q.uuid === t.id && q.kind === 'meter' ? { ...q, sch } : q)) : [...p.instruments, { kind: 'meter', uuid: id, mode: 'V', sch }] }); choose([id]);
@@ -148,7 +148,7 @@ export function Sheet(props: Props) {
       if (drag?.k === 'pan') { look({ ...drag.from, x: drag.from.x + e.clientX - drag.x, y: drag.from.y + e.clientY - drag.y }); return; }
       if (drag?.k === 'box') { setFrame([drag.at, g]); return; }
       if (drag?.k === 'pull') { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 7 && !ptsRef.current.length) wirePts([drag.from]); setHot(ptsRef.current.length ? pinNear(g, 0.6) : drag.from); return; }
-      if (drag?.k === 'move') { const d = snapTo([g[0] - drag.at[0], g[1] - drag.at[1]]); if (drag.moved || d[0] || d[1]) { drag.moved = true; setPreview(shiftItems(c.project, new Set(drag.ids), d[0], d[1])); } return; }
+      if (drag?.k === 'move') { const d = snapTo([g[0] - drag.at[0], g[1] - drag.at[1]]); if (drag.moved || d[0] || d[1]) { drag.moved = true; drag.copy = doubling(e); setPreview(drag.copy ? paste(c.project, clipOf(c.project, new Set(drag.ids)), d[0], d[1]).project : shiftItems(c.project, new Set(drag.ids), d[0], d[1])); } return; }
       const near = c.tool.k === 'select' || c.tool.k === 'wire' || c.tool.k === 'label' || c.tool.k === 'ground' ? pinNear(g, 0.5) : c.tool.k === 'probe' || c.tool.k === 'trace' ? netPoint(g) : undefined; setHot(near && !(c.running && c.tool.k === 'select') ? near : undefined);
       // მინიშნება კურსორთან
       const label = tip.current!; let text = '';
@@ -165,7 +165,7 @@ export function Sheet(props: Props) {
       if (pinch) { if (!touch.size) pinch = undefined; drag = undefined; return; }
       const d = drag; drag = undefined; if (!mine || e.button > 0) return;
       const g = toGrid(e.clientX, e.clientY), at = pinNear(g, 0.6) ?? snapTo(g), t = c.tool.k;
-      if (d?.k === 'move') { setPreview(undefined); if (d.moved) { const s = snapTo([g[0] - d.at[0], g[1] - d.at[1]]); const free = d.ids.length === 1 && loosePins(c.project).length, n = shiftItems(c.project, new Set(d.ids), s[0], s[1]), own = c.project.parts.find((q) => q.uuid === d.ids[0]), alone = free && (own ? defOf(own.def).pins.every((q) => loosePins(c.project).some((a) => same(a, pinAt(own, q.id)))) : false); store.edit(alone ? insertInline(n, d.ids[0]) : n); } return; }
+      if (d?.k === 'move') { setPreview(undefined); if (d.moved) { const s = snapTo([g[0] - d.at[0], g[1] - d.at[1]]); if (doubling(e)) { const clip = clipOf(c.project, new Set(d.ids)); if (isEmpty(clip)) { c.say('ხელსაწყო არ კოპირდება. ახალი ხელსაწყო მარჯვენა პანელიდან დაამატეთ.'); return; } if (s[0] || s[1]) { const n = paste(c.project, clip, s[0], s[1]); store.edit(n.ids.length === 1 ? insertInline(n.project, n.ids[0]) : n.project); c.choose(n.ids); } return; } const free = d.ids.length === 1 && loosePins(c.project).length, n = shiftItems(c.project, new Set(d.ids), s[0], s[1]), own = c.project.parts.find((q) => q.uuid === d.ids[0]), alone = free && (own ? defOf(own.def).pins.every((q) => loosePins(c.project).some((a) => same(a, pinAt(own, q.id)))) : false); store.edit(alone ? insertInline(n, d.ids[0]) : n); } return; }
       if (d?.k === 'box') {
         const [x0, x1] = [Math.min(d.at[0], g[0]), Math.max(d.at[0], g[0])], [y0, y1] = [Math.min(d.at[1], g[1]), Math.max(d.at[1], g[1])], isIn = (q: XY) => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1, s = sheetOf(c.project); setFrame(undefined);
         c.choose([...c.project.parts.filter((q) => q.sch && isIn([q.sch.x, q.sch.y])), ...c.project.instruments.filter((q) => q.kind === 'meter' && q.sch && isIn([q.sch.x, q.sch.y])), ...s.wires.filter((w) => isIn(w.from) && isIn(w.to)), ...[...s.grounds, ...s.labels].filter((q) => isIn([q.x, q.y]))].map((q) => q.uuid)); return;

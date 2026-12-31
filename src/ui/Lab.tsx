@@ -17,7 +17,7 @@ import { emptyLab, lab, parseLab, useLab } from '../lab/store';
 import { TABLE, type LabDef, type LabItem, type LabProject, type Layers, type Row, type RowKind } from '../lab/types';
 import { newId } from '../model/uuid';
 import { labelHeight, LabScene, labThumbnails, partThumbnails } from '../three/lab';
-import { fit, LabChart } from './LabChart';
+import { colorOf, fit, LabChart } from './LabChart';
 import { captionOf, carry, FORCED, forcesOf, layerNames, MAGNETIC, Param, passMagnet, plain, readArm, signed, Slide, speeds, speedText, tesla, type Flag } from './labParts';
 import { Learn, visit } from './Learn';
 import { Microscope } from './Microscope';
@@ -76,7 +76,7 @@ export function Lab() {
 
   const logged = useRef(new Set<string>()), log = useCallback((r: Row) => { const p = lab.get().project; setKind(r.kind); setQuantity(0);
     // რვეული მიკროსკოპს ადგილს წაართმევდა, ამიტომ წვეთების ცდაში ის საკმარისი გაზომვების შემდეგ იხსნება
-    if (r.kind !== 'millikan' || p.rows.filter((q) => q.kind === 'millikan').length >= 5) setBook(true); lab.edit({ ...p, rows: [...p.rows, r].slice(-200) }, p); }, []);
+    if (r.kind !== 'millikan' || p.rows.filter((q) => q.kind === 'millikan').length >= 5) setBook(true); lab.edit({ ...p, rows: [...p.rows, p.run ? { ...r, run: p.run } : r].slice(-200) }, p); }, []);
   useEffect(() => { visit.from = undefined; }, []);
   useEffect(() => {
     let s: LabScene; try { s = scene.current = new LabScene(host.current!, themes.electromagnetism); s.bot = new Bot(); } catch { setBroken(true); return; }
@@ -356,7 +356,7 @@ export function Lab() {
         </ItemPanel></div>}
         <section className="labbook" data-open={book || undefined}>
           <button className="labbookhead" aria-expanded={book} onClick={() => setBook(!book)}><b>ლაბორატორიული რვეული</b><span>{project.rows.length || project.marks.length ? `გაზომვა: ${project.rows.length}, მონიშნული წერტილი: ${project.marks.length}` : 'აქ თქვენი გაზომვები და გრაფიკი გამოჩნდება'}</span><i aria-hidden="true">{book ? '▾' : '▴'}</i></button>
-          {book && <Rows rows={project.rows} marks={project.marks} clearMarks={() => patch({ marks: [] })} kind={kind} setKind={setKind} axis={axis} setAxis={setAxis} quantity={quantity} setQuantity={setQuantity} grain={grain} setGrain={setGrain} clear={(k) => patch({ rows: project.rows.filter((r) => r.kind !== k) })} drop={(r) => patch({ rows: project.rows.filter((q) => q !== r) })} />}
+          {book && <Rows rows={project.rows} run={project.run ?? 0} newRun={() => patch({ run: Math.max(project.run ?? 0, ...project.rows.map((r) => r.run ?? 0)) + 1 })} marks={project.marks} clearMarks={() => patch({ marks: [] })} kind={kind} setKind={setKind} axis={axis} setAxis={setAxis} quantity={quantity} setQuantity={setQuantity} grain={grain} setGrain={setGrain} clear={(k) => { const rows = project.rows.filter((r) => r.kind !== k); patch(rows.length ? { rows } : { rows, run: undefined }); }} drop={(r) => patch({ rows: project.rows.filter((q) => q !== r) })} />}
         </section>
       </div>
     </div>
@@ -425,22 +425,31 @@ function ItemPanel({ q, part, tools, edit, turn, remove, close, children }: { cl
     </section>
   );
 }
-function Rows({ rows, marks, clearMarks, kind, setKind, axis, setAxis, quantity, setQuantity, grain, setGrain, clear, drop }: { rows: Row[]; marks: LabProject['marks']; clearMarks: () => void; kind: RowKind; setKind: (k: RowKind) => void; axis: string; setAxis: (a: string) => void; quantity: number; setQuantity: (n: number) => void; grain: number; setGrain: (n: number) => void; clear: (k: RowKind) => void; drop: (r: Row) => void }) {
+function Rows({ rows, run, newRun, marks, clearMarks, kind, setKind, axis, setAxis, quantity, setQuantity, grain, setGrain, clear, drop }: { rows: Row[]; run: number; newRun: () => void; marks: LabProject['marks']; clearMarks: () => void; kind: RowKind; setKind: (k: RowKind) => void; axis: string; setAxis: (a: string) => void; quantity: number; setQuantity: (n: number) => void; grain: number; setGrain: (n: number) => void; clear: (k: RowKind) => void; drop: (r: Row) => void }) {
   const points = !!marks.length && <div className="labmarks"><b>მონიშნული წერტილები</b>{marks.map((m, i) => <span key={i}>{i + 1}. {plain(m.v, 2)} kV</span>)}<button onClick={clearMarks}>წაშლა</button></div>;
   if (!rows.length) return <div className="labpage">{points || <p className="fine">გაზომვა ჯერ არ ჩაგიწერიათ. გამზომ ხელსაწყოს დააჭირეთ და მის ბარათში ჩაწერის ღილაკი აირჩიეთ.</p>}</div>;
   const have = [...new Set(rows.map((r) => r.kind))], shown = have.includes(kind) ? kind : have[0], K = kinds[shown], list = rows.filter((r) => r.kind === shown), x = K.x.find((a) => a.name === axis) ?? K.x[0], y = K.y[Math.min(quantity, K.y.length - 1)], oil = shown === 'millikan';
-  const dots = list.map((r, i) => ({ x: x ? x.f(r.values) : i + 1, y: y.f(r.values), group: K.group?.(r.values) ?? 0 })), groups = [...new Set(dots.map((d) => d.group))], main = groups.reduce((a, g) => (dots.filter((d) => d.group === g).length > dots.filter((d) => d.group === a).length ? g : a), groups[0]), all = x?.line ? fit(dots.filter((d) => d.group === main)) : undefined, /* ძალიან ახლო ბურთულებზე მუხტი გადანაწილებულია და ეს წერტილები კულონის წრფიდან იხრება */ far = shown === 'balance' && x?.name === '1/r²' && all && all.off >= 3 ? fit(dots.filter((d, i) => d.group === main && list[i].values[0] >= 3)) : undefined, near = !!far && far.off < 6, line = near ? far : all, good = !!line && line.off < 6, off = oil ? misfit(valuesOf(rows, 'millikan').map((v) => v[2]), grain) : 0;
+  // წერტილის ჯგუფი: სერია და ის სიდიდე, რომლითაც ეს გაზომვები ერთმანეთისგან ისედაც განსხვავდება
+  const keyOf = (r: Row) => `${r.run ?? 0}|${K.group?.(r.values) ?? 0}`, keys = [...new Set(list.map(keyOf))], runs = [...new Set(list.map((r) => r.run ?? 0))], values = new Set(keys.map((k) => k.split('|')[1]));
+  const nameOf = (i: number) => { const [s, g] = keys[i].split('|'), own = K.groupName && (runs.length < 2 || values.size > 1) ? K.groupName(+g) : ''; return runs.length < 2 ? own : `სერია ${runs.indexOf(+s) + 1}${own && `: ${own}`}`; };
+  const dots = list.map((r, i) => ({ x: x ? x.f(r.values) : i + 1, y: y.f(r.values), group: keys.indexOf(keyOf(r)) })), size = (g: number) => dots.filter((d) => d.group === g).length;
+  // ძალიან ახლო ბურთულებზე მუხტი გადანაწილებულია და ეს წერტილები კულონის წრფიდან იხრება
+  const lineOf = (g: number) => { const all = x?.line ? fit(dots.filter((d) => d.group === g)) : undefined, far = shown === 'balance' && x?.name === '1/r²' && all && all.off >= 3 ? fit(dots.filter((d, i) => d.group === g && list[i].values[0] >= 3)) : undefined, near = !!far && far.off < 6; return { near, line: near ? far : all }; };
+  const main = runs.length > 1 ? keys.length - 1 : keys.reduce((a, _, g) => (size(g) > size(a) ? g : a), 0), { near, line } = lineOf(main), lines = keys.flatMap((_, g) => { const l = lineOf(g).line; return l && (g === main || l.off < 6) ? [{ group: g, slope: l.slope }] : []; });
+  const good = !!line && line.off < 6, off = oil ? misfit(valuesOf(rows, 'millikan').map((v) => v[2]), grain) : 0, waiting = run > 0 && !list.some((r) => r.run === run);
   return (
     <div className="labpage">
-      <div className="labtable"><table><thead><tr>{K.cols.map((c) => <th key={c}>{c}</th>)}<th /></tr></thead><tbody>{list.map((r, i) => <tr key={i}>{r.values.map((v, k) => <td key={k}>{K.cell ? K.cell(v, k) : v}</td>)}<td><button className="x" aria-label="სტრიქონის წაშლა" onClick={() => drop(r)}>×</button></td></tr>)}</tbody></table></div>
-      <LabChart dots={dots} xName={x?.label ?? 'გაზომვის ნომერი'} yName={y.label} line={line?.slope} grain={oil ? grain : undefined} names={K.groupName ? Object.fromEntries(groups.map((g) => [g, K.groupName!(g)])) : undefined} />
+      <div className="labtable"><table><thead><tr>{K.cols.map((c) => <th key={c}>{c}</th>)}<th /></tr></thead><tbody>{list.map((r, i) => <tr key={i}>{r.values.map((v, k) => <td key={k}>{k === 0 && keys.length > 1 && <i className="dot" style={{ background: colorOf(keys.indexOf(keyOf(r))) }} />}{K.cell ? K.cell(v, k) : v}</td>)}<td><button className="x" aria-label="სტრიქონის წაშლა" onClick={() => drop(r)}>×</button></td></tr>)}</tbody></table></div>
+      <LabChart dots={dots} xName={x?.label ?? 'გაზომვის ნომერი'} yName={y.label} lines={lines} grain={oil ? grain : undefined} names={K.groupName || runs.length > 1 ? Object.fromEntries(keys.map((_, g) => [g, nameOf(g)])) : undefined} />
       <div className="labside">
         {have.length > 1 && <div className="labrow">{have.map((k) => <button key={k} aria-pressed={k === shown} onClick={() => setKind(k)}>{kinds[k].name}</button>)}</div>}
         {K.x.length > 1 && <div className="labrow"><span className="fine">ჰორიზონტალური ღერძი</span>{K.x.map((a) => <button key={a.name} aria-pressed={x === a} onClick={() => setAxis(a.name)}>{a.name}</button>)}</div>}
         {K.y.length > 1 && <div className="labrow"><span className="fine">ვერტიკალური ღერძი</span>{K.y.map((a, i) => <button key={a.name} aria-pressed={y === a} onClick={() => setQuantity(i)}>{a.name}</button>)}</div>}
+        <div className="labrow">{!oil && <button className="primary" disabled={waiting} onClick={newRun}>ახალი სერია</button>}<button onClick={() => clear(shown)}>ცხრილის გასუფთავება</button></div>
+        {!oil && <p className="fine">{waiting ? 'ახალი სერია დაიწყო. შემდეგი გაზომვა სხვა ფერით დაიხატება.' : <>თუ ცდაში რაიმე შეცვალეთ, ახალი სერია დაიწყეთ: შემდეგი წერტილები სხვა ფერის იქნება.{K.group && ` „${K.cols[2]}“ სვეტში ახალი მნიშვნელობის გამოჩენისას ფერი თავისითაც იცვლება.`}</>}</p>}
         {oil && <><label className="field range"><span>საფეხური:&nbsp;<b>{grain.toFixed(2)}·10⁻¹⁹ C</b></span><input type="range" min={1.2} max={3} step={0.02} value={grain} onChange={(e) => setGrain(+e.target.value)} /></label><p className="labfit">{list.length < 3 ? 'რამდენიმე წვეთი კიდევ გაზომეთ.' : off < 0.09 ? 'ყველა მუხტი ამ საფეხურის მთელი ჯერადია.' : 'წერტილები ხაზებს ჯერ არ ემთხვევა.'}</p></>}
-        {line && <p className="labfit">{near ? 'წერტილები, რომლებისთვისაც r ≥ 3 cm, ნულზე გამავალ წრფეს კარგად ემთხვევა. უფრო ახლოს ძალა ოდნავ ნაკლებია, რადგან მუხტები ბურთულების შორეულ მხარეს გადადის.' : good ? 'წერტილები ნულზე გამავალ წრფეს კარგად ემთხვევა.' : 'წერტილები ნულზე გამავალ წრფეს არ ემთხვევა.'}{!near && ` უდიდესი გადახრა ${line.off.toFixed(0)}%-ია.`}{good && K.meaning && ` ${K.meaning(line.slope, x!.name, main) ?? ''}`}</p>}
-        <button onClick={() => clear(shown)}>ცხრილის გასუფთავება</button>{points}
+        {line && <p className="labfit">{keys.length > 1 && runs.length > 1 && <b>{nameOf(main)}. </b>}{near ? 'წერტილები, რომლებისთვისაც r ≥ 3 cm, ნულზე გამავალ წრფეს კარგად ემთხვევა. უფრო ახლოს ძალა ოდნავ ნაკლებია, რადგან მუხტები ბურთულების შორეულ მხარეს გადადის.' : good ? 'წერტილები ნულზე გამავალ წრფეს კარგად ემთხვევა.' : 'წერტილები ნულზე გამავალ წრფეს არ ემთხვევა.'}{!near && ` უდიდესი გადახრა ${line.off.toFixed(0)}%-ია.`}{good && K.meaning && ` ${K.meaning(line.slope, x!.name, +keys[main].split('|')[1]) ?? ''}`}</p>}
+        {points}
       </div>
     </div>
   );

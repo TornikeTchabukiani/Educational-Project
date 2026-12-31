@@ -66,6 +66,8 @@ export class BoardScene {
   private ro: ResizeObserver;
   private mode: Pose = 'top';
   private ghostSig = '';
+  private noBox = new THREE.Group();
+  private noSig = '';
   private hintSig = '';
   private lead = new THREE.Group();
   private leadSig = '';
@@ -80,7 +82,7 @@ export class BoardScene {
     this.canvas = this.renderer.domElement; (this.canvas as Snap).snap = () => this.renderer.render(this.scene, this.camera); host.prepend(this.canvas);
     this.scene.background = new THREE.Color('#b9c8c2'); this.sun = lights(this.scene, this.renderer);
     const table = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), std('#6f8a80', 0.95)); table.receiveShadow = true;
-    this.scene.add(table, this.board, this.items, this.overlay, this.ghostBox, this.probes, this.lead);
+    this.scene.add(table, this.board, this.items, this.overlay, this.ghostBox, this.probes, this.lead, this.noBox);
     this.controls = new OrbitControls(this.camera, this.canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.03, minDistance: 30, maxDistance: 500 });
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.resize(); this.view('top');
@@ -153,6 +155,11 @@ export class BoardScene {
     const [a, b] = wire.map(holeOf), y = H + 1.5, len = Math.hypot(b.x - a.x, b.z - a.z), turn = -Math.atan2(b.z - a.z, b.x - a.x), n = Math.max(1, Math.round((len - 5) / 3.4));
     for (let i = 0; i < n && len > 5; i++) for (const [w, color, order] of [[1.5, '#fff', 8], [0.8, '#d6006c', 9]] as const) { const k = (2.5 + ((i + 0.5) * (len - 5)) / n) / len, m = add(new THREE.PlaneGeometry(Math.min(2.1, (len - 5) / n) + w - 0.8, w).rotateX(-Math.PI / 2), color, order); m.position.set(a.x + (b.x - a.x) * k, y, a.z + (b.z - a.z) * k); m.rotation.y = turn; }
     for (const h of [a, b]) for (const [r0, r1, color, order] of [[1.2, 2.5, '#fff', 8], [1.45, 2.25, '#d6006c', 9]] as const) { const m = add(new THREE.RingGeometry(r0, r1, 32).rotateX(-Math.PI / 2), color, order); m.position.set(h.x, y, h.z); m.userData.ring = true; }
+  }
+  /** ხვრელები, რომელთა გამოც კომპონენტი ვერ ჩაჯდა. */
+  refuse(holes: string[] = []) {
+    const sig = holes.join(); if (sig === this.noSig) return; this.noSig = sig; dispose(this.noBox); this.noBox.clear();
+    for (const id of holes) { const h = holeOf(id); for (const [r0, r1, color, order] of [[1.1, 2.7, '#fff', 8], [1.35, 2.4, '#e02d20', 9]] as const) { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, toneMapped: false })); m.position.set(h.x, H + 1.5, h.z); m.renderOrder = order; this.noBox.add(m); } }
   }
   ghost(project?: Pick2, ok = true) {
     const sig = project ? JSON.stringify([project, ok]) : '';

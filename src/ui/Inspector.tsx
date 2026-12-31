@@ -12,7 +12,7 @@ import { ParamField } from './Num';
 
 interface Props {
   part?: Part; jumper?: Jumper; reading?: Reading; detail?: Detail; charge?: number; /** ტოლერანსით შეცვლილი ნამდვილი პარამეტრები. */ actual?: Params; running: boolean; broken: boolean; level: Level; empty: boolean; /** პანელი აქტიურ სქემას ეხება და არა დაფას. */ sheet?: boolean; /** სქემის სადენის, მიწის, სახელის ან ხელსაწყოს პანელი. */ extra?: ReactNode;
-  onMirror?(): void; onModel?(name: string): void;
+  /** დაფაზე მდგომი კომპონენტის სქემასთან დაკავშირება. */ linker?: ReactNode; onCopy(): void; onMirror?(): void; onModel?(name: string): void;
   onParams(p: Params): void; onControl(v: number): void; onRotate(): void; onRemove(): void; onStraighten(): void; onColor(c: string): void;
 }
 
@@ -63,6 +63,7 @@ export function Inspector(p: Props) {
       {p.broken && <p className="warn">კომპონენტი დაზიანებულია. სიმულაციის გაჩერების შემდეგ ის ახლით შეიცვლება.</p>}
       <p>{d.description[level]}</p>
       <p><Learn id={d.article} /></p>
+      {!p.running && p.linker}
       <Control part={part} set={p.onControl} />
       {p.running && reading && <dl>
         {pins.length === 2 && <div><dt>ძაბვა</dt><dd>{volts(reading.v[pins[0].id] - reading.v[pins[1].id])}</dd></div>}
@@ -80,7 +81,7 @@ export function Inspector(p: Props) {
       {level !== 'child' && <p className="fine">{d.box ? <>ფეხები: {pins.map((q) => `${q.number} ${pinText(q.id).t}${pinText(q.id).bar ? '̅' : ''}${q.label ? ` – ${q.label}` : ''}${part.board[q.id] && !p.sheet ? ` (${part.board[q.id][0]})` : ''}`).join(', ')}.</> : pins.some((q) => q.label) && <>ფეხები: {pins.map((q) => `${q.id} – ${q.label ?? q.id}${part.board[q.id] && !p.sheet ? ` (${part.board[q.id][0]})` : ''}`).join(', ')}.</>}{level === 'pro' && <><br />მოდელი: {trustLabel[d.trust]}. {d.source}.</>}</p>}
       {p.onModel && modelPins[part.def] && <ModelField key={part.uuid} value={part.model ?? ''} set={p.onModel} />}
       {!p.running && !p.sheet && isSource(part.def) && <p className="fine">მოწყობილობა მაუსით გადაადგილდება. სადენის მოსაღუნად მას შუაში მოჰკიდეთ და გასწიეთ.</p>}
-      {!p.running && <div className="row">{part.via && !p.sheet && <button onClick={p.onStraighten}>სადენების გასწორება</button>}{(p.sheet || d.place.kind !== 'leads') && <button onClick={p.onRotate} title="R">შემობრუნება</button>}{p.sheet && <button onClick={p.onMirror} title="M">სარკე</button>}<button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
+      {!p.running && <div className="row">{part.via && !p.sheet && <button onClick={p.onStraighten}>სადენების გასწორება</button>}{(p.sheet || d.place.kind !== 'leads') && <button onClick={p.onRotate} title="R">შემობრუნება</button>}{p.sheet && <button onClick={p.onMirror} title="M">სარკე</button>}<button onClick={p.onCopy} title="Ctrl+C, Ctrl+V">ასლი</button><button onClick={p.onRemove} title="Delete">წაშლა</button></div>}
     </section>
   );
 }

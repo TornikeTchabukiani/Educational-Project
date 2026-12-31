@@ -79,14 +79,19 @@ export const ComplexPlane = fig({
   note: 'კომპლექსურ რიცხვს სიბრტყეზე ერთი ისარი შეესაბამება. i-ზე ყოველი გამრავლება ისარს 90°-ით აბრუნებს, სიგრძეს კი არ ცვლის. ორი ასეთი მობრუნება 180°-ია, ანუ −1-ზე გამრავლება.',
 });
 export const PhasorSum = fig({
-  h: 330, label: 'ორი მბრუნავი ისრის ჯამი და შესაბამისი სინუსოიდები', knobs: [{ key: 'b', label: 'მეორის ამპლიტუდა', min: 0.5, max: 3, step: 0.5, def: 2 }, { key: 'f', label: 'ფაზათა სხვაობა', min: -180, max: 180, step: 15, def: 90, show: deg }],
+  h: 330, label: 'ორი ფაზორის ჯამი და შესაბამისი სინუსოიდები', knobs: [{ key: 'm', label: 'ისრები', min: 0, max: 1, def: 0, options: ['ფაზორები', 'მბრუნავი'] }, { key: 'b', label: 'მეორის ამპლიტუდა', min: 0.5, max: 3, step: 0.5, def: 2 }, { key: 'f', label: 'ფაზათა სხვაობა', min: -180, max: 180, step: 15, def: 90, show: deg }],
   draw(p, t, v) {
-    const A = 3, k = 25, cx = 150, cy = 158, w = p.acc('w', 0.9), f = v.f * RAD, sx = A + v.b * Math.cos(f), sy = v.b * Math.sin(f), S = Math.hypot(sx, sy), g = Math.atan2(sy, sx); void t;
-    const at = (r: number, q: number, o: P2 = [cx, cy]): P2 => [o[0] + r * k * Math.cos(q), o[1] - r * k * Math.sin(q)], a = at(A, w), b = at(v.b, w + f, a); p.ring(cx, cy, A * k, A * k, { color: ink.line, dash: [4, 5], w: 1.4 }); p.arrow(cx, cy, ...a, { color: ink.minus, w: 4 }); p.arrow(...a, ...b, { color: ink.orange, w: 4 }); if (S > 0.05) p.arrow(cx, cy, ...b, { color: ink.green, w: 5 });
-    const x0 = 325, X = (s: number) => x0 + s * 44; p.line(x0, cy, 626, cy, { color: ink.soft, w: 1.4 }); p.line(x0, 18, x0, 298, { color: ink.soft, w: 1.4 }); for (const [r, q, c, h] of [[A, 0, ink.minus, 2.2], [v.b, f, ink.orange, 2.2], [S, g, ink.green, 4]] as const) p.curve(Array.from({ length: 121 }, (_, i) => { const s = (i / 120) * TAU * 1.06; return [X(s), cy - r * k * 0.92 * Math.sin(w + q - s)] as P2; }), { color: c, w: h });
+    const A = 3, k = 25, cx = 150, cy = 158, spin = v.m > 0, w = spin ? p.acc('w', 0.9) : (p.store.w = 0), f = v.f * RAD, sx = A + v.b * Math.cos(f), sy = v.b * Math.sin(f), S = Math.hypot(sx, sy), g = Math.atan2(sy, sx); void t;
+    const at = (r: number, q: number, o: P2 = [cx, cy]): P2 => [o[0] + r * k * Math.cos(q), o[1] - r * k * Math.sin(q)], a = at(A, w), b = at(v.b, w + f, a); p.ring(cx, cy, A * k, A * k, { color: ink.line, dash: [4, 5], w: 1.4 });
+    if (spin) { const a0 = at(A, 0), b0 = at(v.b, f, a0); p.arrow(cx, cy, ...a0, { color: ink.minus, w: 3, alpha: 0.22 }); p.arrow(...a0, ...b0, { color: ink.orange, w: 3, alpha: 0.22 }); if (S > 0.05) p.arrow(cx, cy, ...b0, { color: ink.green, w: 4, alpha: 0.22 }); }
+    p.arrow(cx, cy, ...a, { color: ink.minus, w: 4 }); p.arrow(...a, ...b, { color: ink.orange, w: 4 }); if (S > 0.05) p.arrow(cx, cy, ...b, { color: ink.green, w: 5 });
+    const x0 = 325, X = (s: number) => x0 + s * 44, now = w % TAU, Y = (r: number, q: number, s: number) => cy - r * k * Math.sin(q + s), all = [[A, 0, ink.minus, 2.2], [v.b, f, ink.orange, 2.2], [S, g, ink.green, 4]] as const;
+    p.arrow(x0, cy, 630, cy, { color: ink.soft, w: 1.4 }); p.line(x0, 18, x0, 298, { color: ink.soft, w: 1.4 }); p.text('t', 626, cy + 18, { size: 15 });
+    for (const [r, q, c, h] of all) p.curve(Array.from({ length: 121 }, (_, i) => { const s = (i / 120) * TAU * 1.03; return [X(s), Y(r, q, s)] as P2; }), { color: c, w: h });
+    if (now > 0.02) p.line(X(now), 24, X(now), 292, { color: ink.soft, w: 1.4, dash: [5, 5] }); for (const [r, q, c] of all) p.ball(X(now), Y(r, q, now), 5.5, c);
     p.text(`ჯამის ამპლიტუდა: ${n1(S, 2)}`, 150, 316, { bold: true, color: ink.green, size: 16 }); p.text(S > 0.05 ? `ფაზა: ${n1(g / RAD, 0)}°` : 'რხევები ერთმანეთს აბათილებს', 475, 316, { size: 15 });
   },
-  note: 'ლურჯი და ნარინჯისფერი ისრები ერთი და იმავე სიხშირით ბრუნავს, ამიტომ მათი ჯამიც უცვლელი სიგრძის ისარია. მისი ვერტიკალური გეგმილი მწვანე სინუსოიდაა, რომელიც დანარჩენი ორის ჯამს უდრის.',
+  note: (v) => (v.m ? 'სამივე ისარი ერთი და იმავე სიხშირით ბრუნავს, ამიტომ მათი სიგრძეები და მათ შორის კუთხეები არ იცვლება. მკრთალი ისრები ფაზორებია, ანუ მბრუნავი ისრების მდებარეობა t = 0 მომენტში. მწვანე ისრის ბოლოს სიმაღლე ყოველ მომენტში მწვანე სინუსოიდის მნიშვნელობას უდრის.' : 'ფაზორი უძრავია: სიგრძე რხევის ამპლიტუდას უდრის, კუთხე კი მის საწყის ფაზას. ლურჯისა და ნარინჯისფერის ჯამი მწვანე ფაზორია, რომელსაც მწვანე სინუსოიდა შეესაბამება.'),
 });
 export const ImpedanceFig = fig({
   h: 340, still: true, label: 'მიმდევრობითი RLC წრედის კომპლექსური წინაღობა', knobs: [{ key: 'w', label: 'ω, rad/s', min: 400, max: 2500, step: 50, def: 1600, show: (v) => String(v) }, { key: 'R', label: 'R', min: 20, max: 200, step: 10, def: 100, show: (v) => `${v} Ω` }],

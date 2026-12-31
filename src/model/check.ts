@@ -4,11 +4,10 @@ import { type Hole, holesOn, occupied } from './board';
 import { boardView, connections, isGround, meterPins, onBoard, sheetView } from './connect';
 import { inside, same } from './geometry';
 import { defOf, isSource } from './library';
+import { SYMMETRIC } from './link';
 import { anchors, sheetOf } from './sheet';
 import type { Meter, Part, Project } from './types';
 
-/** კომპონენტები, რომელთა ორი ფეხი ერთნაირია: დაფაზე მათი შებრუნება შეცდომა არ არის. */
-const SYMMETRIC = new Set(['resistor', 'photoresistor', 'thermistor', 'capacitor', 'inductor', 'speaker', 'lamp', 'switch', 'button']);
 const LOOP = 8;
 /** ფეხის სახელი მომხმარებლისთვის: „R1“, „D1 (ანოდი)“. */
 export function pinName(part: Part, pin: string): string {
@@ -78,7 +77,7 @@ export function compare(p: Project): Issue[] {
 
   const lost = drawn.filter((q) => !onBoard(q)).sort((a, b) => +isSource(b.def) - +isSource(a.def));
   for (const q of lost) out.push({ k: 'place', ids: [q.uuid], text: `დადეთ დაფაზე ${q.ref}: ${defOf(q.def).name.toLowerCase()}.` });
-  const alien = p.parts.filter((q) => onBoard(q) && !q.sch); if (alien.length) { const twin = alien.map((q) => [q, lost.find((x) => x.def === q.def)] as const).find(([, x]) => x); out.push({ k: 'extra', ids: [alien[0].uuid], text: `სქემაზე არ არის: ${alien.map((q) => q.ref).join(', ')}. ${twin ? `თუ ${twin[0].ref} სქემის ${twin[1]!.ref}-ია, მოხსენით და ${twin[1]!.ref} სიიდან „სქემიდან დაფაზე“ აიღეთ.` : 'დახატეთ სქემაზეც ან დაფიდან მოხსენით.'}` }); }
+  const alien = p.parts.filter((q) => onBoard(q) && !q.sch); if (alien.length) { const rest = alien.filter((q) => !lost.some((x) => x.def === q.def)); if (rest.length) out.push({ k: 'extra', ids: rest.map((q) => q.uuid), text: `დაფაზე დევს, სქემაზე კი არ არის: ${rest.map((q) => q.ref).join(', ')}. დახატეთ სქემაზეც ან დაფიდან მოხსენით.` }); }
 
   // გაწყვეტილი კვანძები: ზოლებს შორის უმოკლესი სადენები
   const bc = connections(view), used = occupied(p); for (const m of p.instruments) if (m.kind === 'meter') for (const h of [m.red, m.black]) if (h) used.set(h, 'შუპი');

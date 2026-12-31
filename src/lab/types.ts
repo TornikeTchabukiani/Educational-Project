@@ -16,9 +16,9 @@ export interface LabItem {
 /** დაფიქსირებული წერტილი პოტენციალით, კილოვოლტებში. */
 export interface Mark { x: number; z: number; v: number }
 export type RowKind = 'balance' | 'sensor' | 'hall' | 'coil' | 'beam' | 'millikan' | 'pipe' | 'plates' | 'dynamo' | 'trafo' | 'lift' | 'hallu' | 'wirer' | 'gapu' | 'jar' | 'walk' | 'bh' | 'rail' | 'brake' | 'slip' | 'earth' | 'bath' | 'accu' | 'paschen' | 'valve' | 'cryo' | 'couple' | 'piezo' | 'lampiv' | 'ampere' | 'pulse' | 'grid' | 'flame';
-export interface Row { kind: RowKind; values: number[] }
+export interface Row { kind: RowKind; values: number[]; /** გაზომვების სერიის ნომერი; პირველ სერიას არ უწერია. */ run?: number }
 export interface Layers { signs: boolean; forces: boolean; lines: boolean; levels: boolean; map: boolean; /** მაგნიტური ძალწირები და რკინის ნაქლიბი. */ blines: boolean; filings: boolean; /** რამდენი ძალწირი გამოდის უდიდესი მუხტიდან. */ density: number; /** პოტენციალის ფერის სიმკვეთრე, 0-დან 1-მდე. */ strength: number }
-export interface LabProject { format: 'gonieri-lab'; version: 1; uuid: string; title: string; experiment?: string; items: LabItem[]; marks: Mark[]; rows: Row[]; layers: Layers }
+export interface LabProject { format: 'gonieri-lab'; version: 1; uuid: string; title: string; experiment?: string; items: LabItem[]; marks: Mark[]; rows: Row[]; /** სერია, რომელშიც შემდეგი გაზომვა ჩაიწერება. */ run?: number; layers: Layers }
 
 /** მაგიდის ნახევარი სიგრძე და სიგანე; ყველა დამუხტული საგანი ერთ სიმაღლეზე დგას. */
 export const TABLE = { w: 60, d: 35, y: 14 };

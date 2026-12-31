@@ -190,6 +190,18 @@ export function fits(p: Project, def: ComponentDef, board: Part['board'], except
   return d >= def.place.min - 0.1 && d <= def.place.max + 0.1;
 }
 
+/** რატომ არ ჯდება კომპონენტი არჩეულ ადგილას და რომელ ხვრელებშია მიზეზი. */
+export function misfit(p: Project, def: ComponentDef, board: Part['board'], except?: string): { holes: string[]; text: string } | undefined {
+  if (fits(p, def, board, except)) return undefined; const own = Object.values(board).flat(), ids = [...own, ...idlePins(def, board)], used = occupied(p, except), taken = [...new Set(ids)].filter((h) => used.has(h)), off = ids.filter((h) => !isOn(h, p.size));
+  if (taken.length === 1) return { holes: taken, text: `ხვრელი ${taken[0]} დაკავებულია, იქ უკვე ${used.get(taken[0])} დევს.` };
+  if (taken.length) return { holes: taken, text: `ხვრელები დაკავებულია: ${taken.slice(0, 5).map((h) => `${h} (${used.get(h)})`).join(', ')}${taken.length > 5 ? ' და სხვა' : ''}.` };
+  if (off.length) return { holes: ids.filter((h) => isOn(h, p.size)), text: 'ფეხების ნაწილი დაფის კიდეს სცდება.' };
+  if (new Set(ids).size !== ids.length) return { holes: [...new Set(own)], text: 'ორი ფეხი ერთ ხვრელში ხვდება.' };
+  if (def.place.kind !== 'flex') return { holes: own, text: 'ორი ფეხი ერთ ზოლში ხვდება, დაფა კი მათ შიგნიდან აერთებს. კომპონენტი შემოაბრუნეთ ან დაფის შუა ღარზე დადეთ.' };
+  const [a, b] = def.place.pins.map((q) => holeOf(board[q][0])), d = Math.hypot(a.x - b.x, a.z - b.z), mm = (v: number) => `${v.toFixed(1).replace(/\.0$/, '')} mm`;
+  return { holes: own, text: d < def.place.min ? `ხვრელები ერთმანეთთან ძალიან ახლოსაა. მათ შორის ${mm(d)}-ია, კომპონენტს კი სულ მცირე ${mm(def.place.min)} სჭირდება.` : `ფეხები აქამდე ვერ სწვდება. ხვრელებს შორის ${mm(d)}-ია, კომპონენტის ფეხები კი ${mm(def.place.max)}-ზე მეტად არ იშლება.` };
+}
+
 /** ხვრელები, რომლებიც დაკავებულია და ახალ დაფაზე აღარ იქნება. */
 export const lostOn = (p: Project, size: BoardSize) => [...occupied(p).keys(), ...p.instruments.flatMap((q) => (q.kind === 'scope' ? q.channels.flatMap((c) => [c.red, c.black]) : q.kind === 'logic' ? [q.black, ...q.channels.map((c) => c.red)] : [q.red, q.black]))].filter((h): h is string => !!h && !isOn(h, size));
 /** დაფის შეცვლა. წრედი ადგილზე რჩება, მარჯვნივ მდგომი მოწყობილობები კი ახალ კიდესთან მიდის. */
