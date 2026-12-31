@@ -1,4 +1,4 @@
-import { b, get, led, note, program, set, wait, type Blocks } from '../blocks/samples';
+import { b, get, led, note, pin, program, set, wait, type Blocks } from '../blocks/samples';
 import type { Lang, PlotLabels } from '../model/types';
 
 /** სტატიის პროგრამა, რომელსაც მოსწავლე იქვე ცვლის და უშვებს. */
@@ -321,6 +321,159 @@ void loop() {
   delay(dro);
   digitalWrite(13, LOW);
   delay(dro);
+}
+` },
+  ledpin: { title: 'შუქდიოდი D3 ფეხზე', view: 'none', first: 'blocks', blocks: program([], [pin('3', 'HIGH'), wait(1), pin('3', 'LOW'), wait(1)]), code: `const int LED = 3;   // შუქდიოდის ფეხი
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED, HIGH);
+  delay(1000);
+  digitalWrite(LED, LOW);
+  delay(1000);
+}
+` },
+  crossing: { title: 'გადასასვლელის შუქნიშანი', view: 'none', code: `const int LED = 3;   // ორივე შუქდიოდი ამ ფეხზეა
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED, HIGH);  // პირველი ანათებს
+  delay(500);
+  digitalWrite(LED, LOW);   // მეორე ანათებს
+  delay(500);
+}
+` },
+  blinkc: { title: 'ციმციმი სუფთა C ენაზე', view: 'none', lang: 'c', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+int main(void) {
+  DDRB |= (1 << PB5);     // D13 გამოსავალია
+  while (1) {
+    PORTB ^= (1 << PB5);  // დონე იცვლება
+    _delay_ms(500);
+  }
+}
+` },
+  bits: { title: 'ბიტური ოპერაციების შედეგები', code: `// ბაიტს რვა ბიტად ბეჭდავს
+void bitebi(const char* saxeli, byte x) {
+  Serial.print(saxeli);
+  for (int i = 7; i >= 0; i--) {
+    Serial.print((x >> i) & 1);
+  }
+  Serial.println();
+}
+
+void setup() {
+  Serial.begin(9600);
+  byte a = 0b11001010;
+  byte b = 0b00001111;
+  bitebi("a      = ", a);
+  bitebi("b      = ", b);
+  bitebi("a & b  = ", a & b);
+  bitebi("a | b  = ", a | b);
+  bitebi("a ^ b  = ", a ^ b);
+  bitebi("~a     = ", ~a);
+  bitebi("a << 2 = ", a << 2);
+  bitebi("a >> 2 = ", a >> 2);
+}
+
+void loop() {
+}
+` },
+  mask: { title: 'ერთი ბიტის შეცვლა', code: `// ბაიტს რვა ბიტად ბეჭდავს
+void bitebi(const char* saxeli, byte x) {
+  Serial.print(saxeli);
+  for (int i = 7; i >= 0; i--) {
+    Serial.print((x >> i) & 1);
+  }
+  Serial.println();
+}
+
+void setup() {
+  Serial.begin(9600);
+  byte x = 0b00000101;
+  bitebi("თავიდან:       ", x);
+
+  x |= (1 << 3);    // ჩართვა
+  bitebi("ბიტი 3 ჩაირთო:  ", x);
+
+  x &= ~(1 << 0);   // გამორთვა
+  bitebi("ბიტი 0 გაითიშა: ", x);
+
+  x ^= (1 << 7);    // შებრუნება
+  bitebi("ბიტი 7 შეიცვალა:", x);
+
+  if (x & (1 << 2)) {  // შემოწმება
+    Serial.println("ბიტი 2 ჩართულია");
+  }
+}
+
+void loop() {
+}
+` },
+  date: { title: 'თარიღი ორ ბაიტში', code: `void setup() {
+  Serial.begin(9600);
+  unsigned int dge = 31, tve = 12, weli = 26;
+
+  // წელი: 7 ბიტი, თვე: 4 ბიტი, დღე: 5 ბიტი
+  unsigned int d = (weli << 9) | (tve << 5) | dge;
+  Serial.println(d);
+  Serial.println(sizeof(d));   // ბაიტების რაოდენობა
+
+  Serial.print(d & 0b11111);          // დღე
+  Serial.print(".");
+  Serial.print((d >> 5) & 0b1111);    // თვე
+  Serial.print(".20");
+  Serial.println(d >> 9);             // წელი
+}
+
+void loop() {
+}
+` },
+  cycles: { title: 'რამდენი ტაქტი სჭირდება ბრძანებას?', code: `void setup() {
+  Serial.begin(9600);
+  pinMode(13, OUTPUT);
+  TCCR1A = 0;
+  TCCR1B = 1;     // ტაიმერი ყოველ ტაქტს ითვლის
+
+  noInterrupts();
+  TCNT1 = 0;
+  digitalWrite(13, HIGH);
+  unsigned int a = TCNT1;
+  TCNT1 = 0;
+  PORTB |= (1 << PB5);
+  unsigned int b = TCNT1;
+  TCNT1 = 0;
+  unsigned int c = TCNT1;  // გაზომვის საკუთარი დრო
+  interrupts();
+
+  Serial.print("digitalWrite: ");
+  Serial.println(a - c);
+  Serial.print("PORTB: ");
+  Serial.println(b - c);
+}
+
+void loop() {
+}
+` },
+  portcount: { title: 'ორობითი მთვლელი ერთი ბრძანებით', view: 'none', lang: 'c', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+int main(void) {
+  uint8_t n = 0;
+  DDRD |= 0b11110000;    // D4–D7 გამოსავალია
+
+  while (1) {
+    PORTD = (PORTD & 0b00001111) | (n << 4);
+    n++;
+    _delay_ms(500);
+  }
 }
 ` },
   bigger: { title: 'რომელი რიცხვია მეტი?', code: `const int LED1 = 3;

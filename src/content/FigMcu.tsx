@@ -115,3 +115,85 @@ export const BufferFig = () => <Figure h={232} label="მიღებული �
     mono(p, `Serial.available() → ${queue.length}`, 320, 30, { align: 'center', size: 19, bold: true, color: queue.length ? ink.green : ink.soft });
     const got = say.filter((_, i) => now >= take(i) + 0.4).join(''); mono(p, `Serial.read()  წაკითხულია: ${got || '–'}`, 320, 202, { align: 'center', size: 17 });
   }} />;
+
+/* ---------- 8. ფეხის შიდა ჩამრთველები და შუქდიოდის დენი ---------- */
+const INNER = 25, LED_U = 2;
+/** წითელი შუქდიოდის დენი მილიამპერებში: 5 V, ფეხის შიდა წინაღობა და გარე რეზისტორი. */
+export const ledMilli = (r: number) => ((5 - LED_U) / (r + INNER)) * 1000;
+const comma = (x: number) => (x < 20 ? x.toFixed(1).replace('.', ',') : String(Math.round(x)));
+export const PinFig = () => <Figure h={344} label="რა ხდება ციფრული ფეხის შიგნით" knobs={[{ key: 'm', label: 'ფეხის მდგომარეობა', min: 0, max: 2, def: 0, options: ['HIGH', 'LOW', 'INPUT'] }, { key: 'r', label: 'რეზისტორი', min: 0, max: 1000, def: 330, step: 10, show: (x) => `${x} Ω` }]}
+  note={(v) => { const I = ledMilli(v.r); return v.m === 1 ? 'ფეხი GND-სთან არის შეერთებული და მასზე 0 V-ია, ამიტომ შუქდიოდში დენი არ გადის.' : v.m === 2 ? 'ორივე ჩამრთველი გამორთულია. ფეხი დენს არ გასცემს, ამიტომ შუქდიოდი ჩამქრალია.' : I > 40 ? `დენი ${comma(I)} mA-ია და დაზიანების ზღვარს, 40 mA-ს აჭარბებს. ასეთი წრედი არ უნდა ჩართო.` : I > 20 ? `დენი ${comma(I)} mA-ია, რაც დასაშვებ 20 mA-ს აჭარბებს. უფრო დიდი წინაღობაა საჭირო.` : `ფეხი 5 V-თან არის შეერთებული. შუქდიოდში ${comma(I)} mA გადის, რაც დასაშვებია.`; }}
+  draw={(p, t, v) => {
+    const high = v.m === 0, low = v.m === 1, I = high ? ledMilli(v.r) : 0, X = 150, Y = 140, live = I > 40 ? ink.plus : I > 20 ? ink.orange : ink.green;
+    p.rect(14, 12, 262, 242, '#eef3f1', ink.grey, 12); p.text('მიკროკონტროლერი', 145, 32, { size: 15, bold: true, color: ink.text });
+    const gate = (y1: number, y2: number, on: boolean) => { const m = (y1 + y2) / 2; p.line(X, y1, X, m - 18, { color: on ? ink.text : ink.grey, w: 3 }); p.line(X, m + 18, X, y2, { color: on ? ink.text : ink.grey, w: 3 }); const k = p.ease(`g${y1}`, on ? 0 : 1, 9); p.line(X, m + 18, X + 24 * k, m - 18 + 5 * k, { color: on ? ink.green : ink.grey, w: 5 }); p.ball(X, m - 18, 4.5, on ? ink.green : ink.grey); p.ball(X, m + 18, 4.5, on ? ink.green : ink.grey); };
+    p.line(X - 26, 56, X + 26, 56, { color: ink.plus, w: 4 }); p.text('5 V', X - 48, 56, { size: 17, bold: true, color: ink.plus }); gate(56, Y, high); gate(Y, 224, low);
+    const ground = (x: number, y: number) => { p.line(x - 16, y, x + 16, y, { color: ink.text, w: 3 }); p.line(x - 10, y + 6, x + 10, y + 6, { color: ink.text, w: 3 }); p.line(x - 4, y + 12, x + 4, y + 12, { color: ink.text, w: 3 }); };
+    ground(X, 224); p.text('GND', X - 44, 228, { size: 15, bold: true }); ['შიდა', 'წინაღობა', '≈ 25 Ω'].forEach((s, i) => p.text(s, 228, 70 + i * 17, { size: 13 }));
+    const wire = { color: high ? ink.text : ink.grey, w: 3 }; p.curve([[X, Y], [340, Y]], wire); p.curve([[430, Y], [530, Y], [530, 160]], wire); p.line(530, 190, 530, 224, wire); ground(530, 224); p.ball(X, Y, 5, ink.text);
+    p.rect(262, Y - 14, 28, 28, '#e3c98a', ink.text, 4); p.text('D3', 300, Y - 26, { size: 16, bold: true, color: ink.text });
+    if (I) p.glow(530, 174, 26 + Math.min(30, I * 1.6), '#ff3b2a', Math.min(0.9, 0.25 + I / 18)); p.shape([[512, 160], [548, 160], [530, 188]], I ? ink.plus : '#d5dcd9'); p.line(512, 189, 548, 189, { color: ink.text, w: 3.5 }); p.text('შუქდიოდი', 592, 175, { size: 14 });
+    if (I) { const path: P2[] = [[X, 56], [X, Y], [530, Y], [530, 224]], s = p.acc('i', Math.min(1.1, 0.1 + I / 90)); for (let k = 0; k < 9; k++) p.ball(...Pen.on(path, (s + k / 9) % 1), 5, ink.orange); }
+    if (v.r) { p.rect(340, Y - 15, 90, 30, '#f3e3d2', ink.text, 5); p.text(`${v.r} Ω`, 385, Y, { size: 16, bold: true, color: ink.text }); } else { p.line(340, Y, 430, Y, wire); p.text('რეზისტორი არ არის', 395, Y + 22, { size: 14, color: ink.plus, bold: true }); }
+    // დენის სკალა: დასაშვები, საშიში და დამაზიანებელი უბანი
+    const x0 = 40, W = 560, at = (i: number) => x0 + (Math.min(i, 60) / 60) * W; p.rect(x0, 306, at(20) - x0, 14, '#cfe6dc', undefined, 4); p.rect(at(20), 306, at(40) - at(20), 14, '#fbe3c0', undefined, 0); p.rect(at(40), 306, at(60) - at(40), 14, '#f6cfcc', undefined, 4);
+    for (const i of [0, 20, 40]) p.text(String(i), at(i), 334, { size: 14 }); p.text('mA', at(60) - 8, 334, { size: 14 }); const a = p.ease('a', at(I), 7); p.shape([[a - 9, 292], [a + 9, 292], [a, 308]], high ? live : ink.grey); p.text(`${I ? comma(I) : 0} mA${I > 60 ? ' ›' : ''}`, Math.min(560, Math.max(58, a)), 277, { size: 17, bold: true, color: high ? live : ink.soft, align: 'center' });
+  }} />;
+
+/* ---------- 9. ერთი ბიტის შეცვლა ნიღბით ---------- */
+const acts: [name: string, code: (n: number) => string, mask: ((n: number) => number) | undefined, op: string, run: (x: number, n: number) => number, about: (n: number, x: number) => string][] = [
+  ['ჩართვა', (n) => `x |= (1 << ${n});`, (n) => 1 << n, '|', (x, n) => x | (1 << n), (n) => `ნიღაბში მხოლოდ ბიტი ${n} არის 1, ამიტომ „ან“ მას რთავს. სადაც ნიღაბში 0-ია, ძველი ბიტი უცვლელი რჩება.`],
+  ['გამორთვა', (n) => `x &= ~(1 << ${n});`, (n) => ~(1 << n) & 255, '&', (x, n) => x & ~(1 << n), (n) => `~ ნიშანი ნიღაბს აბრუნებს და მხოლოდ ბიტი ${n} ხდება 0. „და“ სწორედ ამ ბიტს თიშავს, დანარჩენს კი არ ცვლის.`],
+  ['შებრუნება', (n) => `x ^= (1 << ${n});`, (n) => 1 << n, '^', (x, n) => x ^ (1 << n), (n) => `„გამომრიცხავი-ან“ ბიტს ${n} საპირისპიროთი ცვლის, რადგან ნიღაბში ამ ადგილას 1-ია.`],
+  ['შემოწმება', (n) => `if (x & (1 << ${n}))`, (n) => 1 << n, '&', (x, n) => x & (1 << n), (n, x) => (x & (1 << n) ? `შედეგი ნულისგან განსხვავდება, ამიტომ ბიტი ${n} ჩართულია და პირობა ჭეშმარიტია.` : `შედეგი 0-ია, ამიტომ ბიტი ${n} გამორთულია და პირობა მცდარია.`)],
+  ['წანაცვლება <<', (n) => `x << ${n}`, undefined, '<<', (x, n) => (x << n) & 255, (n, x) => (n === 0 ? 'ნულით წანაცვლება რიცხვს არ ცვლის.' : `ყოველი ბიტი ${n} ადგილით მარცხნივ გადაიწია, მარჯვნივ კი ნულები ჩაიწერა.${(x << n) > 255 ? ' ბაიტის გარეთ გასული ბიტები დაიკარგა.' : ''}`)],
+  ['წანაცვლება >>', (n) => `x >> ${n}`, undefined, '>>', (x, n) => x >> n, (n, x) => (n === 0 ? 'ნულით წანაცვლება რიცხვს არ ცვლის.' : `ყოველი ბიტი ${n} ადგილით მარჯვნივ გადაიწია, მარცხნივ კი ნულები ჩაიწერა.${x & (2 ** n - 1) ? ' მარჯვენა ბოლოს გარეთ გასული ბიტები დაიკარგა.' : ''}`)],
+];
+export const MaskFig = () => <Figure h={266} label="როგორ იცვლება ბაიტში ერთი ბიტი" still knobs={[{ key: 'k', label: 'მოქმედება', min: 0, max: 5, def: 0, options: acts.map((q) => q[0]) }, { key: 'n', label: 'ბიტის ნომერი ან ბიჯი', min: 0, max: 7, def: 3, step: 1 }, { key: 'x', label: 'რიცხვი x', min: 0, max: 255, def: 197, step: 1 }]}
+  note={(v) => acts[v.k][5](v.n, v.x)}
+  draw={(p, _, v) => {
+    const [, code, mask, op, run] = acts[v.k], W = 46, x0 = 206, X = (b: number) => x0 + (7 - b) * W, out = run(v.x, v.n), shift = !mask;
+    mono(p, code(v.n), 320, 24, { size: 20, align: 'center', bold: true, color: ink.green });
+    for (let b = 0; b < 8; b++) p.text(String(b), X(b) + W / 2 - 2, 54, { size: 13.5, color: !shift && b === v.n ? ink.orange : ink.soft, bold: !shift && b === v.n });
+    const row = (y: number, val: number, name: string, tone: string, mark: (b: number) => string | undefined) => { mono(p, name, x0 - 14, y + 20, { size: 17, align: 'right' }); for (let b = 0; b < 8; b++) { const one = (val >> b) & 1, m = mark(b); p.rect(X(b), y, W - 4, 38, one ? tone : '#fff', m ?? tone, 6, m ? 4 : 1.6); mono(p, String(one), X(b) + W / 2 - 2, y + 20, { size: 19, align: 'center', bold: true, color: one ? '#fff' : ink.text }); } };
+    const kept = (b: number) => (op === '<<' ? b + v.n < 8 : b - v.n >= 0);
+    row(68, v.x, 'x', ink.minus, (b) => (shift && !kept(b) && v.n ? ink.plus : undefined));
+    if (shift) for (let b = 0; b < 8; b++) { const to = op === '<<' ? b + v.n : b - v.n; if (kept(b)) p.line(X(b) + W / 2 - 2, 108, X(to) + W / 2 - 2, 190, { color: (v.x >> b) & 1 ? ink.minus : ink.line, w: 2.2 }); else if (v.n) p.line(X(b) + 8, 101, X(b) + W - 12, 73, { color: ink.plus, w: 2.5 }); }
+    else { row(130, mask!(v.n), `${op === '&' && v.k === 1 ? '~' : ''}(1 << ${v.n})`, ink.purple, (b) => (b === v.n ? ink.orange : undefined)); p.rect(x0 + 8 * W + 8, 101, 36, 34, '#f1e8f5', ink.purple, 8, 2); mono(p, op, x0 + 8 * W + 26, 119, { size: 22, align: 'center', bold: true, color: ink.purple }); }
+    row(194, out, 'შედეგი', ink.green, (b) => (!shift && b === v.n ? ink.orange : undefined)); mono(p, `${v.x} → ${out}`, 320, 252, { size: 16, align: 'center', color: ink.soft });
+  }} />;
+
+/* ---------- 10. ბრძანებების შესრულება მიკროკონტროლერში ---------- */
+const asm: [text: string, ticks: number, about: string][] = [
+  ['ldi r25, 0x20', 1, 'ნიღაბი 00100000 რეგისტრში R25 იწერება'], ['in  r24, 0x05', 1, 'PORTB რეგისტრი R24-ში იკითხება'], ['eor r24, r25', 1, 'ALU მეხუთე ბიტს აბრუნებს'], ['out 0x05, r24', 1, 'შედეგი PORTB-ში იწერება და ფეხი იცვლება'], ['…', 0, 'პროგრამა 500 ms ელოდება'],
+];
+export const CoreFig = () => <Figure h={330} label="როგორ სრულდება PORTB ^= (1 << PB5)"
+  note="პროცესორი PORTB-ს პირდაპირ ვერ ცვლის: მნიშვნელობას ჯერ სამუშაო რეგისტრში კითხულობს, იქ ცვლის და შემდეგ უკან წერს."
+  draw={(p, t) => {
+    const n = Math.floor(t / 1.5), f = (t / 1.5) % 1, k = n === 0 ? 0 : ((n - 1) % 4) + 1, outs = n === 0 ? 0 : Math.floor((n - 1) / 4) + (k > 3 || (k === 3 && f > 0.6) ? 1 : 0), pb = outs % 2 ? 0x20 : 0, before = (Math.floor(Math.max(0, n - 1) / 4) % 2) * 0x20;
+    const r25 = n > 0 || f > 0.6 ? 0x20 : 0, r24 = n === 0 ? 0 : k === 1 ? before : k === 2 ? (f > 0.6 ? before ^ 0x20 : before) : before ^ 0x20;
+    p.text(asm[k][2], 320, 20, { size: 16.5, bold: true, color: ink.text });
+    p.rect(12, 44, 200, 210, '#eef3f1', ink.grey, 10); p.text('Flash: პროგრამა', 112, 62, { size: 14.5, bold: true }); asm.forEach(([s], i) => { if (i === k) p.rect(20, 78 + i * 34, 184, 30, '#fff3c4', ink.orange, 6, 2.5); mono(p, s, 32, 94 + i * 34, { size: 16, bold: i === k }); });
+    const cells = (x: number, y: number, v: number, name: string, tone: string, on: boolean) => { mono(p, name, x, y - 12, { size: 14.5, bold: on, color: on ? tone : ink.soft }); for (let b = 0; b < 8; b++) { const one = (v >> b) & 1; p.rect(x + (7 - b) * 17.5, y, 16, 24, one ? tone : '#fff', on ? ink.orange : ink.grey, 3, on ? 2.2 : 1.2); mono(p, String(one), x + (7 - b) * 17.5 + 8, y + 13, { size: 13, align: 'center', color: one ? '#fff' : ink.text }); } };
+    p.rect(232, 44, 176, 210, '#f4f1ea', ink.grey, 10); p.text('პროცესორი', 320, 62, { size: 14.5, bold: true }); cells(250, 96, r24, 'R24', ink.minus, k >= 1 && k <= 3); cells(250, 148, r25, 'R25', ink.purple, k === 0 || k === 2);
+    p.shape([[268, 192], [306, 192], [320, 204], [334, 192], [372, 192], [352, 240], [288, 240]], k === 2 ? '#fff3c4' : '#fff'); p.curve([[268, 192], [306, 192], [320, 204], [334, 192], [372, 192], [352, 240], [288, 240], [268, 192]], { color: k === 2 ? ink.orange : ink.grey, w: k === 2 ? 3 : 1.8 }); p.text('ALU', 320, 224, { size: 15, bold: true, color: ink.text });
+    p.rect(428, 44, 200, 210, '#e9f2ee', ink.grey, 10); p.text('შეტანა-გამოტანა', 528, 62, { size: 14.5, bold: true }); cells(458, 96, pb, 'PORTB, 0x05', ink.green, k === 1 || k === 3);
+    if (pb) p.glow(528, 196, 44, '#ffb52e', 0.85); p.ball(528, 196, 15, pb ? '#ffb52e' : '#d5dcd9'); p.text('L შუქდიოდი, D13', 528, 234, { size: 14 }); p.line(493, 122, 528, 178, { color: pb ? ink.orange : ink.line, w: 2.5 });
+    const move = k === 0 ? [[212, 94], [250, 160]] : k === 1 ? [[456, 110], [394, 110]] : k === 3 ? [[394, 110], [456, 110]] : undefined; if (move) { const [a, b] = move as [P2, P2]; p.arrow(a[0], a[1], b[0], b[1], { color: ink.orange, w: 3 }); p.ball(...Pen.on([a, b], Math.min(1, f * 1.6)), 6, ink.orange); }
+    const spent = Math.min(3, k) + (n < 5 ? 1 : 0); p.text(k === 4 ? 'დონის შეცვლას ყოველ ჯერზე 3 ტაქტი დასჭირდა, ანუ 0,19 µs' : `შესრულდა ${spent} ტაქტი`, 320, 284, { size: 16, color: ink.green, bold: true }); for (let i = 0; i < 4; i++) p.rect(260 + i * 32, 300, 26, 14, i < spent ? ink.green : '#e0ece7', undefined, 3);
+  }} />;
+
+/* ---------- 11. სამი რეგისტრი ერთ ფეხზე ---------- */
+export const PortFig = () => <Figure h={286} label="როგორ მართავს სამი რეგისტრი D3 ფეხს" still knobs={[{ key: 'd', label: 'DDRD, ბიტი 3', min: 0, max: 1, def: 1, options: ['0', '1'] }, { key: 'p', label: 'PORTD, ბიტი 3', min: 0, max: 1, def: 1, options: ['0', '1'] }, { key: 'e', label: 'ღილაკი', min: 0, max: 1, def: 0, options: ['აშვებული', 'დაჭერილი'] }]}
+  note={(v) => (v.d ? (v.e && v.p ? 'ფეხი 5 V-ს გასცემს, ღილაკი კი მას GND-სთან აერთებს. ეს მოკლე ჩართვაა და ფეხს დააზიანებს!' : `ფეხი გამოსავალია. PORTD-ში ${v.p} წერია, ამიტომ ფეხზე ${v.p ? '5 V' : '0 V'}-ია და PIND-შიც იგივე იკითხება.`) : v.p ? `ფეხი შესავალია და შიდა ამწევი რეზისტორი ჩართულია, ამიტომ ${v.e ? 'დაჭერილი ღილაკი ფეხზე 0-ს იძლევა.' : 'აშვებული ღილაკის დროს ფეხზე 1 იკითხება.'}` : v.e ? 'ფეხი შესავალია. ღილაკი მას GND-სთან აერთებს, ამიტომ PIND-ში 0 იკითხება.' : 'ფეხი შესავალია და არაფერთან არ არის შეერთებული, ამიტომ PIND-ში შემთხვევითი მნიშვნელობა იკითხება.')}
+  draw={(p, _, v) => {
+    const float = !v.d && !v.p && !v.e, short = v.d && v.p && v.e, pin = float ? '?' : short ? '!' : v.d ? String(v.p) : v.e ? '0' : '1', W = 29, x0 = 116;
+    ([['DDRD', 'მიმართულება', String(v.d), ink.purple], ['PORTD', 'დონე', String(v.p), ink.green], ['PIND', 'რა იკითხება', pin, ink.minus]] as const).forEach(([n, s, val, tone], i) => { const y = 46 + i * 72; mono(p, n, 14, y + 10, { size: 17, bold: true, color: tone }); p.text(s, 14, y + 31, { size: 12, align: 'left' }); for (let b = 0; b < 8; b++) { const on = b === 3; p.rect(x0 + (7 - b) * W, y, W - 3, 34, on ? (val === '1' ? tone : val === '!' ? '#fdeceb' : '#fff') : '#f1f4f3', on ? ink.orange : ink.line, 4, on ? 3.5 : 1.4); if (on) mono(p, val, x0 + (7 - b) * W + W / 2 - 1, y + 18, { size: 18, align: 'center', bold: true, color: val === '1' ? '#fff' : val === '!' ? ink.plus : ink.text }); if (!i) p.text(String(b), x0 + (7 - b) * W + W / 2 - 1, 32, { size: 12.5, color: on ? ink.orange : ink.soft, bold: on }); } });
+    const X = 430, Y = 140, dead = { color: ink.line, w: 3 }, live = (c: string) => ({ color: c, w: 4 }); p.rect(366, 14, 140, 256, '#eef3f1', ink.grey, 10); p.line(X - 22, 36, X + 22, 36, { color: ink.plus, w: 4 }); p.text('5 V', X - 42, 36, { size: 15, bold: true, color: ink.plus });
+    const up = v.d && v.p, down = v.d && !v.p, pull = !v.d && v.p; p.line(X, 36, X, 60, up ? live(ink.green) : dead); p.line(X, 60, X + (up ? 0 : 18), 96, up ? live(ink.green) : { color: ink.grey, w: 4 }); p.line(X, 98, X, Y, up ? live(ink.green) : dead); p.line(X, Y, X, 180, down ? live(ink.green) : dead); p.line(X, 216, X + (down ? 0 : 18), 182, down ? live(ink.green) : { color: ink.grey, w: 4 }); p.line(X, 216, X, 240, down ? live(ink.green) : dead);
+    const gnd = (x: number, y: number) => { p.line(x - 14, y, x + 14, y, { color: ink.text, w: 3 }); p.line(x - 8, y + 6, x + 8, y + 6, { color: ink.text, w: 3 }); }; gnd(X, 240);
+    p.curve([[X + 22, 36], [480, 36], [480, 62]], pull ? live(ink.orange) : dead); p.rect(471, 62, 18, 44, pull ? '#fff3c4' : '#fff', pull ? ink.orange : ink.line, 3, 2.5); p.curve([[480, 106], [480, Y]], pull ? live(ink.orange) : dead); p.text('35 kΩ', 456, 124, { size: 12, color: pull ? ink.text : ink.grey, bold: pull === 1 });
+    p.line(X, Y, 580, Y, { color: ink.text, w: 3 }); p.ball(X, Y, 4.5, ink.text); p.rect(494, Y - 12, 24, 24, '#e3c98a', ink.text, 4); p.text('D3', 534, Y - 18, { size: 15, bold: true, color: ink.text });
+    p.line(580, Y, 580, 170, { color: ink.text, w: 3 }); p.ball(580, 170, 4, ink.text); p.ball(580, 200, 4, ink.text); p.line(594 - (v.e ? 11 : 0), 170, 594 - (v.e ? 11 : 0), 200, { color: ink.text, w: 4 }); p.line(594 - (v.e ? 11 : 0), 185, 612, 185, { color: ink.text, w: 3 }); p.line(580, 200, 580, 240, { color: ink.text, w: 3 }); gnd(580, 240);
+    if (short) { p.glow(X, 100, 60, '#ff3b2a', 0.55); p.text('მოკლე ჩართვა', 566, 60, { size: 15, bold: true, color: ink.plus }); }
+  }} />;

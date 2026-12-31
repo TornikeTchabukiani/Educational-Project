@@ -140,7 +140,7 @@ export function inspect(p: Project, ground = true): Finding[] {
 
   // წრედის ნაწილი, რომელიც წყარომდე ვერ აღწევს
   if (sources.length) {
-    const near = new Set(sources.flatMap((s) => [plus(s), minus(s)])), left = new Set(v.parts.filter((q) => !polesOf(q)));
+    const near = new Set(sources.flatMap((s) => (s.def === 'nano' ? defOf('nano').pins.map((d) => net(s, d.id)) : [plus(s), minus(s)]))), left = new Set(v.parts.filter((q) => !polesOf(q)));
     ends.forEach(([a, b], i) => { if (meters[i].mode[0] === 'A') { if (near.has(a)) near.add(b); else if (near.has(b)) near.add(a); } });
     for (let go = true; go;) { go = false; for (const q of left) { const n = defOf(q.def).pins.map((d) => net(q, d.id)); if (n.some((x) => near.has(x))) { n.forEach((x) => near.add(x)); left.delete(q); go = true; } } ends.forEach(([a, b], i) => { if (meters[i].mode[0] === 'A' && near.has(a) !== near.has(b)) { near.add(a); near.add(b); go = true; } }); }
     const far = [...left].filter((q) => defOf(q.def).pins.some((d) => touch.get(net(q, d.id))! > 1)); if (far.length) add('warn', `წყაროსთან არ არის დაკავშირებული: ${list(far)}.`, far);

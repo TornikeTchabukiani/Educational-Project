@@ -42,7 +42,7 @@ export const meetsAll = (q: string, text: string) => { const list = cut(text); r
 
 const where = (p?: Place) => (p ? (p.track.name === p.chapter.title ? p.division.name : p.track.name) + ` · ${p.chapter.title}` : '');
 /** სტატია, რომელსაც მზა წრედი ეკუთვნის. სხვა შემთხვევაში წრედის სახელი სტატიის id-ს ემთხვევა. */
-export const owners: Record<string, string> = { runner: 'registers', potseries: 'series', emf: 'sources', twolamps: 'coil', opendrain: 'buffers', display: 'decoders', voting: 'multiplexer', adder2: 'adders', mod6: 'synccount', mono: 'timer555' };
+export const owners: Record<string, string> = { runner: 'registers', potseries: 'series', emf: 'sources', twolamps: 'coil', opendrain: 'buffers', display: 'decoders', voting: 'multiplexer', adder2: 'adders', mod6: 'synccount', mono: 'timer555', crossing: 'digout', portcount: 'avr' };
 export const ownerOf = (circuit: string) => owners[circuit] ?? circuit;
 
 /** კომპონენტის საძიებო ტექსტი: სახელი, მარკა და ჯგუფი. */
