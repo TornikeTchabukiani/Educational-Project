@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { defOf } from '../model/library';
 import type { Analyzer, Lcr, LogicScan, Meter, Project } from '../model/types';
 import { BoardScene } from '../three/scene';
@@ -15,10 +15,12 @@ import { store, type Origin } from './store';
 import { useSimulation } from './useSimulation';
 
 const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტრი', R: 'ომმეტრი', 'V~': 'ვოლტმეტრი, ცვლადი (RMS)', 'A~': 'ამპერმეტრი, ცვლადი (RMS)' };
+/** შუქდიოდის ნიშნის ფერი, როცა დაფა არ ჩანს. */
+const dyes = ['#f0483a', '#f0b400', '#2fae5c', '#3b7de0', '#9fb6c8'];
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
-export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, bare, lit }: { /** დაფის გარეშე წრედის შუქდიოდებიც ჩანს. */ lit?: boolean;  /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიალური კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
+export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, bare, lit, still }: { /** დაფის გარეშე მართვის ელემენტები არ ჩანს. */ still?: boolean;  /** დაფის გარეშე წრედის შუქდიოდებიც ჩანს. */ lit?: boolean;  /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიალური კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
   const [control, setControl] = useState<Record<string, number>>({}), [failed, setFailed] = useState(false), [visible, setVisible] = useState(true), [tuned, setTuned] = useState<Analyzer | Lcr | LogicScan>(), [view, setView] = useState<'angle' | 'top'>('angle');
   const pad = usePad(program, !bare), mcu = pad && initial.parts.find((p) => p.def === 'nano'), lamp = useRef<HTMLElement>(null);
@@ -59,8 +61,8 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   };
   const written = pad && log && <CodePad pad={pad} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamp={bare && !lit ? lamp : undefined} onOpen={bare && !phone ? open : undefined} />;
   // დაფის გარეშე მუშაობისას ღილაკი და სახელური პროგრამის ქვეშ ჩანს
-  const loose = bare ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)) : [];
-  if (bare) return <div className="liveboard">{written}{loose.length + leds.length > 0 && <div className="under"><div className="knobs">{leds.length > 0 && <div className="marks">{leds.map((p) => <span key={p.uuid} className="lampmark"><i ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
+  const loose = bare && !still ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)) : [];
+  if (bare) return <div className="liveboard">{written}{loose.length + leds.length > 0 && <div className="under"><div className="knobs">{leds.length > 0 && <div className="marks">{leds.map((p) => <span key={p.uuid} className="lampmark"><i style={{ '--lamp': dyes[p.params.color] ?? dyes[0] } as CSSProperties} ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
   return (
     <div className="liveboard">
       <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა.</p>}<div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>

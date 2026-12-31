@@ -327,3 +327,32 @@ export const CallFig = () => <Figure h={292} label="რა ხდება ფ�
     (['a', 'b', 'x', 'y'] as const).forEach((n, i) => { const val = q[n], x = 136 + i * 122, inner = i > 1, tone = inner ? ink.minus : ink.green; mono(p, n, x - 8, 246, { size: 17, bold: true, align: 'right', color: val === undefined ? ink.grey : tone }); p.rect(x, 226, 74, 40, val === undefined ? '#f1f4f3' : '#fff', val === undefined ? ink.line : tone, 6, 2.2); if (val !== undefined) mono(p, String(val), x + 37, 247, { size: 18, bold: true, align: 'center' }); });
     if (q.out) p.text(`მონიტორში დაიბეჭდა: ${q.out}`, 143, 178, { size: 14.5, bold: true, color: ink.green });
   }} />;
+
+/* ---------- 19. რიცხვის გამოცნობა შუაზე გაყოფით ---------- */
+/** ყოველი ცდა: შუალედი ცდამდე და დასახელებული რიცხვი. */
+export const guesses = (secret: number, wise: boolean, top = 100) => { const out: [lo: number, hi: number, x: number][] = []; for (let lo = 1, hi = top; ;) { const x = wise ? Math.floor((lo + hi) / 2) : lo; out.push([lo, hi, x]); if (x === secret) return out; if (x < secret) lo = x + 1; else hi = x - 1; } };
+export const GuessFig = () => <Figure h={336} label="რამდენ ცდაში გამოიცნობა რიცხვი" still knobs={[{ key: 's', label: 'ჩაფიქრებული რიცხვი', min: 1, max: 100, def: 67, step: 1 }, { key: 'k', label: 'როგორ ვარჩევთ', min: 0, max: 1, def: 0, options: ['შუაზე გაყოფით', 'რიგრიგობით'] }]}
+  note={(v) => { const n = guesses(v.s, !v.k).length; return v.k ? `რიცხვებს ერთიდან რიგრიგობით ვასახელებთ, ამიტომ ${v.s}-ის გამოცნობას ${n} ცდა სჭირდება. ყოველი ცდა მხოლოდ ერთ რიცხვს გამორიცხავს.` : `ყოველი ცდა დარჩენილი რიცხვების ნახევარს გამორიცხავს, ამიტომ ${v.s} ${n === 1 ? 'პირველივე' : `მე-${n}`} ცდაზე გამოიცნობა. შვიდ ცდაზე მეტი არასდროს გვჭირდება.`; }}
+  draw={(p, _, v) => {
+    const list = guesses(v.s, !v.k), X = (n: number) => 40 + ((n - 0.5) / 100) * 560, show = list.slice(0, 7); p.line(X(v.s), 22, X(v.s), 296, { color: ink.orange, w: 2, dash: [5, 5] }); p.text(String(v.s), X(v.s), 11, { size: 16, bold: true, color: ink.orange });
+    show.forEach(([lo, hi, x], i) => { const y = 28 + i * 38, hit = x === v.s; p.rect(40, y, 560, 26, '#f1f4f3', undefined, 4); p.rect(X(lo) - 2.8, y, X(hi) - X(lo) + 5.6, 26, '#cfe0f3', ink.minus, 4, 1.5); p.text(String(i + 1), 22, y + 14, { size: 15, bold: true }); p.line(X(x), y - 3, X(x), y + 29, { color: hit ? ink.green : ink.text, w: 4 }); const left = X(x) > 540, tight = X(left ? lo : hi), side = Math.abs(tight - X(x)) < 34 ? tight : X(x); p.text(hit ? `${x} ✓` : String(x), side + (left ? -10 : 10), y + 14, { size: 15, bold: true, align: left ? 'right' : 'left', color: hit ? ink.green : ink.text }); });
+    if (list.length > 7) p.text(`და ასე კიდევ ${list.length - 7} ცდა`, 320, 306, { size: 15, bold: true, color: ink.plus }); for (const n of [1, 25, 50, 75, 100]) p.text(String(n), X(n), 326, { size: 13 });
+  }} />;
+
+/* ---------- 20. შუქნიშანი დროის მიხედვით ---------- */
+/** შუქნიშნის მდგომარეობები: 0 მანქანები, 1 ყვითელი, 2 ფეხით მოსიარულეები, 3 ციმციმი. presses: ღილაკზე დაჭერის მომენტები წამებში. */
+export const crossing = (presses: number[], span = 30) => { const out: [from: number, state: number][] = [[0, 0]]; let t = 0, asked = -1; const next = (from: number, to: number) => presses.find((x) => x >= from && x < to);
+  for (;;) { const start = t, press = asked >= 0 ? asked : next(start, span); if (press === undefined) return out; t = Math.max(start + 5, press); if (t >= span) return out; out.push([t, 1], [t + 2, 2], [t + 7, 3], [t + 9, 0]); asked = next(t + 7, t + 9) ?? -1; t += 9; if (t >= span) return out; } };
+const ST = ['მანქანები', 'ყვითელი', 'ფეხით მოსიარულეები', 'ციმციმი'];
+export const CrossFig = () => <Figure h={322} label="როგორ იცვლება შუქნიშნის მდგომარეობა" still knobs={[{ key: 'a', label: 'პირველი დაჭერა', min: 0, max: 12, def: 2, step: 0.5, show: (x) => `${dec(x, 1)} წმ` }, { key: 'b', label: 'მეორე დაჭერა', min: 0, max: 28, def: 13, step: 0.5, show: (x) => `${dec(x, 1)} წმ` }]}
+  note={(v) => { const s = crossing([v.a, v.b].sort((x, y) => x - y)), at = (t: number) => [...s].reverse().find(([f]) => f <= t)![1], k = at(v.b), first = s.find(([, q]) => q === 1); return `${first && first[0] > Math.min(v.a, v.b) ? 'პირველი მოთხოვნა დამახსოვრებულია და 5 წამის შესრულებას ელოდება. ' : ''}მეორე დაჭერის დროს მდგომარეობაა „${ST[k]}“, ${k === 2 ? 'ამიტომ დაჭერა არ გაითვალისწინება: გზა ისედაც თავისუფალია.' : k === 3 ? 'ამიტომ მოთხოვნა ინახება და მანქანებს ჯერ 5 წამი მიეცემათ.' : k === 1 ? 'გადასვლა უკვე დაწყებულია, ამიტომ დაჭერა ახალს არაფერს ცვლის.' : 'ამიტომ მოთხოვნა ინახება და საჭირო დროს შესრულდება.'}`; }}
+  draw={(p, _, v) => {
+    const press = [v.a, v.b].sort((x, y) => x - y), s = crossing(press), X = (t: number) => 118 + (t / 30) * 500, tones = ['#d5ebe0', '#fbeec0', '#d6e3f5', '#ece0f3'], bars = s.map(([f, q], i) => [f, Math.min(30, s[i + 1]?.[0] ?? 30), q] as const);
+    for (const [f, e, q] of bars) if (e > f) { p.rect(X(f), 34, X(e) - X(f) - 1, 222, tones[q], undefined, 0); }
+    [12, 146, 268, 466].forEach((x, q) => { p.rect(x, 8, 16, 16, tones[q], ink.grey, 3, 1.2); p.text(ST[q], x + 23, 17, { size: 14, align: 'left', color: ink.text }); });
+    const row = (y: number, name: string, color: string, on: (q: number) => boolean, blink = false) => { p.text(name, 108, y + 11, { size: 13, align: 'right' }); for (const [f, e, q] of bars) if (e > f && on(q)) p.rect(X(f), y, X(e) - X(f) - 1, 22, color, undefined, 3); if (blink) for (const [f, e, q] of bars) if (q === 3) for (let t = f + 0.25; t < e; t += 0.5) p.rect(X(t), y, X(Math.min(e, t + 0.25)) - X(t), 22, color, undefined, 0); };
+    p.text('მანქანები', 12, 46, { size: 13.5, bold: true, align: 'left', color: ink.text }); row(58, 'წითელი', ink.plus, (q) => q > 1); row(86, 'ყვითელი', '#e0a11b', (q) => q === 1); row(114, 'მწვანე', '#2f9e5b', (q) => q === 0);
+    p.text('ფეხით მოსიარულე', 12, 160, { size: 13.5, bold: true, align: 'left', color: ink.text }); row(174, 'წითელი', ink.plus, (q) => q < 2); row(202, 'მწვანე', '#2f9e5b', (q) => q === 2, true);
+    p.line(X(0), 256, X(30), 256, { color: ink.grey, w: 1.8 }); for (let t = 0; t <= 30; t += 5) { p.line(X(t), 256, X(t), 262, { color: ink.grey, w: 1.8 }); p.text(t === 30 ? '30 წმ' : String(t), Math.min(608, X(t)), 306, { size: 13 }); }
+    p.text('ღილაკი', 108, 278, { size: 13, align: 'right' }); for (const t of press) p.arrow(X(t), 294, X(t), 262, { color: ink.orange, w: 3.5 });
+  }} />;

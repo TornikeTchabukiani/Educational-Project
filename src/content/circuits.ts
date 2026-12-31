@@ -227,6 +227,10 @@ export const circuits = {
   running: make(101, 'მორბენალი შუქდიოდები და სახელური', [...FOUR, ['RV1', 'potentiometer', { 1: 'h4', W: 'h5', 2: 'h6' }, {}, 0.3]], [...FOUR_WIRES, ['j19', 'BP15', RED], ['BP5', 'j6', RED], ['BN3', 'j4', BLACK], flat('i27', 5, ORANGE)]),
   stepled: make(102, 'სამი შუქდიოდი და ღილაკი', [NANO(16), ['SW1', 'button', { 1: 'e3 f3', 2: 'e5 f5' }, { bounce: 0.005 }], ...[13, 10, 7].flatMap((c, i): Row[] => [[`D${3 - i}`, 'led', { A: `e${c}`, K: `e${c - 1}` }, { color: 0 }], [`R${3 - i}`, 'resistor', { 1: `a${c - 1}`, 2: rail('FN', c - 1) }, { resistance: 330 }]])],
     [['a19', 'FN16', BLACK], ['a5', 'FN4', BLACK], flat('a22', 13, GREEN), ['a23', 'a10', YELLOW, '23/-1.45 10/-1.45'], flat('b24', 7, BLUE), flat('c20', 3, WHITE)]),
+  crosswalk: make(103, 'შუქნიშანი ფეხით მოსიარულის ღილაკით', [NANO(16), ['SW1', 'button', { 1: 'e3 f3', 2: 'e5 f5' }, { bounce: 0.005 }],
+    ...([[7, 0], [10, 1], [13, 2]] as const).flatMap(([c, color], i): Row[] => [[`D${i + 1}`, 'led', { A: `e${c}`, K: `e${c - 1}` }, { color }], [`R${i + 1}`, 'resistor', { 1: `a${c - 1}`, 2: rail('FN', c - 1) }, { resistance: 330 }]]),
+    ...([[8, 0], [12, 2]] as const).flatMap(([c, color], i): Row[] => [[`D${i + 4}`, 'led', { A: `g${c}`, K: `g${c - 1}` }, { color }], [`R${i + 4}`, 'resistor', { 1: `j${c - 1}`, 2: rail('BN', c - 5) }, { resistance: 330 }]])],
+    [['a19', 'FN16', BLACK], ['j17', 'BN14', BLACK], ['a5', 'FN4', BLACK], flat('a22', 13, GREEN), ['a23', 'a10', YELLOW, '23/-1.45 10/-1.45'], flat('b24', 7, RED), flat('c20', 3, WHITE), flat('i27', 8, RED), flat('j26', 12, GREEN)]),
 } satisfies Record<string, Project>;
 circuits.buttonscan.instruments.push({ kind: 'logic', uuid: uid(99, 200), channels: ['a3', ...Array(7).fill(undefined)].map((red: string | undefined, i) => ({ id: uid(99, 201 + i), ...(red ? { red, name: 'D2' } : {}) })), black: 'FN6', span: 0.02, trigger: 0, edge: 'down', level: 2.5, base: 10 });
 circuits.pwmrc.instruments.push({ kind: 'scope', uuid: uid(100, 300), view: 'yt', span: 0.01, channels: [{ id: uid(100, 301), source: 'V', red: 'a20', black: 'FN12' }, { id: uid(100, 302), source: 'V', red: 'a9', black: 'FN12' }] });

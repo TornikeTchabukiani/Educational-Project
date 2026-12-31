@@ -841,6 +841,223 @@ void loop() {
   }
 }
 ` },
+  dice: { title: 'ათი შემთხვევითი რიცხვი', code: `void setup() {
+  Serial.begin(9600);
+  // randomSeed(analogRead(A0));
+
+  for (int i = 0; i < 10; i++) {
+    Serial.print(random(1, 7));   // 1-დან 6-მდე
+    Serial.print(" ");
+  }
+  Serial.println();
+}
+
+void loop() {}
+` },
+  menu: { title: 'არჩევანი switch ბრძანებით', code: `void setup() {
+  Serial.begin(9600);
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.println("1: ანთება, 0: ჩაქრობა, t: შეცვლა");
+}
+
+void loop() {
+  if (Serial.available() == 0) return;
+  char c = Serial.read();
+
+  switch (c) {
+    case '1':
+      digitalWrite(LED_BUILTIN, HIGH);
+      break;
+    case '0':
+      digitalWrite(LED_BUILTIN, LOW);
+      break;
+    case 't':
+      digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+      break;
+    case '\\n':                // ხაზის ბოლო
+      break;
+    default:
+      Serial.println("ასეთი ბრძანება არ არის");
+  }
+}
+` },
+  guess: { title: 'გამოიცანი რიცხვი!', code: `const int ZGVARI = 100;    // უდიდესი რიცხვი
+const int CDEBI = 7;       // რამდენი ცდა აქვს მოთამაშეს
+
+int saidumlo;              // ჩაფიქრებული რიცხვი
+int cda;                   // მერამდენე ცდაა
+
+void axali_tamashi() {
+  saidumlo = random(1, ZGVARI + 1);
+  cda = 0;
+  Serial.println("ჩავიფიქრე რიცხვი 1-დან 100-მდე. გაქვს 7 ცდა.");
+}
+
+int pasuxi() {
+  while (Serial.available() == 0) {}               // პასუხს ველოდებით
+  int x = Serial.parseInt();
+  while (Serial.available() > 0) Serial.read();    // ხაზის ბოლო
+  return x;
+}
+
+// აბრუნებს true-ს, თუ თამაში დასრულდა
+bool sheamowme(int x) {
+  cda++;
+  Serial.print(x);
+  if (x == saidumlo) {
+    Serial.print(": გამოიცანი! ცდების რაოდენობა: ");
+    Serial.println(cda);
+    return true;
+  }
+  if (x < saidumlo) Serial.println(": ჩემი რიცხვი მეტია");
+  else Serial.println(": ჩემი რიცხვი ნაკლებია");
+
+  if (cda == CDEBI) {
+    Serial.print("ცდები ამოიწურა. რიცხვი იყო ");
+    Serial.println(saidumlo);
+    return true;
+  }
+  return false;
+}
+
+void setup() {
+  Serial.begin(9600);
+  randomSeed(analogRead(A0));
+  axali_tamashi();
+}
+
+void loop() {
+  if (sheamowme(pasuxi())) axali_tamashi();
+}
+` },
+  lcg: { title: 'საკუთარი შემთხვევითი რიცხვები', code: `unsigned long x = 1;   // საწყისი რიცხვი
+
+long chemi() {
+  x = (unsigned long long)x * 16807 % 2147483647;
+  return x;
+}
+
+void setup() {
+  Serial.begin(9600);
+  for (int i = 0; i < 4; i++) {
+    Serial.print(chemi());
+    Serial.print("  ");
+    Serial.println(random());
+  }
+}
+
+void loop() {}
+` },
+  traffic: { title: 'მარტივი შუქნიშანი', view: 'none', code: `const int WITELI = 6, YVITELI = 5, MWVANE = 4;
+
+void aante(int fexi, int dro) {
+  digitalWrite(fexi, HIGH);
+  delay(dro);
+  digitalWrite(fexi, LOW);
+}
+
+void setup() {
+  pinMode(WITELI, OUTPUT);
+  pinMode(YVITELI, OUTPUT);
+  pinMode(MWVANE, OUTPUT);
+}
+
+void loop() {
+  aante(WITELI, 3000);
+  aante(YVITELI, 1000);
+  aante(MWVANE, 3000);
+  aante(YVITELI, 1000);
+}
+` },
+  crosswalk: { title: 'შუქნიშანი ფეხით მოსიარულის ღილაკით', view: 'none', code: `enum Mdgomareoba { MANQANEBI, YVITELI, QVEITEBI, CIMCIMI };
+
+const int GILAKI = 2;
+const int M_WITELI = 6, M_YVITELI = 5, M_MWVANE = 4;   // მანქანებისთვის
+const int Q_WITELI = A0, Q_MWVANE = A1;                // ფეხით მოსიარულეებისთვის
+
+Mdgomareoba axla;              // ახლანდელი მდგომარეობა
+unsigned long dawyeba = 0;     // როდის დაიწყო ის
+bool motxovna = false;         // დააჭირა თუ არა ვინმემ ღილაკს
+
+void shuqebi(bool mw, bool my, bool mm, bool qw, bool qm) {
+  digitalWrite(M_WITELI, mw);
+  digitalWrite(M_YVITELI, my);
+  digitalWrite(M_MWVANE, mm);
+  digitalWrite(Q_WITELI, qw);
+  digitalWrite(Q_MWVANE, qm);
+}
+
+// ახალ მდგომარეობაში გადასვლა
+void gadadi(Mdgomareoba m) {
+  axla = m;
+  dawyeba = millis();
+  switch (m) {
+    case MANQANEBI: shuqebi(0, 0, 1, 1, 0); break;
+    case YVITELI:   shuqebi(0, 1, 0, 1, 0); break;
+    case QVEITEBI:  shuqebi(1, 0, 0, 0, 1); motxovna = false; break;
+    case CIMCIMI:   break;
+  }
+}
+
+void setup() {
+  pinMode(GILAKI, INPUT_PULLUP);
+  pinMode(M_WITELI, OUTPUT);
+  pinMode(M_YVITELI, OUTPUT);
+  pinMode(M_MWVANE, OUTPUT);
+  pinMode(Q_WITELI, OUTPUT);
+  pinMode(Q_MWVANE, OUTPUT);
+  gadadi(MANQANEBI);
+}
+
+void loop() {
+  unsigned long gavida = millis() - dawyeba;
+  if (digitalRead(GILAKI) == LOW && axla != QVEITEBI) motxovna = true;
+
+  switch (axla) {
+    case MANQANEBI:
+      if (motxovna && gavida >= 5000) gadadi(YVITELI);
+      break;
+    case YVITELI:
+      if (gavida >= 2000) gadadi(QVEITEBI);
+      break;
+    case QVEITEBI:
+      if (gavida >= 5000) gadadi(CIMCIMI);
+      break;
+    case CIMCIMI:
+      digitalWrite(Q_MWVANE, gavida / 250 % 2);
+      if (gavida >= 2000) gadadi(MANQANEBI);
+      break;
+  }
+}
+` },
+  crossc: { title: 'შუქნიშნის ცხრილი სუფთა C ენაზე', view: 'none', lang: 'c', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+typedef struct {
+  uint8_t d, c;       // რა იწერება PORTD და PORTC რეგისტრებში
+  uint16_t ms;        // რამდენ ხანს გრძელდება
+} Nabiji;
+
+const Nabiji GEGMA[] = {
+  {1 << PD4, 1 << PC0, 5000},   // მანქანებს მწვანე, ფეხით მოსიარულეებს წითელი
+  {1 << PD5, 1 << PC0, 2000},   // ყვითელი და წითელი
+  {1 << PD6, 1 << PC1, 5000}    // წითელი და მწვანე
+};
+
+int main(void) {
+  DDRD |= (1 << PD4) | (1 << PD5) | (1 << PD6);
+  DDRC |= (1 << PC0) | (1 << PC1);
+
+  while (1) {
+    for (uint8_t i = 0; i < 3; i++) {
+      PORTD = GEGMA[i].d | (1 << PD2);              // D2-ის ამწევი რეზისტორი
+      PORTC = GEGMA[i].c;
+      for (uint16_t t = 0; t < GEGMA[i].ms; t++) _delay_ms(1);
+      if (i == 0) while (PIND & (1 << PD2)) {}      // ღილაკს ველოდებით
+    }
+  }
+}
+` },
   bits: { title: 'ბიტური ოპერაციების შედეგები', code: `// ბაიტს რვა ბიტად ბეჭდავს
 void bitebi(const char* saxeli, byte x) {
   Serial.print(saxeli);
