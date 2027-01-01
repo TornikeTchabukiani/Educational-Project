@@ -199,7 +199,7 @@ const wireField = (p: Params): Result => {
   return { chart: { series: [{ name: 'მაგნიტური ინდუქცია', x, y: x.map((q) => b(q) * 1e6), color: SIM }], xLabel: 'მანძილი სადენიდან, cm', yLabel: 'B, µT', format: (v) => eng(v / 1e6, 'T'), xFormat: (v) => `${v.toPrecision(3)} cm`, mark: { y: 50, text: 'დედამიწის ველი, დაახლოებით 50 µT' } },
     rows: [['ინდუქცია ამ მანძილზე', eng(b(p.r), 'T')], ['დედამიწის ველთან შედარებით', `${Number(((b(p.r) / 5e-5) * 100).toPrecision(2))}%`]] };
 };
-const FieldAnalysis = () => <Analysis title="ანალიზი: რამდენად ძლიერია სწორი სადენის ველი?" intro="სადენის მაგნიტური ველი დენის პროპორციულია და მანძილის ზრდასთან ერთად სუსტდება. ის დედამიწის ველს შეადარე, რომელიც კომპასის ისარს აბრუნებს." params={[P('i', 'დენი', 'A', 5, 0.001, 1000), { ...P('r', 'მანძილი, cm', '', 2, 0.1, 100) }]} compute={wireField} />;
+const FieldAnalysis = () => <Analysis title="ანალიზი: რამდენად ძლიერია სწორი სადენის ველი?" intro="სადენის მაგნიტური ველი დენის პროპორციულია, ხოლო რაც უფრო შორს ვართ, მით უფრო სუსტია. შეადარე ის დედამიწის ველს, რომელიც კომპასის ისარს აბრუნებს." params={[P('i', 'დენი', 'A', 5, 0.001, 1000), { ...P('r', 'მანძილი, cm', '', 2, 0.1, 100) }]} compute={wireField} />;
 
 const coil = (p: Params): Result => {
   const l = (MU0 * p.mu * p.n ** 2 * Math.PI * (p.d * 0.01) ** 2) / 4 / (p.l * 0.01), tau = l / p.r, h = tau / 200, c = new Circuit(), t = [0], y = [0];
@@ -210,7 +210,7 @@ const coil = (p: Params): Result => {
     rows: [['ინდუქტივობა', eng(l, 'H')], ['დროის მუდმივა τ = L/R', eng(tau, 's')], ['დენი ბოლოს, U/R', eng(p.u / p.r, 'A')], ['შენახული ენერგია', eng((l * (p.u / p.r) ** 2) / 2, 'J')], ['უდიდესი სხვაობა ფორმულასთან', percent(worst(y, f))]] };
 };
 export const cores = [{ value: 1, label: 'ჰაერი' }, { value: 200, label: 'რკინა, დაახლოებით 200' }, { value: 2000, label: 'ფერიტი, დაახლოებით 2000' }];
-const CoilAnalysis = () => <Analysis title="ანალიზი: როგორ იზრდება დენი კოჭაში?" intro="ჯერ კოჭის ზომების მიხედვით ინდუქტივობა გამოითვლება, ხოლო შემდეგ დენის ზრდა ძაბვის მიწოდების მომენტიდან. ფორმულა გრძელი, თანაბრად დახვეული კოჭისთვის არის სამართლიანი." params={[{ ...P('mu', 'გულარი', '', 1, 1, 2000), options: cores }, P('n', 'ხვიათა რიცხვი', '', 500, 1, 1e5), { ...P('l', 'სიგრძე, cm', '', 5, 0.1, 100) }, { ...P('d', 'დიამეტრი, cm', '', 1, 0.05, 50) }, P('u', 'ძაბვა', 'V', 5, 0.1, 100), P('r', 'წინაღობა', 'Ω', 10, 0.01, 1e5)]} compute={coil} />;
+const CoilAnalysis = () => <Analysis title="ანალიზი: როგორ იზრდება დენი კოჭაში?" intro="პროგრამა ჯერ კოჭის ზომებით ინდუქტივობას ითვლის, ხოლო შემდეგ იმას, როგორ იზრდება დენი ძაბვის მიწოდების მომენტიდან. ფორმულა სწორია, თუ კოჭა გრძელია და თანაბრად არის დახვეული." params={[{ ...P('mu', 'გულარი', '', 1, 1, 2000), options: cores }, P('n', 'ხვიათა რიცხვი', '', 500, 1, 1e5), { ...P('l', 'სიგრძე, cm', '', 5, 0.1, 100) }, { ...P('d', 'დიამეტრი, cm', '', 1, 0.05, 50) }, P('u', 'ძაბვა', 'V', 5, 0.1, 100), P('r', 'წინაღობა', 'Ω', 10, 0.01, 1e5)]} compute={coil} />;
 
 const relayCurve = (p: Params): Result => {
   const top = p.v * 1.2, up = steps(0, top, 60), base = vary(circuits.relay, { K1: { voltage: p.v, resistance: p.r } }, { SW1: 1 }), at = (u: number) => vary(base, { V1: { voltage: u, current: 3 } });
@@ -219,7 +219,7 @@ const relayCurve = (p: Params): Result => {
   return { chart: { series: [{ name: 'ძაბვის ზრდისას', x: up, y: on, color: SIM }, { name: 'ძაბვის შემცირებისას', x: up, y: off.map((v) => v * 0.97), color: FORMULA, dashed: true }], xLabel: 'ძაბვა კოჭაზე, V', yLabel: 'კონტაქტი: 1 შეკრულია, 0 გახსნილი', yMax: 1.15, format: (v) => (v > 0.5 ? 'შეკრული' : 'გახსნილი'), xFormat: (v) => eng(v, 'V') },
     rows: [['ირთვება', first === undefined ? '–' : `დაახლოებით ${eng(first, 'V')}-ზე`], ['ითიშება', last === undefined ? '–' : `${eng(last, 'V')}-ზე დაბლა`], ['კოჭის დენი ნომინალურ ძაბვაზე', eng(p.v / p.r, 'A')], ['კოჭის სიმძლავრე', eng(p.v ** 2 / p.r, 'W')]] };
 };
-const RelayAnalysis = () => <Analysis title="ანალიზი: რა ძაბვაზე ირთვება და ითიშება რელე?" intro="ჯერ ძაბვა თანდათან იზრდება, ხოლო შემდეგ მცირდება. რელე ერთ ძაბვაზე ირთვება, ხოლო გაცილებით დაბალზე ითიშება. ამის მიზეზი ის არის, რომ მიზიდული ღუზა გულართან ახლოს მდებარეობს და მის შესაკავებლად სუსტი ველიც საკმარისია." params={[P('v', 'ნომინალური ძაბვა', 'V', 5, 3, 48), P('r', 'კოჭის წინაღობა', 'Ω', 167, 10, 20000)]} compute={relayCurve} />;
+const RelayAnalysis = () => <Analysis title="ანალიზი: რა ძაბვაზე ირთვება და ითიშება რელე?" intro="ჯერ ძაბვა თანდათან იზრდება, ხოლო შემდეგ მცირდება. რელე ერთ ძაბვაზე ირთვება, ხოლო გაცილებით დაბალზე ითიშება. ამის მიზეზი ის არის, რომ მიზიდული ღუზა გულართან ახლოსაა და მის დასაჭერად სუსტი ველიც საკმარისია." params={[P('v', 'ნომინალური ძაბვა', 'V', 5, 3, 48), P('r', 'კოჭის წინაღობა', 'Ω', 167, 10, 20000)]} compute={relayCurve} />;
 
 export const shapes = [{ value: 0, label: 'სინუსოიდური' }, { value: 1, label: 'მართკუთხა' }, { value: 2, label: 'სამკუთხა' }];
 const acWave = (p: Params): Result => {
@@ -228,7 +228,7 @@ const acWave = (p: Params): Result => {
   return { chart: { series: [{ name: 'ძაბვა', x: x.map((t) => t * unit), y, color: SIM }], xLabel: `დრო, ${unit === 1e6 ? 'µs' : unit === 1e3 ? 'ms' : 's'}`, yLabel: 'ძაბვა, V', yMin: -p.a * 1.15, yMax: p.a * 1.15, format: (v) => eng(v, 'V'), xFormat: (v) => eng(v / unit, 's'), mark: { y: rms, text: 'მოქმედი მნიშვნელობა' } },
     rows: [['პერიოდი T = 1/f', eng(T, 's')], ['ამპლიტუდა', eng(p.a, 'V')], ['მოქმედი მნიშვნელობა (RMS)', eng(rms, 'V')], ['საშუალო მნიშვნელობა', '0 V']] };
 };
-const AcAnalysis = () => <Analysis title="ანალიზი: როგორ უკავშირდება ერთმანეთს სიხშირე, პერიოდი და მოქმედი მნიშვნელობა?" intro="სიხშირე შეცვალე და პერიოდს დააკვირდი. ერთნაირი ამპლიტუდის დროს სხვადასხვა ფორმის ძაბვას განსხვავებული მოქმედი მნიშვნელობა აქვს." params={[{ ...P('shape', 'ფორმა', '', 0, 0, 2), options: shapes }, P('f', 'სიხშირე', 'Hz', 50, 0.01, 1e6), P('a', 'ამპლიტუდა', 'V', 5, 0.01, 400)]} compute={acWave} />;
+const AcAnalysis = () => <Analysis title="ანალიზი: როგორ უკავშირდება ერთმანეთს სიხშირე, პერიოდი და მოქმედი მნიშვნელობა?" intro="სიხშირე შეცვალე და პერიოდს დააკვირდი. შემდეგ ფორმა შეცვალე: ამპლიტუდა იგივეა, თუმცა მოქმედი მნიშვნელობა იცვლება." params={[{ ...P('shape', 'ფორმა', '', 0, 0, 2), options: shapes }, P('f', 'სიხშირე', 'Hz', 50, 0.01, 1e6), P('a', 'ამპლიტუდა', 'V', 5, 0.01, 400)]} compute={acWave} />;
 
 const filter = (p: Params): Result => {
   const fc = 1 / (2 * Math.PI * p.r * p.c), n = 25, x = Array.from({ length: n }, (_, i) => fc * 10 ** ((i / (n - 1)) * 4 - 2)), low = p.type === 0;
@@ -266,7 +266,7 @@ const rlcGain = (p: Params): Result => {
   return { chart: { series: [{ name: 'სიმულაცია', x, y: sim.map((v) => v * 100), color: SIM }, { name: 'ფორმულა', x, y: form.map((v) => v * 100), color: FORMULA, dashed: true }], xLog: true, xLabel: 'სიხშირე, Hz', yLabel: 'ძაბვა რეზისტორზე, შესავლის %', yMax: 108, format: (v) => `${v.toFixed(1)}%`, xFormat: (v) => eng(v, 'Hz'), mark: { y: 70.7, text: '70.7%' } },
     rows: [['რეზონანსული სიხშირე', eng(f0, 'Hz')], ['ვარგისიანობა Q', Q.toPrecision(3)], ['გამტარობის ზოლი f₀/Q', eng(f0 / Q, 'Hz')], ['რამდენჯერ აღემატება კონდენსატორის ძაბვა წყაროსას', `×${Q.toPrecision(3)}`]] };
 };
-const RlcAnalysis = () => <Analysis title="ანალიზი: როგორ არის დამოკიდებული რეზონანსი წინაღობაზე?" intro="შეამცირე წინაღობა და დააკვირდი, როგორ ვიწროვდება მრუდი. რეზონანსული სიხშირე ამ დროს არ იცვლება, რადგან მას მხოლოდ ინდუქტივობა და ტევადობა განსაზღვრავს." params={[P('r', 'წინაღობა', 'Ω', 200, 30, 1e4), P('l', 'ინდუქტივობა', 'H', 1, 1e-3, 10), P('c', 'ტევადობა', 'F', 1e-6, 1e-9, 1e-3)]} compute={rlcGain} />;
+const RlcAnalysis = () => <Analysis title="ანალიზი: როგორ არის დამოკიდებული რეზონანსი წინაღობაზე?" intro="შეამცირე წინაღობა და დააკვირდი, როგორ ვიწროვდება მრუდი. რეზონანსული სიხშირე ამ დროს არ იცვლება, რადგან ის მხოლოდ ინდუქტივობასა და ტევადობაზეა დამოკიდებული." params={[P('r', 'წინაღობა', 'Ω', 200, 30, 1e4), P('l', 'ინდუქტივობა', 'H', 1, 1e-3, 10), P('c', 'ტევადობა', 'F', 1e-6, 1e-9, 1e-3)]} compute={rlcGain} />;
 const lcGain = (p: Params): Result => {
   const f0 = 1 / (2 * Math.PI * Math.sqrt(p.l * p.c)), Q = p.r / Math.sqrt(p.l / p.c), x = logs(f0, 1.5, 41), els = [el.l(p.l, 'in', 'out'), el.c(p.c, 'out', '0'), el.r(p.r, 'out', '0')], f = (v: number) => { const u = v / f0; return 1 / Math.hypot(1 - u * u, u / Q); }, sim = x.map((v) => gainAt(els, v, Math.min(14 * p.r * p.c, 60 / f0) + 4 / f0));
   return { chart: { series: [{ name: 'LC ფილტრი, სიმულაცია', x, y: sim.map(dB), color: SIM }, { name: 'RC ფილტრი იმავე ზღვრული სიხშირით', x, y: x.map((v) => -dB(Math.hypot(1, v / f0))), color: FORMULA, dashed: true }], xLog: true, xLabel: 'სიხშირე, Hz', yLabel: 'გამოსავალი, dB', yMin: -65, yMax: Math.max(10, Math.ceil(dB(Q) / 5) * 5 + 5), format: dbText, xFormat: (v) => eng(v, 'Hz'), mark: { y: -3, text: '−3 dB' } },

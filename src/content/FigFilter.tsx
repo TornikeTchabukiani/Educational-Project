@@ -39,12 +39,12 @@ export const LcSwing = fig({
     const bar = (x: number, h: number, c: string, name: string) => { p.rect(x, 70, 44, 150, '#eef2f0', ink.line, 5); if (h > 0.01) p.rect(x, 220 - 150 * h, 44, 150 * h, c, undefined, 5); p.text(name, x + 22, 238, { size: 13.5 }); }; bar(420, q * q, ink.orange, 'ელექტრ.'); bar(495, i * i, ink.purple, 'მაგნიტ.'); bar(570, 1 - e * e, ink.grey, 'სითბო'); p.text('ენერგია', 517, 48, { bold: true, color: ink.text, size: 16 });
     p.line(40, 292, 600, 292, { color: ink.line }); p.curve(Array.from({ length: 141 }, (_, j): P2 => { const u = (j / 140) * per; return [40 + j * 4, 292 - 26 * Math.exp(-k * u) * Math.cos((u / T) * TAU)]; }), { color: ink.orange, w: 2.2 }); p.ball(40 + (s / per) * 560, 292 - 26 * q, 6, ink.text);
   },
-  note: (v) => v.d === 0 ? 'წინაღობის გარეშე ენერგია კონდენსატორსა და კოჭას შორის უსასრულოდ გადადიოდა. ქვედა გრაფიკზე კონდენსატორის ძაბვაა ნაჩვენები.' : 'ლურჯი ისარი დენის მიმართულებას გვიჩვენებს. ყოველი რხევისას ენერგიის ნაწილი წინაღობაზე სითბოდ გარდაიქმნება, ამიტომ რხევა ქრება. რაც მეტია წინაღობა, მით უფრო სწრაფად ქრება.',
+  note: (v) => v.d === 0 ? 'წინაღობა რომ არ იყოს, ენერგია კონდენსატორიდან კოჭაში და უკან უსასრულოდ გადავიდოდა. ქვედა გრაფიკი კონდენსატორის ძაბვაა.' : 'ლურჯი ისარი დენის მიმართულებას გვიჩვენებს. ყოველი რხევისას ენერგიის ნაწილი წინაღობაზე სითბოდ იქცევა, ამიტომ რხევა ქრება. რაც მეტია წინაღობა, მით უფრო სწრაფად ქრება.',
 });
 /** იძულებითი რხევა მიმდევრობით RLC წრედში; სიხშირე რეზონანსულის ნაწილებშია. */
 export const rlcParts = (x: number, r: number) => { const xl = x, xc = 1 / x, z = Math.hypot(r, xl - xc); return { ur: r / z, ul: xl / z, uc: xc / z }; };
 export const RlcArrows = fig({
-  h: 340, label: 'ძაბვები RLC წრედის კომპონენტებზე სხვადასხვა სიხშირის დროს', still: true, knobs: [{ key: 'x', label: 'სიხშირე', min: -0.5, max: 0.5, step: 0.02, def: 0, show: (v) => `${sig(10 ** v, 3)} · f₀` }, { key: 'r', label: 'წინაღობა', min: 0, max: 2, def: 1, options: ['დიდი', 'საშუალო', 'მცირე'] }],
+  h: 340, label: 'ძაბვები RLC წრედის კომპონენტებზე სხვადასხვა სიხშირეზე', still: true, knobs: [{ key: 'x', label: 'სიხშირე', min: -0.5, max: 0.5, step: 0.02, def: 0, show: (v) => `${sig(10 ** v, 3)} · f₀` }, { key: 'r', label: 'წინაღობა', min: 0, max: 2, def: 1, options: ['დიდი', 'საშუალო', 'მცირე'] }],
   draw(p, _t, v) {
     const r = [1, 0.5, 0.25][v.r], q = rlcParts(10 ** v.x, r), K = [90, 60, 34][v.r], x0 = 90, y0 = 170; p.line(50, y0, 300, y0, { color: ink.line }); p.line(x0, 24, x0, 316, { color: ink.line });
     p.arrow(x0, y0, x0 + q.ur * K, y0, { color: ink.green, w: 4 }); p.arrow(x0, y0, x0, y0 - q.ul * K, { color: ink.purple, w: 4 }); p.arrow(x0, y0, x0, y0 + q.uc * K, { color: ink.orange, w: 4 });
@@ -53,7 +53,7 @@ export const RlcArrows = fig({
     const bar = (y: number, u: number, c: string, name: string) => { p.text(name, 330, y - 15, { size: 14.5, align: 'left' }); p.rect(330, y - 4, 230, 16, '#eef2f0', ink.line, 4); p.rect(330, y - 4, Math.max(3, Math.min(230, u * 54)), 16, c, undefined, 4); p.text(`${sig(u, 2)}`, 592, y + 4, { bold: true, color: ink.text, size: 16 }); };
     p.text('ძაბვა წყაროს ძაბვასთან შედარებით', 470, 42, { size: 15, bold: true, color: ink.text }); bar(92, q.ur, ink.green, 'რეზისტორი'); bar(154, q.ul, ink.purple, 'კოჭა'); bar(216, q.uc, ink.orange, 'კონდენსატორი'); p.text(Math.abs(v.x) < 0.011 ? 'რეზონანსი: დენი მაქსიმალურია' : v.x < 0 ? 'კონდენსატორის გავლენა მეტია' : 'კოჭის გავლენა მეტია', 460, 280, { bold: true, color: Math.abs(v.x) < 0.011 ? ink.green : ink.soft, size: 16 });
   },
-  note: 'კოჭისა და კონდენსატორის ძაბვები ყოველ მომენტში საპირისპირო ნიშნისაა, ამიტომ ისინი ერთმანეთს აკლდება. შავი ისარი წყაროს ძაბვაა, რომლის სიგრძე ყოველთვის ერთნაირია. რეზონანსის დროს კოჭისა და კონდენსატორის ძაბვები ერთმანეთს სრულად აბათილებს და წყაროს მთელი ძაბვა რეზისტორზე ეცემა.',
+  note: 'კოჭისა და კონდენსატორის ძაბვები ყოველ მომენტში საპირისპირო ნიშნისაა, ამიტომ ისინი ერთმანეთს აკლდება. შავი ისარი წყაროს ძაბვაა, რომლის სიგრძე ყოველთვის ერთნაირია. რეზონანსის დროს ეს ორი ძაბვა ტოლია და ერთმანეთს სრულად აბათილებს, ამიტომ წყაროს მთელი ძაბვა რეზისტორზეა.',
 });
 /** 10 V მუდმივი ძაბვა 3 V ამპლიტუდის 1 kHz პულსაციით; დატვირთვა 100 Ω, ორივე ფილტრის ზღვარი 100 Hz. */
 export const ripple = (lc: boolean) => (lc ? { dc: 10, ac: 3 / (100 - 1) } : { dc: 5, ac: 3 / 2 / Math.hypot(1, 10) });
