@@ -519,7 +519,7 @@ export function Workshop() {
       <div className={`sheetpane${drawing ? ' active' : ''}`}>
         {pane !== 'board' && <Sheet project={project} tool={tool} setTool={setTool} chosen={chosen} choose={choose} running={running} active={drawing} snap={snap} sim={sim} level={level} onActivate={() => activate('schematic')} onTurn={turn} say={setMessage} setControl={(id, control) => setPart(id, { control }, false)} aimAt={aimSheet} tags={tags} showNets={spice} handle={sheetPane}
           onTrace={(t) => { const p = store.get().project, q = p.spice ?? newSetup(); if (!q.traces.includes(t)) store.edit({ ...p, spice: { ...q, traces: [...q.traces, t].slice(-12) } }, false); }} />}
-        {pane !== 'board' && !project.parts.some((q) => q.sch) && !bounds(project) && tool.k === 'select' && <p className="notice empty">სქემა ცარიელია. კომპონენტი მარცხენა პანელში აირჩიეთ და შემდეგ ფურცელზე დააჭირეთ.</p>}
+        {!running && pane !== 'board' && !project.parts.some((q) => q.sch) && !bounds(project) && tool.k === 'select' && <p className="notice empty">სქემა ცარიელია. კომპონენტი მარცხენა პანელში აირჩიეთ და შემდეგ ფურცელზე დააჭირეთ.</p>}
         {pane === 'both' && <span className="paneno">სქემა{drawing ? ', აქტიური' : ''}</span>}
         {drawing && (status || guide || message) && <p className={`notice ${status || (message && !guide) ? (failure || shorted || snap?.stuck ? 'bad' : 'warnish') : ''}`} role="status">{status || message || guide}</p>}
       </div>
@@ -527,14 +527,14 @@ export function Workshop() {
         <div className="tip" ref={tip} hidden />
         {pane === 'both' && <span className="paneno">დაფა{drawing ? '' : ', აქტიური'}</span>}
         {broken3d && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა. სხვა ბრაუზერი სცადეთ.</p>}
-        {!broken3d && !project.parts.some(onBoard) && !project.jumpers.length && tool.k === 'select' && <p className="notice empty">{project.parts.some((q) => q.sch) ? 'დაფა ცარიელია. სქემის ასაწყობად კომპონენტები მარცხენა პანელში, სიიდან „სქემიდან დაფაზე“, აიღეთ.' : 'დაფა ცარიელია. ჯერ კვების ბლოკი დაამატეთ: მარცხენა პანელში მას დააჭირეთ.'}</p>}
+        {!broken3d && !running && !project.parts.some(onBoard) && !project.jumpers.length && tool.k === 'select' && <p className="notice empty">{project.parts.some((q) => q.sch) ? 'დაფა ცარიელია. სქემის ასაწყობად კომპონენტები მარცხენა პანელში, სიიდან „სქემიდან დაფაზე“, აიღეთ.' : 'დაფა ცარიელია. ჯერ კვების ბლოკი დაამატეთ: მარცხენა პანელში მას დააჭირეთ.'}</p>}
         {!drawing && (status || guide || message) && <p className={`notice ${status || (message && !guide) ? (failure || shorted || snap?.stuck ? 'bad' : 'warnish') : ''}`} role="status">{status || message || guide}</p>}
       </div>
         <button className="edge l" aria-label={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} title={left ? 'კომპონენტების აკეცვა' : 'კომპონენტების გაშლა'} onClick={() => { setLeft(!left); remember('wredebi.left', left ? '0' : '1'); }}>{left ? '‹' : '›'}</button>
         <button className="edge r" aria-label={right ? 'მარჯვენა პანელის აკეცვა' : 'მარჯვენა პანელის გაშლა'} title={right ? 'მარჯვენა პანელის აკეცვა' : 'მარჯვენა პანელის გაშლა'} onClick={() => setRight(!right)}>{right ? '›' : '‹'}</button>
         {docked && part && part.def !== 'nano' && <div className="quick"><b>{part.ref}</b><Control part={part} set={(control) => setPart(part.uuid, { control }, false)} /><button onClick={() => setCoding(false)}>თვისებები</button></div>}
         <div className="float">
-          {origin && <a className="button" href={`#reference/${origin.id}`}>← სტატიაში: {origin.title}</a>}
+          {origin && <a className="button" href={`#reference/${origin.id}`} title={origin.title}>← სტატიაში: {origin.title}</a>}
           {running && <select aria-label="სიმულაციის სიჩქარე" value={speed} onChange={(e) => setSpeed(+e.target.value)}>{speeds.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
           {tool.k === 'wire' && <span className="colors" role="group" aria-label="სადენის ფერი"><button aria-pressed={!color} onClick={() => setColor(undefined)}>ავტო</button>{wireColors.map((c) => <button key={c} aria-label={`ფერი ${c}`} aria-pressed={color === c} style={{ background: c }} onClick={() => setColor(c)} />)}</span>}
         </div>

@@ -182,11 +182,11 @@ const shapes: [name: string, f: (x: number) => number, exact: number, text: stri
 /** ზოლების ფართობების ჯამი; ზოლის სიმაღლე მის მარჯვენა კიდეზე აღებული მნიშვნელობაა. */
 export const strips = (k: number, n: number) => { let s = 0; for (let i = 1; i <= n; i++) s += shapes[k][1]((4 * i) / n) * (4 / n); return s; };
 export const AreaUnder = fig({
-  h: 330, still: true, label: 'გრაფიკის ქვეშ ფართობი ვიწრო ზოლების ჯამის სახით', knobs: [{ key: 'k', label: 'ფუნქცია', min: 0, max: 2, def: 0, options: shapes.map((s) => s[0]) }, { key: 'n', label: 'ზოლების რაოდენობა', min: 2, max: 60, step: 1, def: 6 }],
+  h: 330, still: true, label: 'ფართობი გრაფიკის ქვეშ: ვიწრო ზოლების ჯამი', knobs: [{ key: 'k', label: 'ფუნქცია', min: 0, max: 2, def: 0, options: shapes.map((s) => s[0]) }, { key: 'n', label: 'ზოლების რაოდენობა', min: 2, max: 60, step: 1, def: 6 }],
   draw(p, _t, v) {
     const [, f, exact, text] = shapes[v.k], X = (x: number) => 60 + x * 80, Y = (y: number) => 288 - y * 62, s = strips(v.k, v.n); for (let i = 1; i <= v.n; i++) { const a = (4 * (i - 1)) / v.n, b = (4 * i) / v.n, y = f(b); p.shape([[X(a), Y(0)], [X(a), Y(y)], [X(b), Y(y)], [X(b), Y(0)]], '#f0b46c', 0.65); p.curve([[X(a), Y(0)], [X(a), Y(y)], [X(b), Y(y)], [X(b), Y(0)]], { color: '#b8772e', w: v.n > 30 ? 0.6 : 1.4 }); }
     const l: P2[] = []; for (let x = 0; x <= 4.0001; x += 0.02) l.push([X(x), Y(f(x))]); p.arrow(60, 288, 402, 288, { color: ink.soft, w: 1.8 }); p.arrow(60, 288, 60, 22, { color: ink.soft, w: 1.8 }); p.curve(l, { color: ink.green, w: 4 }); for (let i = 1; i <= 4; i++) { p.text(String(i), X(i), 304, { size: 13 }); p.text(String(i), 48, Y(i), { size: 13 }); }
     p.rect(424, 40, 202, 226, '#fff', ink.line, 8); p.text('ზოლების ჯამი', 525, 70, { size: 14.5 }); p.text(s.toFixed(3), 525, 98, { bold: true, color: '#a35f17', size: 24 }); p.text('ზუსტი ფართობი', 525, 140, { size: 14.5 }); p.text(exact.toFixed(3), 525, 168, { bold: true, color: ink.green, size: 24 }); p.text(text, 525, 194, { size: 13 }); p.text(`ცდომილება ${((Math.abs(s - exact) / exact) * 100).toFixed(1)}%`, 525, 238, { bold: true, color: ink.text, size: 15.5 });
   },
-  note: 'ზოლების რაოდენობა გაზარდე და ცდომილებას დააკვირდი. რაც უფრო ვიწროა ზოლი, მით უფრო ზუსტად მიჰყვება ის მრუდს და ჯამი ნამდვილ ფართობს უახლოვდება.',
+  note: 'ზოლების რაოდენობა გაზარდე და ცდომილებას დააკვირდი. რაც უფრო ვიწროა ზოლები, მით უფრო ზუსტად მიჰყვება მრუდს და მით უფრო ახლოსაა ჯამი ნამდვილ ფართობთან.',
 });

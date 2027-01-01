@@ -52,6 +52,18 @@ function keepByte(cpu: CPU, uart: AVRUSART, waiting: () => boolean, read: () => 
 }
 const portOf = (id: string): [PortName, number] => { if (id === 'TX') return ['D', 1]; if (id === 'RX') return ['D', 0]; const n = +id.slice(1); return id[0] === 'A' ? ['C', n] : n < 8 ? ['D', n] : ['B', n - 8]; };
 
+/** ტაიმერის ის ნაწილი, რომელსაც ბიბლიოთეკა ტიპებში არ აჩვენებს. */
+interface Inside { timerMode: number; divider: number; compA: number; compB: number; nextOcrA: number; nextOcrB: number; updateCompPin(comp: number, pin: 'A' | 'B', bottom?: boolean): void }
+/**
+ * სწრაფ PWM რეჟიმში (timerMode 3) OCR = 0 ფეხს პერიოდში მხოლოდ ერთი ტაქტით რთავს. avr8js ამ დროს ფეხს მუდმივად ჩართულს ტოვებს,
+ * რადგან დამთხვევას პერიოდის დასაწყისამდე ამუშავებს. ამიტომ ნულოვანი დამთხვევა ერთი ტაქტის შემდეგ მეორდება.
+ */
+class Timer extends AVRTimer {
+  constructor(cpu: CPU, config: ConstructorParameters<typeof AVRTimer>[1]) {
+    super(cpu, config); const t = this as unknown as Inside, set = t.updateCompPin.bind(this);
+    t.updateCompPin = (comp, pin, bottom) => { set(comp, pin, bottom); if (bottom && comp > 1 && t[`nextOcr${pin}`] === 0) cpu.addClockEvent(() => { if (t.timerMode === 3 && t[`comp${pin}`] === comp) set(comp, pin); }, Math.max(1, t.divider)); };
+  }
+}
 /** Arduino Nano წრედში: ATmega328P ნამდვილ მანქანურ კოდს ასრულებს, მისი ფეხები კი წრედის წინაღობებია. */
 export class Nano {
   on = false;
@@ -101,7 +113,7 @@ export class Nano {
   private boot(t: number) {
     const cpu = (this.cpu = new CPU(this.flash)); this.base = t; this.slot = SLOT; this.on = true;
     this.ports = { B: new AVRIOPort(cpu, portBConfig), C: new AVRIOPort(cpu, portCConfig), D: new AVRIOPort(cpu, portDConfig) };
-    for (const c of [timer0Config, timer1Config, timer2Config]) new AVRTimer(cpu, c);
+    for (const c of [timer0Config, timer1Config, timer2Config]) new Timer(cpu, c);
     new AVRSPI(cpu, spiConfig, CLOCK); this.twi = new Twi(cpu, () => { this.dirty = true; }, () => Math.max(0, (this.host.circuit.time - this.time) * CLOCK));
     new AVREEPROM(cpu, { readMemory: (a) => this.rom[a % 1024], writeMemory: (a, v) => { this.rom[a % 1024] &= v; this.romAt++; }, eraseMemory: (a) => { this.rom[a % 1024] = 0xff; this.romAt++; } }, { ...eepromConfig, eraseCycles: 27200, writeCycles: 27200 });
     const uart = (this.uart = new AVRUSART(cpu, usart0Config, CLOCK)); this.line = true; this.hearing = false; this.queue = []; let unread = false;

@@ -2049,4 +2049,669 @@ void loop() {
   digitalWrite(LED2, b >= a);  // მეორე მეტია ან ტოლია
 }
 ` },
+  chars: { title: 'ტექსტი მეხსიერებაში', code: `char s[] = "Nano";
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println(strlen(s));    // რამდენი ნიშანია
+  Serial.println(sizeof(s));    // რამდენ ბაიტს იკავებს
+  for (byte i = 0; i < sizeof(s); i++) {
+    Serial.print(i);
+    Serial.print("\\t");
+    Serial.println((int)s[i]);  // ნიშნის კოდი
+  }
+}
+
+void loop() {
+}
+` },
+  strcompare: { title: 'ორი ტექსტის შედარება', code: `char a[] = "on";
+char b[] = "on";
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println(a == b);             // ეს ტექსტებს არ ადარებს
+  Serial.println(strcmp(a, b) == 0);  // ეს ადარებს
+  Serial.println(strcmp("ana", "nino") < 0);
+}
+
+void loop() {
+}
+` },
+  orders: { title: 'შუქდიოდების მართვა სიტყვებით', code: `const int WITELI = 3;
+const int MWVANE = 5;
+
+char text[20];     // მიღებული ხაზი
+byte n = 0;        // რამდენი ნიშანი დაგროვდა
+
+// true, თუ ხაზი ბოლომდე მოვიდა
+bool xazi_movida() {
+  while (Serial.available() > 0) {
+    char c = Serial.read();
+    if (c == '\\n') {
+      text[n] = '\\0';
+      n = 0;
+      return true;
+    }
+    if (n < sizeof(text) - 1) {
+      text[n] = c;
+      n++;
+    }
+  }
+  return false;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(WITELI, OUTPUT);
+  pinMode(MWVANE, OUTPUT);
+}
+
+void loop() {
+  if (!xazi_movida()) return;
+
+  if (strcmp(text, "red on") == 0) digitalWrite(WITELI, HIGH);
+  else if (strcmp(text, "red off") == 0) digitalWrite(WITELI, LOW);
+  else if (strcmp(text, "green on") == 0) digitalWrite(MWVANE, HIGH);
+  else if (strcmp(text, "green off") == 0) digitalWrite(MWVANE, LOW);
+  else {
+    Serial.print("უცნობი ბრძანებაა: ");
+    Serial.println(text);
+  }
+}
+` },
+  fmt: { title: 'ლამაზად დაბეჭდილი დრო და ტემპერატურა', code: `void setup() {
+  Serial.begin(9600);
+  char s[20];
+
+  int saati = 7, wuti = 5, wami = 9;
+  snprintf(s, sizeof(s), "%02d:%02d:%02d", saati, wuti, wami);
+  Serial.println(s);
+
+  char t[8];
+  dtostrf(23.456, 6, 1, t);      // 6 ადგილი, მძიმის შემდეგ 1 ციფრი
+  snprintf(s, sizeof(s), "t =%s C", t);
+  Serial.println(s);
+}
+
+void loop() {
+}
+` },
+  strobj: { title: 'String და მისი ბრძანებები', code: `void setup() {
+  Serial.begin(9600);
+  String s = "pwm=200";
+  int k = s.indexOf('=');                  // რომელ ადგილზეა =
+  String saxeli = s.substring(0, k);       // მის წინ
+  int ricxvi = s.substring(k + 1).toInt(); // მის შემდეგ
+
+  Serial.println(k);
+  Serial.println(saxeli);
+  Serial.println(ricxvi + 1);
+}
+
+void loop() {
+}
+` },
+  georgian: { title: 'რამდენი ბაიტია ქართული ასო?', code: `void setup() {
+  Serial.begin(9600);
+  Serial.println(strlen("gamarjoba"));
+  Serial.println(strlen("გამარჯობა"));
+
+  char a[] = "ა";
+  for (byte i = 0; i < strlen(a); i++) {
+    Serial.println((byte)a[i]);
+  }
+}
+
+void loop() {
+}
+` },
+  setval: { title: 'რიცხვი ბრძანების შიგნით', code: `char text[] = "pwm 120";
+
+void setup() {
+  Serial.begin(9600);
+  if (strncmp(text, "pwm ", 4) == 0) {   // პირველი 4 ნიშანი ემთხვევა?
+    int x = atoi(text + 4);              // რიცხვი მე-4 ნიშნიდან იწყება
+    Serial.println(x);
+    Serial.println(x / 2);
+  }
+}
+
+void loop() {
+}
+` },
+  digits: { title: 'რიცხვიდან ტექსტი ციფრ-ციფრ', code: `// n რიცხვს s მასივში ტექსტად წერს
+void textad(unsigned int n, char s[]) {
+  byte k = 0;
+  do {
+    s[k] = '0' + n % 10;   // ბოლო ციფრი
+    n = n / 10;            // ბოლო ციფრი მოვაშოროთ
+    k++;
+  } while (n > 0);
+  s[k] = '\\0';
+
+  // ციფრები უკუღმა ჩაიწერა, ამიტომ გადავაბრუნოთ
+  for (byte i = 0; i < k / 2; i++) {
+    char c = s[i];
+    s[i] = s[k - 1 - i];
+    s[k - 1 - i] = c;
+  }
+}
+
+void setup() {
+  Serial.begin(9600);
+  char s[6];
+  textad(4096, s);
+  Serial.println(s);
+  Serial.println(strlen(s));
+}
+
+void loop() {
+}
+` },
+  days: { title: 'სტრუქტურების მასივი', code: `struct Dge {
+  char saxeli[10];
+  float t;            // ტემპერატურა
+  int tenianoba;      // ტენიანობა, %
+};
+
+const int N = 3;
+Dge kvira[N] = {
+  {"ორშ", 12.5, 60},
+  {"სამ", 15.0, 45},
+  {"ოთხ", 9.5, 80}
+};
+
+void setup() {
+  Serial.begin(9600);
+  int tbili = 0;
+  for (int i = 1; i < N; i++) {
+    if (kvira[i].t > kvira[tbili].t) tbili = i;
+  }
+  Serial.print("ყველაზე თბილი დღე: ");
+  Serial.println(kvira[tbili].saxeli);
+  Serial.print("ტენიანობა ამ დღეს: ");
+  Serial.println(kvira[tbili].tenianoba);
+}
+
+void loop() {
+}
+` },
+  points: { title: 'სტრუქტურა და ფუნქცია', code: `struct Wertili {
+  int x;
+  int y;
+};
+
+float mandzili(Wertili a, Wertili b) {
+  float dx = b.x - a.x, dy = b.y - a.y;
+  return sqrt(dx * dx + dy * dy);
+}
+
+void gadawie(Wertili &p, int dx) {   // & : თვითონ p იცვლება
+  p.x += dx;
+}
+
+void setup() {
+  Serial.begin(9600);
+  Wertili a = {0, 0}, b = {3, 4};
+  Serial.println(mandzili(a, b));
+  gadawie(b, 2);
+  Serial.println(b.x);
+  Serial.println(mandzili(a, b));
+}
+
+void loop() {
+}
+` },
+  table: { title: 'ცხრილი: დღეები და საათები', code: `const int DGE = 3, GAZOMVA = 4;
+int t[DGE][GAZOMVA] = {
+  {8, 14, 19, 11},
+  {9, 16, 22, 13},
+  {7, 12, 15, 10}
+};
+
+void setup() {
+  Serial.begin(9600);
+  for (int i = 0; i < DGE; i++) {        // სტრიქონები
+    int jami = 0;
+    for (int j = 0; j < GAZOMVA; j++) {   // სვეტები
+      Serial.print(t[i][j]);
+      Serial.print("\\t");
+      jami += t[i][j];
+    }
+    Serial.print("| ");
+    Serial.println(jami / 4.0);           // დღის საშუალო
+  }
+}
+
+void loop() {
+}
+` },
+  heart: { title: 'სურათი რიცხვებით', code: `const byte GULI[6][7] = {
+  {0, 1, 1, 0, 1, 1, 0},
+  {1, 1, 1, 1, 1, 1, 1},
+  {1, 1, 1, 1, 1, 1, 1},
+  {0, 1, 1, 1, 1, 1, 0},
+  {0, 0, 1, 1, 1, 0, 0},
+  {0, 0, 0, 1, 0, 0, 0}
+};
+
+void setup() {
+  Serial.begin(9600);
+  for (int i = 0; i < 6; i++) {
+    for (int j = 0; j < 7; j++) {
+      if (GULI[i][j] == 1) Serial.print("##");
+      else Serial.print("..");
+    }
+    Serial.println();
+  }
+}
+
+void loop() {
+}
+` },
+  packed: { title: 'იგივე სურათი ბიტებით', code: `const byte GULI[6] = {
+  0b0110110,
+  0b1111111,
+  0b1111111,
+  0b0111110,
+  0b0011100,
+  0b0001000
+};
+
+void setup() {
+  Serial.begin(9600);
+  for (int i = 0; i < 6; i++) {
+    for (int j = 6; j >= 0; j--) {
+      if (bitRead(GULI[i], j) == 1) Serial.print("##");
+      else Serial.print("..");
+    }
+    Serial.println();
+  }
+  Serial.print("ბაიტი: ");
+  Serial.println(sizeof(GULI));
+}
+
+void loop() {
+}
+` },
+  lightshow: { title: 'განათება კადრებით', view: 'none', code: `const int LEDS[4] = {7, 6, 5, 4};   // მარცხნიდან მარჯვნივ
+
+struct Kadri {
+  byte led[4];        // რომელი შუქდიოდი ანთია
+  int dro;            // რამდენ ხანს, ms
+};
+
+const Kadri FILMI[] = {
+  {{1, 0, 0, 1}, 300},
+  {{0, 1, 1, 0}, 300},
+  {{1, 0, 0, 1}, 300},
+  {{0, 1, 1, 0}, 300},
+  {{1, 1, 1, 1}, 800},
+  {{0, 0, 0, 0}, 400}
+};
+const int N = sizeof(FILMI) / sizeof(FILMI[0]);
+
+void aante(const Kadri &k) {
+  for (int i = 0; i < 4; i++) digitalWrite(LEDS[i], k.led[i]);
+}
+
+void setup() {
+  for (int i = 0; i < 4; i++) pinMode(LEDS[i], OUTPUT);
+}
+
+void loop() {
+  for (int i = 0; i < N; i++) {
+    aante(FILMI[i]);
+    // სახელური სიჩქარეს 0.25-დან 4-მდე ცვლის
+    float ramdenjer = 0.25 + analogRead(A0) * 3.75 / 1023;
+    delay(FILMI[i].dro / ramdenjer);
+  }
+}
+` },
+  counters2: { title: 'ერთი კლასი, ორი object (ობიექტი)', code: `class Mtvleli {
+  private:
+    int n = 0;
+
+  public:
+    void daamate() { n++; }
+    void gaanule() { n = 0; }
+    int ricxvi() { return n; }
+};
+
+Mtvleli manqana, avtobusi;
+
+void setup() {
+  Serial.begin(9600);
+  manqana.daamate();
+  manqana.daamate();
+  avtobusi.daamate();
+  Serial.println(manqana.ricxvi());
+  Serial.println(avtobusi.ricxvi());
+
+  manqana.gaanule();
+  Serial.println(manqana.ricxvi());
+  Serial.println(avtobusi.ricxvi());
+}
+
+void loop() {
+}
+` },
+  blinkers: { title: 'სამი შუქდიოდი, სამი რიტმი', view: 'none', code: `class Mocimcime {
+  private:
+    byte pexi;
+    unsigned int pauza;
+    unsigned long bolo = 0;
+
+  public:
+    Mocimcime(byte p, unsigned int t) {   // constructor (კონსტრუქტორი)
+      pexi = p;
+      pauza = t;
+    }
+    void daiwye() {
+      pinMode(pexi, OUTPUT);
+    }
+    void sheamowme() {
+      if (millis() - bolo >= pauza) {
+        bolo += pauza;
+        digitalWrite(pexi, !digitalRead(pexi));
+      }
+    }
+};
+
+Mocimcime a(6, 200);
+Mocimcime b(5, 330);
+Mocimcime c(4, 500);
+
+void setup() {
+  a.daiwye();
+  b.daiwye();
+  c.daiwye();
+}
+
+void loop() {
+  a.sheamowme();
+  b.sheamowme();
+  c.sheamowme();
+}
+` },
+  twoclass: { title: 'ღილაკი და შუქდიოდები კლასებით', view: 'none', code: `class Gilaki {
+  private:
+    byte pexi;
+    int wina = HIGH, mdgomareoba = HIGH;
+    unsigned long bolo = 0;
+
+  public:
+    Gilaki(byte p) { pexi = p; }
+    void daiwye() { pinMode(pexi, INPUT_PULLUP); }
+
+    // true მხოლოდ დაჭერის მომენტში
+    bool daachires() {
+      int axla = digitalRead(pexi);
+      if (axla != wina) {
+        wina = axla;
+        bolo = millis();
+      }
+      if (millis() - bolo >= 20 && axla != mdgomareoba) {
+        mdgomareoba = axla;
+        return mdgomareoba == LOW;
+      }
+      return false;
+    }
+};
+
+class Shuqi {
+  private:
+    byte pexi;
+    bool antia = false;
+
+  public:
+    Shuqi(byte p) { pexi = p; }
+    void daiwye() { pinMode(pexi, OUTPUT); }
+    void chartva(bool x) { antia = x; digitalWrite(pexi, x); }
+    void gadartva() { chartva(!antia); }
+    bool anteba() { return antia; }
+};
+
+Gilaki gilaki(2);
+Shuqi erti(4), ori(5), otxi(6);   // მარჯვნიდან მარცხნივ
+
+void setup() {
+  gilaki.daiwye();
+  erti.daiwye();
+  ori.daiwye();
+  otxi.daiwye();
+}
+
+void loop() {
+  if (gilaki.daachires()) {      // ერთი დაჭერა: რიცხვს ერთი ემატება
+    erti.gadartva();
+    if (!erti.anteba()) {
+      ori.gadartva();
+      if (!ori.anteba()) otxi.gadartva();
+    }
+  }
+}
+` },
+  typo: { title: 'პროგრამა, რომელიც არ ითარგმნება', broken: true, code: `int sichqare = 200;
+
+void setup() {
+  pinMode(13, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(13, HIGH);
+  delay(sicqare);
+  digitalWrite(13, low);
+  delay(sicqare);
+}
+` },
+  badavg: { title: 'ორმოცდაათი გაზომვის საშუალო', code: `int gazomva() {
+  return 1000;          // ჯერ ყოველთვის 1000
+}
+
+void setup() {
+  Serial.begin(9600);
+  int jami = 0;
+  for (int i = 1; i <= 50; i++) {
+    jami += gazomva();
+    // Serial.print(i); Serial.print("\\t"); Serial.println(jami);
+  }
+  Serial.print("საშუალო: ");
+  Serial.println(jami / 50);
+}
+
+void loop() {
+}
+` },
+  wrappwm: { title: 'რატომ ქრება შუქდიოდი?', code: `const int LED = 3;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int n = analogRead(A0);
+  analogWrite(LED, n);
+  Serial.println(n);
+  delay(200);
+}
+` },
+  dbg: { title: 'საცდელი ბეჭდვის გამორთვა', code: `#define CDA 1        // 1: ვბეჭდავთ, 0: არა
+
+#if CDA
+  #define ANAXE(x) Serial.print(#x " = "); Serial.println(x)
+#else
+  #define ANAXE(x)
+#endif
+
+void setup() {
+  Serial.begin(9600);
+  int a = 7, b = 5;
+  int c = a * b - 3;
+  ANAXE(a);
+  ANAXE(b);
+  ANAXE(c);
+  Serial.println("დასასრული");
+}
+
+void loop() {
+}
+` },
+  printcost: { title: 'რა დრო სჭირდება ბეჭდვას?', code: `void setup() {
+  Serial.begin(9600);
+  unsigned long t1 = micros();
+  Serial.print("mokle");
+  unsigned long t2 = micros();
+  for (int i = 0; i < 100; i++) Serial.print("*");
+  unsigned long t3 = micros();
+
+  Serial.println();
+  Serial.println(t2 - t1);     // 5 ნიშანი
+  Serial.println(t3 - t2);     // კიდევ 100 ნიშანი
+}
+
+void loop() {
+}
+` },
+  address: { title: 'მისამართი და pointer (მიმთითებელი)', code: `int x = 5;
+
+void setup() {
+  Serial.begin(9600);
+  int *p = &x;                     // p-ში x-ის მისამართია
+  Serial.println((unsigned int)p); // მისამართი
+  Serial.println(*p);              // რა წერია იქ
+  *p = 8;                          // იმავე ადგილას ვწერთ
+  Serial.println(x);
+}
+
+void loop() {
+}
+` },
+  swap: { title: 'ორი ცვლადის გაცვლა', code: `void gacvale(int *a, int *b) {
+  int t = *a;
+  *a = *b;
+  *b = t;
+}
+
+void setup() {
+  Serial.begin(9600);
+  int x = 3, y = 7;
+  gacvale(&x, &y);
+  Serial.println(x);
+  Serial.println(y);
+}
+
+void loop() {
+}
+` },
+  ramtext: { title: 'ტექსტი SRAM-ში', code: `void setup() {
+  Serial.begin(9600);
+  Serial.println("Me var Arduino Nano da gazomvas viwyeb.");
+  Serial.println("Sensori A0 pexze unda iyos miertebuli.");
+  Serial.println("Shedegs yovel wamshi davbechdav.");
+}
+
+void loop() {
+}
+` },
+  flashtext: { title: 'იგივე ტექსტი Flash-ში', code: `void setup() {
+  Serial.begin(9600);
+  Serial.println(F("Me var Arduino Nano da gazomvas viwyeb."));
+  Serial.println(F("Sensori A0 pexze unda iyos miertebuli."));
+  Serial.println(F("Shedegs yovel wamshi davbechdav."));
+}
+
+void loop() {
+}
+` },
+  freeram: { title: 'რამდენი ბაიტია თავისუფალი?', code: `extern int __heap_start, *__brkval;
+
+// მანძილი stack-ის ბოლოსა და heap-ის ბოლოს შორის
+int tavisupali() {
+  int v;
+  int *heap = __brkval ? __brkval : &__heap_start;
+  return (int)&v - (int)heap;
+}
+
+void sigrme(int n) {        // თავის თავს იძახებს
+  char texti[50];            // ეს მასივი stack-შია
+  snprintf(texti, sizeof(texti), "%d\\t%d", n, tavisupali());
+  Serial.println(texti);
+  if (n < 5) sigrme(n + 1);
+}
+
+void setup() {
+  Serial.begin(9600);
+  sigrme(1);
+  Serial.print("ბოლოს\\t");
+  Serial.println(tavisupali());
+}
+
+void loop() {
+}
+` },
+  sintable: { title: 'სუნთქვის ეფექტი ცხრილით', view: 'none', code: `const int LED = 3;
+
+// 32 წერტილი: 127.5 · (1 - cos(2πi/32))
+const byte TALGA[32] PROGMEM = {
+  0, 2, 10, 21, 37, 57, 79, 103, 128, 152, 176, 198, 218, 234, 245, 253,
+  255, 253, 245, 234, 218, 198, 176, 152, 128, 103, 79, 57, 37, 21, 10, 2
+};
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  for (int i = 0; i < 32; i++) {
+    byte x = pgm_read_byte(&TALGA[i]);   // Flash-იდან ვკითხულობთ
+    analogWrite(LED, x);
+    delay(60);
+  }
+}
+` },
+  fragment: { title: 'String და თავისუფალი მეხსიერება', code: `extern int __heap_start, *__brkval;
+int tavisupali() {
+  int v;
+  return (int)&v - (int)(__brkval ? __brkval : &__heap_start);
+}
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println(tavisupali());
+
+  String grdzeli = "";
+  for (int i = 0; i < 200; i++) grdzeli += '*';
+  String mokle = "ok";                 // grdzeli-ის შემდეგ დადგა
+  Serial.println(tavisupali());
+
+  grdzeli = String();                  // 200 ნიშანი აღარ გვჭირდება
+  Serial.println(tavisupali());
+}
+
+void loop() {
+}
+` },
+  sintablec: { title: 'ცხრილი Flash-ში, სუფთა C', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <avr/pgmspace.h>
+#include <util/delay.h>
+
+const uint8_t TALGA[16] PROGMEM = {
+  0, 10, 37, 79, 128, 176, 218, 245, 255, 245, 218, 176, 128, 79, 37, 10
+};
+
+int main(void) {
+  DDRD |= (1 << DDD3);
+  TCCR2A = (1 << COM2B1) | (1 << WGM20);
+  TCCR2B = (1 << CS22);
+  while (1) {
+    for (uint8_t i = 0; i < 16; i++) {
+      OCR2B = pgm_read_byte(TALGA + i);
+      _delay_ms(120);
+    }
+  }
+}
+` },
 };

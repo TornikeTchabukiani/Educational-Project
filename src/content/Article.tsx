@@ -52,7 +52,7 @@ export function Article({ entry: e }: { entry: Entry }) {
       {e.myths && <><h2>ხშირი შეცდომები</h2>{e.myths.map(([w, r]) => <div className="myth" key={w}><p className="no">✗ „{w}“</p><p>✓ {r}</p></div>)}</>}
       {e.change && <><h2>სცადე შენ თვითონ</h2><p>{e.change}</p></>}
       <p className="remember"><b>დავიმახსოვროთ!</b> {e.remember}</p>
-      <h2>შეამოწმე შენი ცოდნა</h2><p>კითხვები მარტივიდან რთულისკენ არის დალაგებული. პასუხის გაცემა ჯერ თავად სცადე და ამოხსნა მხოლოდ ამის შემდეგ გახსენი.</p>
+      <h2>შეამოწმე შენი ცოდნა</h2><p>კითხვები მარტივიდან რთულისკენ არის დალაგებული. ჯერ შენ თვითონ უპასუხე და ამოხსნა მხოლოდ ამის შემდეგ გახსენი.</p>
       <ol className="quiz">{e.quiz.map(([q, h, a], i) => <li key={i}><div className="ask"><span className="rank">{i + 1}. {ranks[Math.min(i, 4)]}</span>{q}</div>{h && <details><summary>მინიშნება</summary><div>{h}</div></details>}<details><summary>ამოხსნა</summary><div>{a}</div></details></li>)}</ol>
       {e.more && <footer>{e.more}</footer>}
     </article>

@@ -3,7 +3,7 @@ import { Figure, ink, Pen } from '../ui/Figure';
 type P2 = [number, number];
 const MONO = '"Cascadia Mono", Consolas, "DejaVu Sans Mono", "Noto Sans Georgian Variable", monospace';
 /** კოდის ტექსტი თანაბარი სიგანის ასოებით. */
-const mono = (p: Pen, t: string, x: number, y: number, { size = 16, color = ink.text, align = 'left' as CanvasTextAlign, bold = false } = {}) => { const c = p.c; c.globalAlpha = 1; c.fillStyle = color; c.font = `${bold ? 700 : 400} ${size}px ${MONO}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y); };
+export const mono = (p: Pen, t: string, x: number, y: number, { size = 16, color = ink.text, align = 'left' as CanvasTextAlign, bold = false } = {}) => { const c = p.c; c.globalAlpha = 1; c.fillStyle = color; c.font = `${bold ? 700 : 400} ${size}px ${MONO}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y); };
 
 /* ---------- 1. რა დევს მიკროკონტროლერის შიგნით ---------- */
 const inside: [name: string, sub: string, box: [number, number, number, number], note: string][] = [
