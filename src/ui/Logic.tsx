@@ -8,7 +8,7 @@ import { leadColors } from '../three/pod';
 import { spans } from './store';
 import type { Snapshot } from './useSimulation';
 
-const levels: [number, string][] = [[0.9, '0.9 V (კვება 1.8 V)'], [1.4, '1.4 V (კვება 3.3 V)'], [2.5, '2.5 V (კვება 5 V)']];
+const levels: [number, string][] = [[0.9, '0,9 V (კვება 1,8 V)'], [1.4, '1,4 V (კვება 3,3 V)'], [2.5, '2,5 V (კვება 5 V)']];
 /** მუქ ეკრანზე ზოგი სადენის ფერი უფრო ღიად იხატება, რომ ხაზი კარგად ჩანდეს. */
 const inks = ['#ffffff', '#d09a62', '#ff6b62', '#ff9a52', '#ffd34d', '#5fe08f', '#6fb0ff', '#c58be6'];
 const TOP = 20, ROW = 36, LABEL = 92;

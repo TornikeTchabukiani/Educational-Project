@@ -21,7 +21,7 @@ const ORDER = 'სტატიები თანმიმდევრობი�
 export const divisions: Division[] = [
   { id: 'physics', name: 'ფიზიკა', lead: ORDER, tracks: [
     { id: 'electromagnetism', name: 'ელექტრობა და მაგნეტიზმი', about: 'მუხტი, ველი, დენი, მაგნეტიზმი, ელექტრომაგნიტური ტალღა და ნახევარგამტარის ფიზიკა.', example: 'რეზონანსი', chapters: [
-      ch('მუხტი, ველი და პოტენციალი', 'რა ძალით მოქმედებს მუხტები ერთმანეთზე, როგორ აღიწერება ეს ველითა და პოტენციალით და რატომ ატარებს დენს ერთი ნივთიერება, მეორე კი არა.', 'charge coulomb field gauss work potential points levels materials'),
+      ch('მუხტი, ველი და პოტენციალი', 'რა ძალით მოქმედებს მუხტები ერთმანეთზე, როგორ აღიწერება ეს ველითა და პოტენციალით და რატომ ატარებს დენს ერთი ნივთიერება, ხოლო მეორე არა.', 'charge coulomb field gauss work potential points levels materials'),
       ch('მუდმივი დენი', 'ძაბვა, დენი და წინაღობა, ომისა და კირხჰოფის კანონები, ენერგიის წყაროები და უსაფრთხოება.', 'voltage current resistance ohm power lamp rheostat series parallel divider sources kirchhoff idealsource safety'),
       ch('კონდენსატორი', 'მუხტისა და ენერგიის შენახვა ელექტრულ ველში, დიელექტრიკი და პირველი წრედი, სადაც დროს მნიშვნელობა აქვს.', 'capacitor dielectric rc capjoin capenergy machines'),
       ch('მაგნიტური ველი', 'მაგნიტი, დენის ველი და ძალა, რომლითაც ეს ველი დენსა და მოძრავ მუხტზე მოქმედებს.', 'magnet fieldcurrent biot earthfield ampere ferro force lorentz'),
@@ -42,7 +42,7 @@ export const divisions: Division[] = [
     ] },
     { id: 'digital', name: 'ციფრული ელექტრონიკა', about: 'ლოგიკური ელემენტი, ტრიგერი, მთვლელი, ტაიმერი და პროცესორი.', example: 'ტრიგერი', chapters: [
       ch('ლოგიკა', 'რატომ ჰყოფნის წრედს ორი მნიშვნელობა, როგორ იწერება მათით რიცხვი და ასო, და როგორ მივიდეთ პირობიდან ჭეშმარიტების ცხრილამდე, ფორმულამდე და მოქმედ წრედამდე. თავის ბოლოს წრედი ციფრს დაწერს, სიგნალს აირჩევს და რიცხვებს შეკრებს.', 'microchip digsignal binary codes gates families boolean karnaugh buffers decoders multiplexer adders'),
-      ch('მეხსიერება, თვლა და დრო', 'ლაჩი, ტრიგერი, რეგისტრი, მთვლელი და მდგომარეობების მანქანა. შემდეგ დროის გაზომვა, რიცხვის ძაბვად და ძაბვის რიცხვად გარდაქმნა, თავის ბოლოს კი მეხსიერება და პროცესორი, რომელიც პროგრამას ასრულებს.', 'latch flipflop registers counters synccount fsm multivibrator timer555 dac adc processor'),
+      ch('მეხსიერება, თვლა და დრო', 'ლაჩი, ტრიგერი, რეგისტრი, მთვლელი და მდგომარეობების მანქანა. შემდეგ დროის გაზომვა, რიცხვის ძაბვად და ძაბვის რიცხვად გარდაქმნა, ხოლო თავის ბოლოს მეხსიერება და პროცესორი, რომელიც პროგრამას ასრულებს.', 'latch flipflop registers counters synccount fsm multivibrator timer555 dac adc processor'),
     ] },
     { id: 'microcontrollers', name: 'მიკროკონტროლერები', about: 'Arduino Nano და პროგრამირება: პირველი პროგრამიდან ფეხების მართვამდე.', example: 'ციკლი', chapters: [
       ch('პირველი ნაბიჯები', 'რა არის მიკროკონტროლერი, როგორ იწერება პროგრამა, სად ინახება რიცხვი, როგორ არჩევს პროგრამა შესასრულებელ ბრძანებას და როგორ იღებს დაფა მონაცემებს კომპიუტერიდან. ყოველ პროგრამას სტატიაშივე გაუშვებ და შეცვლი.', 'mcu sketch variables conditions loops commands'),
@@ -90,8 +90,8 @@ const route = (id: string, name: string, about: string, ids: string): Route => (
 export const routes: Route[] = [
   route('to-transistor', 'მუხტიდან პირველ ტრანზისტორამდე', 'თუ ელექტრობის შესწავლას ახლა იწყებ, ამ გზას გაჰყევი, რომელიც ტრანზისტორამდე მოკლედ მიგიყვანს. თუ რომელიმე ცნება უცნობი აღმოჩნდა, სტატიაში მის ბმულს დააჭირე.', 'charge field potential materials voltage current resistance ohm power semi doping diode led transistor'),
   route('to-circuit', 'პირველი წრედი სახელოსნოში', 'ამ გზის ბოლოს შუქდიოდს თავად აანთებ, რეზისტორს სწორად შეარჩევ და ძაბვასა და დენს მულტიმეტრით გაზომავ.', 'voltage current resistance ohm workshop breadboard psu multimeter led'),
-  route('to-transformer', 'მაგნიტიდან ტრანსფორმატორამდე', 'ეს გზა გიჩვენებს, როგორ ქმნის დენი მაგნიტურ ველს, მაგნიტური ველი კი დენს.', 'magnet fieldcurrent force induction coil relay ac transformer'),
-  route('to-resonance', 'ცვლადი დენიდან რეზონანსამდე', 'რეზონანსი ფიზიკაშია, ფილტრები კი ელექტრონიკაში. ამ გზაზე სტატიები ისეა დალაგებული, რომ ყოველი შემდეგი წინას ეყრდნობა.', 'ac filter microphone decibel rl rlc acpower'),
+  route('to-transformer', 'მაგნიტიდან ტრანსფორმატორამდე', 'ეს გზა გიჩვენებს, როგორ ქმნის დენი მაგნიტურ ველს, ხოლო მაგნიტური ველი დენს.', 'magnet fieldcurrent force induction coil relay ac transformer'),
+  route('to-resonance', 'ცვლადი დენიდან რეზონანსამდე', 'რეზონანსი ფიზიკაშია, ხოლო ფილტრები ელექტრონიკაში. ამ გზაზე სტატიები ისეა დალაგებული, რომ ყოველი შემდეგი წინას ეყრდნობა.', 'ac filter microphone decibel rl rlc acpower'),
   route('to-program', 'პირველი პროგრამა', 'თუ პროგრამა არასდროს დაგიწერია, აქედან დაიწყე. ამ გზის ბოლოს დაფა შენს ბრძანებებს შეასრულებს.', 'mcu sketch variables conditions loops commands'),
   route('to-counter', 'ბიტიდან მთვლელამდე', 'გზა, რომელზეც ორი მდგომარეობიდან ისეთ წრედამდე მიხვალ, რომელიც თვლის. დაწყებამდე ტრანზისტორის სტატია წაიკითხე.', 'microchip digsignal binary gates decoders latch flipflop counters'),
 ];

@@ -7,7 +7,7 @@ const bin = (n: number, k = 4) => n.toString(2).padStart(k, '0');
 export function DacLab() {
   const [n, set] = useState(10), [r2r, setKind] = useState(true), u = (5 * n) / 16, part = [8, 4, 2, 1], fill = [ink.plus, ink.orange, ink.yellow, ink.green], X = (i: number) => 470 - i * 120; let base = 0;
   return (
-    <Box label="ციფრულ-ანალოგური გარდამქმნელი" note="ბიტზე დაჭერა მას ცვლის. სვეტის ფერი აჩვენებს, რამდენი ვოლტი დაამატა თითოეულმა ბიტმა.">
+    <Box label="ციფრულ-ანალოგური გარდამქმნელი" note="ბიტს დააჭირე და შეიცვლება. სვეტის ფერი აჩვენებს, რამდენი ვოლტი დაამატა თითოეულმა ბიტმა.">
       <div className="chips"><button aria-pressed={r2r} onClick={() => setKind(true)}>R-2R კიბე</button><button aria-pressed={!r2r} onClick={() => setKind(false)}>აწონილი რეზისტორები</button></div>
       <svg className="latch wide" viewBox="0 0 640 250" role="img" aria-label={`შესავალზე ${bin(n)} წერია, გამოსავალზე ${u.toFixed(2)} V`}>
         <g fill="none" stroke="#1c2723" strokeWidth="2.4">
@@ -22,7 +22,7 @@ export function DacLab() {
         <text x="583" y="230" fontSize="15" textAnchor="middle" fill="#4f5f59">გამოსავალი</text>
       </svg>
       <p className="bitsum" role="status">{part.filter((b) => n & b).map((b) => `${((5 * b) / 16).toFixed(2)}`).join(' + ') || '0'} = <b>{u.toFixed(2)} V</b></p>
-      <p>{r2r ? 'კიბეში მხოლოდ ორი ნომინალია, R და 2R. ყოველი საფეხური წინა ბიტის წვლილს ანახევრებს.' : 'ყოველ ბიტს საკუთარი ნომინალი აქვს. ოთხი ბიტისთვის უდიდესი რეზისტორი უმცირესზე რვაჯერ მეტია, რვა ბიტისთვის კი უკვე 128-ჯერ.'}</p>
+      <p>{r2r ? 'კიბეში მხოლოდ ორი ნომინალია, R და 2R. ყოველი საფეხური წინა ბიტის წვლილს ანახევრებს.' : 'ყოველ ბიტს საკუთარი ნომინალი აქვს. ოთხი ბიტისთვის უდიდესი რეზისტორი უმცირესზე რვაჯერ მეტია, ხოლო რვა ბიტისთვის უკვე 128-ჯერ.'}</p>
     </Box>
   );
 }
@@ -35,7 +35,7 @@ export function SarLab() {
   return (
     <Box label="იპოვე უცნობი ძაბვა" note="ყოველი ნაბიჯი დარჩენილ შუალედს ორად ყოფს. ასე მუშაობს გარდამქმნელების უმეტესობა მიკროკონტროლერებში.">
       <div className="bitrow">{[8, 4, 2, 1].map((b, i) => <div key={b}><small>{((5 * b) / 16).toFixed(2)} V</small><button disabled aria-pressed={i < step ? !!(code & b) : i === step}>{i < step ? (code & b ? 1 : 0) : i === step ? '1?' : '–'}</button></div>)}</div>
-      {done ? <p role="status">უცნობი ძაბვა <b>{((5 * code) / 16).toFixed(2)} V</b>-სა და {((5 * (code + 1)) / 16).toFixed(2)} V-ს შორისაა, მისი კოდი კი {bin(code)} = {code}. ოთხი შედარება საკმარისი აღმოჩნდა.</p>
+      {done ? <p role="status">უცნობი ძაბვა <b>{((5 * code) / 16).toFixed(2)} V</b>-სა და {((5 * (code + 1)) / 16).toFixed(2)} V-ს შორისაა, ხოლო მისი კოდი {bin(code)} = {code}. ოთხი შედარება საკმარისი აღმოჩნდა.</p>
         : <p role="status">საცდელი ძაბვა <b>{((5 * trial) / 16).toFixed(2)} V</b>-ია. კომპარატორი ამბობს, რომ უცნობი ძაბვა მასზე <b>{more ? 'მეტია' : 'ნაკლებია'}</b>. დავტოვოთ ეს ბიტი?</p>}
       {said && <p className="warn">{said}</p>}
       <div className="row">{done ? <button className="primary" onClick={() => { setK(k + 1); setStep(0); setCode(0); }}>სხვა ძაბვა</button> : <><button className="primary" onClick={() => pick(true)}>დავტოვოთ 1</button><button onClick={() => pick(false)}>შევცვალოთ 0-ით</button></>}</div>
@@ -47,7 +47,7 @@ export function SarLab() {
 export function MemLab() {
   const [cells, set] = useState([3, 12, 0, 7, 9, 0, 15, 1]), [at, setAt] = useState(2), [data, setData] = useState(5), [said, say] = useState('');
   return (
-    <Box label="მეხსიერება: მისამართი და მონაცემი" note="მისამართი უჯრედს ირჩევს, მონაცემი კი ის რიცხვია, რომელიც უჯრედში იწერება.">
+    <Box label="მეხსიერება: მისამართი და მონაცემი" note="მისამართით უჯრედს ვირჩევთ, ხოლო მონაცემი ის რიცხვია, რომელსაც უჯრედში ვწერთ.">
       <div className="states mem" role="group" aria-label="მისამართი">{cells.map((c, i) => <span key={i} data-now={i === at || undefined} data-in={i === at || undefined}><small>{bin(i, 3)}</small>{bin(c)}<small>{c}</small></span>)}</div>
       <div className="knobrow"><div className="field"><span>მისამართი: {at}</span><div className="chips">{cells.map((_, i) => <button key={i} aria-pressed={i === at} onClick={() => { setAt(i); say(''); }}>{i}</button>)}</div></div>
         <div className="field"><span>მონაცემი: {data}</span><div className="chips">{[8, 4, 2, 1].map((b) => <button key={b} aria-pressed={!!(data & b)} aria-label={`ბიტი ${b}`} onClick={() => setData(data ^ b)}>{data & b ? 1 : 0}</button>)}</div></div></div>
@@ -57,7 +57,7 @@ export function MemLab() {
   );
 }
 
-/** ოთხბიტიანი პროცესორის ბრძანებები: ოთხი ბიტი ბრძანებაა, ოთხი კი რიცხვი ან მისამართი. */
+/** ოთხბიტიანი პროცესორის ბრძანებები: ოთხი ბიტი ბრძანებაა, ხოლო ოთხი რიცხვი ან მისამართი. */
 export const OPS = ['LDA', 'ADD', 'SUB', 'OUT', 'JMP', 'JZ', 'HLT'] as const;
 export type Op = (typeof OPS)[number];
 const means: Record<Op, string> = { LDA: 'A-ში ჩაწერე', ADD: 'A-ს დაუმატე', SUB: 'A-ს გამოაკელი', OUT: 'A გამოიტანე ეკრანზე', JMP: 'გადადი მისამართზე', JZ: 'თუ A ნულია, გადადი მისამართზე', HLT: 'გაჩერდი' };

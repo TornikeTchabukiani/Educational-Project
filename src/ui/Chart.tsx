@@ -1,3 +1,4 @@
+import { comma } from './comma';
 import { useId, useState } from 'react';
 
 export interface Series { name: string; x: number[]; y: number[]; color: string; dashed?: boolean }
@@ -24,13 +25,13 @@ export function Chart({ series: raw, xLabel, yLabel, yMax, yMin = 0, xLog, forma
   const xs = xLog ? Array.from({ length: Math.floor(x1 + 1e-9) - Math.ceil(x0 - 1e-9) + 1 }, (_, i) => Math.ceil(x0 - 1e-9) + i) : ticks(x0, x1, 6);
   return (
     <figure className="chart">
-      <figcaption>{series.map((s) => <span key={s.name}><i style={{ background: s.dashed ? `repeating-linear-gradient(90deg,${s.color} 0 5px,transparent 5px 8px)` : s.color }} />{s.name}{hover !== undefined && <b> {format(at(s, hover))}</b>}</span>)}{hover !== undefined && <span className="at">{xLabel.split(',')[0]}: {xFormat(xLog ? 10 ** hover : hover)}</span>}</figcaption>
+      <figcaption>{series.map((s) => <span key={s.name}><i style={{ background: s.dashed ? `repeating-linear-gradient(90deg,${s.color} 0 5px,transparent 5px 8px)` : s.color }} />{comma(s.name)}{hover !== undefined && <b> {comma(format(at(s, hover)))}</b>}</span>)}{hover !== undefined && <span className="at">{xLabel.split(',')[0]}: {comma(xFormat(xLog ? 10 ** hover : hover))}</span>}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${yLabel}; ${xLabel}. ${series.map((s) => s.name).join(', ')}`}
         onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(), k = (((e.clientX - b.left) / b.width) * W - L) / (W - L - R); setHover(x0 + Math.max(0, Math.min(1, k)) * (x1 - x0)); }} onPointerLeave={() => setHover(undefined)}>
-        {ticks(yMin, top, 5).map((v) => <g key={v}><line className={yMin < 0 && v === 0 ? 'grid axis' : 'grid'} x1={L} x2={W - R} y1={py(v)} y2={py(v)} /><text x={L - 8} y={py(v) + 5} textAnchor="end">{v}</text></g>)}
-        {xs.map((v) => <text key={v} x={px(v)} y={H - B + 20} textAnchor="middle">{xLog ? (v >= 6 ? `${10 ** (v - 6)}M` : v >= 3 ? `${10 ** (v - 3)}k` : Number((10 ** v).toPrecision(3))) : v}</text>)}
+        {ticks(yMin, top, 5).map((v) => <g key={v}><line className={yMin < 0 && v === 0 ? 'grid axis' : 'grid'} x1={L} x2={W - R} y1={py(v)} y2={py(v)} /><text x={L - 8} y={py(v) + 5} textAnchor="end">{comma(v)}</text></g>)}
+        {xs.map((v) => <text key={v} x={px(v)} y={H - B + 20} textAnchor="middle">{xLog ? (v >= 6 ? `${10 ** (v - 6)}M` : v >= 3 ? `${10 ** (v - 3)}k` : comma(Number((10 ** v).toPrecision(3)))) : comma(v)}</text>)}
         <text x={2} y={15}>{yLabel}</text><text x={W - R} y={H - 5} textAnchor="end">{xLabel}</text>
-        {mark && mark.y < top && <g><line className="limit" x1={L} x2={W - R} y1={py(mark.y)} y2={py(mark.y)} /><text x={W - R} y={py(mark.y) - 6} textAnchor="end">{mark.text}</text></g>}
+        {mark && mark.y < top && <g><line className="limit" x1={L} x2={W - R} y1={py(mark.y)} y2={py(mark.y)} /><text x={W - R} y={py(mark.y) - 6} textAnchor="end">{comma(mark.text)}</text></g>}
         <clipPath id={clip}><rect x={L} y={T - 2} width={W - L - R} height={H - T - B + 4} /></clipPath>
         {series.map((s) => <path key={s.name} clipPath={`url(#${clip})`} d={`M${s.x.map((x, i) => `${px(x).toFixed(1)} ${py(s.y[i]).toFixed(1)}`).join('L')}`} fill="none" stroke={s.color} strokeWidth={s.dashed ? 2 : 3.2} strokeDasharray={s.dashed ? '7 6' : undefined} strokeLinejoin="round" />)}
         {hover !== undefined && <line className="cursor" x1={px(hover)} x2={px(hover)} y1={T} y2={H - B} />}

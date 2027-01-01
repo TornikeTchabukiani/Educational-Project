@@ -13,7 +13,7 @@ export const DecFig = () => <Figure h={330} still label="დეკოდერ�
     const n = Math.round(v.n), A = n & 1, B = n >> 1, rails: [number, string, number][] = [[70, 'B', B], [110, 'B̅', 1 - B], [160, 'A', A], [200, 'A̅', 1 - A]];
     for (const [x, name, on] of rails) { p.text(name, x, 16, { size: 17, bold: true, color: hot(on) }); p.line(x, 30, x, 322, { color: hot(on), w: 3 }); }
     for (let k = 0; k < 4; k++) { const y = 36 + k * 74, b = k >> 1 ? 0 : 1, a = k & 1 ? 2 : 3, on = k === n; for (const [r, q] of [[b, 12], [a, 38]]) { const [x, , z] = rails[r]; p.line(x, y + q, 296, y + q, { color: hot(z), w: 2.4 }); p.ball(x, y + q, 4.5, hot(z)); } body(p, 0, 320, y); p.line(412, y + 25, 500, y + 25, { color: hot(on), w: 3 }); if (on) p.glow(520, y + 25, 34, '#ff9d6b', 0.9); tag(p, 520, y + 25, on); p.text(`Y${k}`, 446, y + 10, { size: 16, bold: true, color: ink.text }); p.text(['B̅ · A̅', 'B̅ · A', 'B · A̅', 'B · A'][k], 548, y + 25, { align: 'left', size: 17, color: on ? ink.text : ink.soft, bold: on }); }
-  }} note={(v) => { const n = Math.round(v.n); return `შესავალზე ორობითი ${n.toString(2).padStart(2, '0')}, ანუ ${n}, წერია. ორივე ერთიანი მხოლოდ Y${n} ელემენტთან მიდის, დანარჩენ სამში კი ერთი ნული მაინც ხვდება.`; }} />;
+  }} note={(v) => { const n = Math.round(v.n); return `შესავალზე ორობითი ${n.toString(2).padStart(2, '0')}, ანუ ${n}, წერია. ორივე ერთიანი მხოლოდ Y${n} ელემენტთან მიდის, ხოლო დანარჩენ სამთან ერთი ნული მაინც არის.`; }} />;
 
 /** მულტიპლექსორი, ერთი სადენი და დემულტიპლექსორი. */
 export const LinkFig = () => <Figure h={290} label="ოთხი სიგნალი ერთ სადენში" knobs={[{ key: 'n', label: 'არჩეული არხი', min: 0, max: 3, def: 1, options: ['0', '1', '2', '3'] }]}
@@ -38,7 +38,7 @@ export const ScanFig = () => <Figure h={270} label="ოთხი ციფრი
       const hit = f > 10 || k === now; p.line(cx + 34, 132, cx + 34, 214, { color: hit ? ink.plus : ink.grey, w: 3 }); p.text(`COM${k + 1}`, cx + 34, 228, { size: 14, bold: true, color: hit ? ink.plus : ink.soft });
     }
     for (let i = 0; i < 4; i++) p.line(120, 158 + i * 7, 560, 158 + i * 7, { color: ink.minus, w: 1.8 }); p.text('სეგმენტების', 112, 158, { align: 'right', size: 14, color: ink.minus }); p.text('სადენები', 112, 178, { align: 'right', size: 14, color: ink.minus }); p.text(f > 10 ? 'ციმციმს თვალი ვეღარ ამჩნევს' : `ახლა მხოლოდ ${['პირველი', 'მეორე', 'მესამე', 'მეოთხე'][now]} ციფრია ჩართული`, 360, 256, { size: 15 });
-  }} note={(v) => (Math.round(v.f) === 2 ? 'ყოველი ციფრი დროის მხოლოდ მეოთხედში ანათებს, თვალი კი ოთხივეს ერთდროულად ხედავს. სიკაშკაშე ამის გამო შემცირებულია.' : 'ნახაზზე რვა სადენიდან ოთხია ნაჩვენები. სეგმენტების სადენები ყველა ციფრისთვის საერთოა, ამიტომ დროის ნებისმიერ მომენტში მხოლოდ ერთი ციფრი უნდა იყოს ჩართული.')} />;
+  }} note={(v) => (Math.round(v.f) === 2 ? 'ყოველი ციფრი დროის მხოლოდ მეოთხედში ანათებს, მაგრამ თვალი ოთხივეს ერთდროულად ხედავს. სამაგიეროდ ციფრები უფრო მკრთალია.' : 'ნახაზზე რვა სადენიდან ოთხია ნაჩვენები. სეგმენტების სადენები ყველა ციფრისთვის საერთოა, ამიტომ დროის ნებისმიერ მომენტში მხოლოდ ერთი ციფრი უნდა იყოს ჩართული.')} />;
 
 /** სრული შემკრები ლოგიკური ელემენტებით. */
 export const FullFig = () => <Figure h={300} still label="სრული შემკრები" knobs={(['a', 'b', 'c'] as const).map((key, i) => ({ key, label: ['A', 'B', 'C, წინა თანრიგიდან'][i], min: 0, max: 1, def: i < 2 ? 1 : 0, options: ['0', '1'] }))}
@@ -48,7 +48,7 @@ export const FullFig = () => <Figure h={300} still label="სრული შე
     w(m, [442, 165], [448, 165], [448, 192], [456, 192]); w(n, [442, 245], [448, 245], [448, 218], [456, 218]); w(s, [442, 78], [586, 78]); w(o, [572, 205], [586, 205]);
     body(p, 5, 150, 40); body(p, 5, 350, 53); body(p, 0, 350, 140); body(p, 0, 350, 220); body(p, 1, 480, 180);
     [['A', 52, A], ['B', 78, B], ['C', 120, C]].forEach(([q, y, on]) => { p.text(q as string, 14, y as number, { bold: true, color: ink.text }); tag(p, 38, y as number, on); }); tag(p, 598, 78, s); tag(p, 598, 205, o); p.text('ჯამი S', 590, 50, { size: 15, bold: true, color: ink.text }); p.text('გადატანა', 590, 232, { size: 15, bold: true, color: ink.text });
-  }} note={(v) => { const l = [v.a, v.b, v.c].map(Math.round), n = l[0] + l[1] + l[2]; return `${l.join(' + ')} = ${n}, ორობითად ${n.toString(2).padStart(2, '0')}. უფროსი ბიტი გადატანაა, უმცროსი კი ჯამი.`; }} />;
+  }} note={(v) => { const l = [v.a, v.b, v.c].map(Math.round), n = l[0] + l[1] + l[2]; return `${l.join(' + ')} = ${n}, ორობითად ${n.toString(2).padStart(2, '0')}. უფროსი ბიტი გადატანაა, ხოლო უმცროსი ჯამი.`; }} />;
 
 /** რიგით შემკრებში გადატანა თანრიგიდან თანრიგში ვრცელდება. */
 export const RippleFig = () => <Figure h={230} label="გადატანის გავრცელება შემკრებში" knobs={[{ key: 'k', label: 'შემკრები', min: 0, max: 1, def: 0, options: ['რიგითი', 'გადატანის წინასწარ გამოთვლით'] }]}

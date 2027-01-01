@@ -38,7 +38,7 @@ export interface Stage { title: string; pages: Page[] }
 export interface Chapter extends Stage { about: string }
 
 const circuitIds = new Set(['divider', 'rectifier', 'led', 'night', 'delay', 'blinker']);
-/** სტატია, რომელსაც უშუალოდ მოსდევს სხვა სტატიები. */
+/** სტატია, რომელსაც პირდაპირ მოსდევს სხვა სტატიები. */
 const after = (list: Entry[], next: Record<string, Entry[]>) => list.flatMap((e) => [e, ...(next[e.id] ?? [])]);
 const page = (e: Entry): Page => ({ ...e, circuit: circuitIds.has(e.id), view: <Article key={e.id} entry={e} /> });
 

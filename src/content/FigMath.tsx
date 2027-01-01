@@ -45,7 +45,7 @@ export const TenScale = fig({
     p.line(0, 130, 640, 130, { color: ink.soft }); if (!sizes.some((q) => q[0] === v.n)) p.text('აქ მაგალითი თავად მოიფიქრე', 320, 40, { size: 17 });
     const full = v.n >= 0 ? (v.n <= 12 ? `1${'0'.repeat(v.n)}` : `1 და კიდევ ${v.n} ნული`) : v.n >= -12 ? `0.${'0'.repeat(-v.n - 1)}1` : `0-ის შემდეგ ${-v.n}-ე ადგილზე 1`; p.text(`${full.replace(/^1(0+)$/, (q) => Number(q).toLocaleString('en').replace(/,/g, ' '))} m`, 320, 222, { bold: true, color: ink.green, size: 19 }); p.text('სკალაზე ერთი ბიჯი ათჯერ მეტ ზომას ნიშნავს', 320, 252, { size: 14 });
   },
-  note: 'ყოველი ნაბიჯი მარჯვნივ სიგრძეს ათჯერ ზრდის, მარცხნივ კი ათჯერ ამცირებს. მიახლოებითი ზომები მეტრებშია მოცემული. პროტონიდან გალაქტიკამდე მხოლოდ 36 ნაბიჯია.',
+  note: 'ყოველი ნაბიჯი მარჯვნივ სიგრძეს ათჯერ ზრდის, ხოლო მარცხნივ ათჯერ ამცირებს. მიახლოებითი ზომები მეტრებშია მოცემული. პროტონიდან გალაქტიკამდე მხოლოდ 36 ნაბიჯია.',
 });
 export const RootSquare = fig({
   h: 310, still: true, label: 'კვადრატის გვერდი მისი ფართობის კვადრატული ფესვია', knobs: [{ key: 'S', label: 'კვადრატის ფართობი', min: 1, max: 100, step: 1, def: 25 }],
@@ -92,16 +92,16 @@ export const Radian = fig({
     const cx = 170, cy = 165, R = 115, a = (v.a * Math.PI) / 180; p.ring(cx, cy, R, R, { color: ink.line, w: 2.5 }); p.line(cx, cy, cx + R, cy, { color: ink.minus, w: 4 }); p.line(cx, cy, cx + R * Math.cos(a), cy - R * Math.sin(a), { color: ink.text, w: 3 }); if (v.a) { p.ring(cx, cy, R, R, { color: ink.orange, w: 6 }, -a, 0); p.ring(cx, cy, 30, 30, { color: ink.green, w: 3 }, -a, 0); } p.ball(cx, cy, 5, ink.text); p.text('r', cx + R / 2, cy + 17, { bold: true, color: ink.minus, size: 17 });
     p.text(`${v.a}°`, 480, 60, { bold: true, color: ink.green, size: 26 }); p.text(`${a.toFixed(2)} რადიანი`, 480, 98, { bold: true, color: ink.text, size: 21 }); p.text(`= ${(v.a / 180).toFixed(3).replace(/\.?0+$/, '')} · π`, 480, 128, { size: 17 }); p.text('რამდენი რადიუსი ეტევა რკალზე?', 480, 180, { size: 14.5 }); for (let i = 0; i < 7; i++) { const w = Math.max(0, Math.min(1, a - i)); p.rect(364 + i * 34, 200, 32, 18, '#fff', ink.line, 2, 1.4); if (w > 0.01) p.rect(364 + i * 34, 200, 32 * w, 18, ink.orange, undefined, 2); } p.text(`${a.toFixed(2)}`, 480, 244, { bold: true, color: '#a35f17', size: 19 });
   },
-  note: 'რადიანი გვიჩვენებს, რკალის სიგრძე რადიუსს რამდენჯერ აღემატება. 57° დააყენე და დაინახავ, რომ რკალის სიგრძე თითქმის ზუსტად რადიუსის ტოლია. სრულ წრეწირზე დაახლოებით 6.28 რადიუსი ეტევა.',
+  note: 'რადიანი გვიჩვენებს, რკალის სიგრძე რადიუსს რამდენჯერ აღემატება. 57° დააყენე და დაინახავ, რომ რკალის სიგრძე თითქმის ზუსტად რადიუსის ტოლია. სრულ წრეწირზე დაახლოებით 6,28 რადიუსი ეტევა.',
 });
 export const Shadow = fig({
   h: 310, still: true, label: 'ხის სიმაღლის გაზომვა ჩრდილით', knobs: [{ key: 'a', label: 'მზის სიმაღლე ჰორიზონტიდან', min: 25, max: 65, step: 1, def: 40, show: (v) => `${v}°` }],
   draw(p, _t, v) {
     const g = 262, k = Math.tan((v.a * Math.PI) / 180), H = 180, h = 36, L = H / k, l = h / k, x1 = 80, x2 = x1 + H / Math.tan((25 * Math.PI) / 180) * 0 + L + 70; p.line(20, g, 630, g, { color: ink.soft, w: 3 }); p.shape([[x1, g], [x1, g - H], [x1 + L, g]], ink.orange, 0.16); p.rect(x1 - 7, g - H + 60, 14, H - 60, '#9a7348', undefined, 2); p.shape([[x1 - 40, g - 60], [x1, g - H], [x1 + 40, g - 60]], ink.green, 0.8); p.line(x1, g - H, x1 + L, g, { color: ink.orange, w: 2.4, dash: [7, 5] });
     const ok = x2 + l < 632, x = ok ? x2 : x1 + L * 0.42; p.shape([[x, g], [x, g - h], [x + l, g]], ink.orange, 0.3); p.line(x, g, x, g - h, { color: ink.minus, w: 5 }); p.ball(x, g - h - 5, 6, ink.minus); p.line(x, g - h, x + l, g, { color: ink.orange, w: 2.4, dash: [7, 5] }); const s = 1.5 / h; p.text(`ხის ჩრდილი ${(L * s).toFixed(1)} m`, x1 + L / 2, g + 18, { size: 14, color: '#a35f17' }); p.text(`შენი ჩრდილი ${(l * s).toFixed(1)} m`, Math.min(560, Math.max(x + l / 2, x1 + L / 2 + (ok ? 60 : 0))), ok ? g + 38 : g + 38, { size: 14, color: ink.minus });
-    p.rect(380, 18, 246, 104, '#fff', ink.line, 8); p.text('შენი სიმაღლე 1.5 m', 503, 42, { size: 15, color: ink.minus }); p.text(`1.5 · ${(L * s).toFixed(1)} / ${(l * s).toFixed(1)} ≈ ${(H * s).toFixed(1)} m`, 503, 72, { bold: true, color: ink.text, size: 17 }); p.text('ხის სიმაღლე', 503, 100, { size: 14 });
+    p.rect(380, 18, 246, 104, '#fff', ink.line, 8); p.text('შენი სიმაღლე 1,5 m', 503, 42, { size: 15, color: ink.minus }); p.text(`1.5 · ${(L * s).toFixed(1)} / ${(l * s).toFixed(1)} ≈ ${(H * s).toFixed(1)} m`, 503, 72, { bold: true, color: ink.text, size: 17 }); p.text('ხის სიმაღლე', 503, 100, { size: 14 });
   },
-  note: 'მზის სხივები პარალელურია, ამიტომ შენი და ხის სამკუთხედები მსგავსია. მზის მდებარეობის შეცვლისას ორივე ჩრდილი იცვლება, მათი ფარდობა კი არა.',
+  note: 'მზის სხივები პარალელურია, ამიტომ შენი და ხის სამკუთხედები მსგავსია. მზის მდებარეობის შეცვლისას ორივე ჩრდილი იცვლება, ხოლო მათი ფარდობა არა.',
 });
 export const PythagorasSquares = fig({
   h: 360, still: true, label: 'კათეტებზე აგებული კვადრატების ფართობების ჯამი ჰიპოტენუზაზე აგებული კვადრატის ფართობის ტოლია', knobs: [{ key: 'a', label: 'კათეტი a', min: 1, max: 5, step: 1, def: 3 }, { key: 'b', label: 'კათეტი b', min: 1, max: 5, step: 1, def: 4 }],
@@ -119,7 +119,7 @@ export const CircleSlices = fig({
     for (let i = 0; i < n; i++) slice(cx, cy, i * w + w / 2, col(i)); const half = R * Math.sin(w / 2), hh = R * Math.cos(w / 2), W = (n / 2) * 2 * half, x0 = 290 + Math.max(0, (330 - W - half) / 2); for (let i = 0; i < n; i++) { const x = x0 + half + i * half; if (i % 2) slice(x, 86, Math.PI / 2, col(i)); else slice(x, 86 + hh, -Math.PI / 2, col(i)); }
     p.text('r', 276, 130, { bold: true, color: ink.text, size: 18 }); p.line(284, 86, 284, 86 + hh, { color: ink.text, w: 2 }); p.text('წრეწირის ნახევარი: πr', 450, 208, { bold: true, color: ink.text, size: 16 }); p.line(x0, 190, x0 + W, 190, { color: ink.text, w: 2 }); p.text('S ≈ πr · r = πr²', 320, 262, { bold: true, color: ink.green, size: 24 }); p.text(`ფიგურის ფართობი წრის ფართობის ტოლია ნებისმიერი დაყოფისას`, 320, 298, { size: 15 });
   },
-  note: 'წრე ტოლ ნაჭრებად არის დაჭრილი და ნაჭრები რიგრიგობით არის გადალაგებული. რაც უფრო მეტია ნაჭერი, მით უფრო ემსგავსება მიღებული ფიგურა მართკუთხედს, რომლის სიმაღლე r-ია, სიგრძე კი πr.',
+  note: 'წრე ტოლ ნაჭრებად არის დაჭრილი და ნაჭრები რიგრიგობით არის გადალაგებული. რაც უფრო მეტია ნაჭერი, მით უფრო ემსგავსება მიღებული ფიგურა მართკუთხედს, რომლის სიმაღლე r-ია, ხოლო სიგრძე πr.',
 });
 export const TrigTriangle = fig({
   h: 340, still: true, label: 'სინუსი, კოსინუსი და ტანგენსი მართკუთხა სამკუთხედში', knobs: [{ key: 'a', label: 'კუთხე', min: 0, max: 85, step: 5, def: 30, show: (v) => `${v}°` }],
@@ -128,7 +128,7 @@ export const TrigTriangle = fig({
     p.text('ჰიპოტენუზა 1', s > 0.55 ? x0 + R * c + 62 : x0 + (R * c) / 2 - 20 * s - 12, s > 0.55 ? y0 - R * s - 12 : y0 - (R * s) / 2 - 22 * c - 6, { size: 14, color: ink.text, bold: true }); p.text('cos α', x0 + (R * c) / 2, y0 + 20, { bold: true, color: ink.minus, size: 16 }); if (s > 0.12) p.text('sin α', Math.max(x + 30, x0 + R * Math.sqrt(1 - (s * s) / 4) + 30), y0 - (R * s) / 2, { bold: true, color: '#a35f17', size: 16 });
     const row = (Y: number, n: string, val: string, k: number, col: string) => { p.text(n, 398, Y, { bold: true, color: col, size: 17 }); p.rect(436, Y - 9, 110, 18, '#eef2f0', ink.line, 4); if (k > 0.005) p.rect(436, Y - 9, 110 * Math.min(1, k), 18, col, undefined, 4); p.text(val, 590, Y, { bold: true, color: ink.text, size: 17 }); }; row(70, 'sin', s.toFixed(3), s, ink.orange); row(116, 'cos', c.toFixed(3), c, ink.minus); row(162, 'tg', Math.tan(a).toFixed(3), Math.tan(a) / 4, ink.purple); p.text(`sin² + cos² = ${(s * s).toFixed(3)} + ${(c * c).toFixed(3)} = 1`, 486, 214, { size: 14.5 }); p.text(`α = ${v.a}°`, 486, 30, { bold: true, color: ink.green, size: 19 });
   },
-  note: 'ჰიპოტენუზის სიგრძე ერთის ტოლია, ამიტომ ლურჯი კათეტი კოსინუსია, ნარინჯისფერი კი სინუსი. კუთხის გაზრდისას სინუსი იზრდება, კოსინუსი კი მცირდება. კუთხე იპოვე, რომლის დროსაც ისინი ტოლია.',
+  note: 'ჰიპოტენუზის სიგრძე ერთის ტოლია, ამიტომ ლურჯი კათეტი კოსინუსია, ხოლო ნარინჯისფერი სინუსი. კუთხის გაზრდისას სინუსი იზრდება, ხოლო კოსინუსი მცირდება. კუთხე იპოვე, რომლის დროსაც ისინი ტოლია.',
 });
 export const VectorAdd = fig({
   h: 330, still: true, label: 'ორი ვექტორის შეკრება', knobs: [{ key: 'a', label: 'ვექტორებს შორის კუთხე', min: 0, max: 180, step: 5, def: 90, show: (v) => `${v}°` }, { key: 'b', label: 'მეორე ვექტორის სიგრძე', min: 1, max: 5, step: 1, def: 3 }],
@@ -161,7 +161,7 @@ export const Growth = fig({
     const lin = (i: number) => (v.m ? Math.max(0, 256 - 32 * i) : 1 + 24 * i), ex = (i: number) => (v.m ? 256 / 2 ** i : 2 ** i), Y = (u: number) => 262 - (u / 270) * 220; p.line(50, 262, 420, 262, { color: ink.soft }); for (let i = 0; i <= 8; i++) { const x = 60 + i * 40, on = i <= v.n; if (on) { p.rect(x, Y(lin(i)), 14, 262 - Y(lin(i)), '#8fb8e6', undefined, 2); p.rect(x + 16, Y(ex(i)), 14, 262 - Y(ex(i)), ink.orange, undefined, 2); } p.text(String(i), x + 15, 278, { size: 13, bold: i === v.n, color: i === v.n ? ink.text : ink.soft }); } p.text('ნაბიჯი', 236, 302, { size: 14 });
     p.rect(446, 40, 180, 216, '#fff', ink.line, 8); p.text('წრფივი', 536, 66, { bold: true, color: ink.minus, size: 16 }); p.text(v.m ? '−32 ყოველ ჯერზე' : '+24 ყოველ ჯერზე', 536, 90, { size: 14 }); p.text(sig(lin(v.n), 4), 536, 118, { bold: true, color: ink.text, size: 21 }); p.text('ექსპონენტური', 536, 164, { bold: true, color: '#a35f17', size: 16 }); p.text(v.m ? '÷2 ყოველ ჯერზე' : '×2 ყოველ ჯერზე', 536, 188, { size: 14 }); p.text(sig(ex(v.n), 4), 536, 216, { bold: true, color: ink.text, size: 21 });
   },
-  note: (v) => v.m ? 'ექსპონენტური შემცირებისას ყოველი ნაბიჯი დარჩენილს ორჯერ ამცირებს. თავიდან ცვლილება სწრაფია, შემდეგ კი ნელდება და მნიშვნელობა ნულს სრულად არასოდეს უტოლდება.' : 'თავდაპირველად ექსპონენტური ზრდა შეუმჩნეველია და წრფივი უსწრებს. საბოლოოდ კი გაორმაგება ყოველთვის იმარჯვებს.',
+  note: (v) => v.m ? 'ექსპონენტური შემცირებისას ყოველი ნაბიჯი დარჩენილს ორჯერ ამცირებს. თავიდან ცვლილება სწრაფია, ხოლო შემდეგ ნელდება და მნიშვნელობა ნულს სრულად არასოდეს უტოლდება.' : 'თავდაპირველად ექსპონენტური ზრდა შეუმჩნეველია და წრფივი უსწრებს. საბოლოოდ კი გაორმაგება ყოველთვის იმარჯვებს.',
 });
 export const LogRuler = fig({
   h: 270, still: true, label: 'ჩვეულებრივი და ლოგარითმული სკალა', knobs: [{ key: 'v', label: 'რიცხვი', min: 0, max: 3, step: 0.05, def: 1, show: (v) => sig(10 ** v) }],
@@ -179,7 +179,7 @@ export const ChoiceTree = fig({
     const cols = [ink.plus, ink.minus, ink.green], n = v.a * v.b, H = 290, Yb = (i: number) => 20 + ((i + 0.5) * H) / n, Ya = (i: number) => 20 + ((i + 0.5) * H) / v.a; for (let i = 0; i < v.a; i++) { p.line(60, 165, 205, Ya(i), { color: ink.line, w: 2.5 }); for (let j = 0; j < v.b; j++) { const y = Yb(i * v.b + j); p.line(205, Ya(i), 355, y, { color: ink.line, w: 2.5 }); p.rect(345, y - 8, 20, 16, ['#33475b', '#c9a24a', '#7a8f99', '#5c3d2e'][j], undefined, 3); } p.ball(205, Ya(i), 13, cols[i]); } p.ball(60, 165, 9, ink.text); p.text('დასაწყისი', 58, 214, { size: 13 });
     p.text('პირველი არჩევანი', 510, 70, { size: 15 }); p.text(String(v.a), 510, 96, { bold: true, color: ink.text, size: 22 }); p.text('მეორე არჩევანი', 510, 134, { size: 15 }); p.text(String(v.b), 510, 160, { bold: true, color: ink.text, size: 22 }); p.text(`${v.a} · ${v.b} = ${n}`, 510, 220, { bold: true, color: ink.green, size: 28 }); p.text('სხვადასხვა კომპლექტი', 510, 252, { size: 15 });
   },
-  note: 'ყოველი ტოტი ერთ არჩევანს აღნიშნავს, ხის ბოლოები კი ყველა შესაძლო კომპლექტს. თითოეულ მაისურთან ნებისმიერი შარვლის არჩევა შეგიძლია, ამიტომ რაოდენობები მრავლდება.',
+  note: 'ყოველი ტოტი ერთ არჩევანს აღნიშნავს, ხოლო ხის ბოლოები ყველა შესაძლო კომპლექტს. თითოეულ მაისურთან ნებისმიერი შარვლის არჩევა შეგიძლია, ამიტომ რაოდენობები მრავლდება.',
 });
 export const DiceRun = fig({
   h: 320, label: 'კამათლის მრავალჯერ გაგორება', knobs: [{ key: 's', label: 'სიჩქარე', min: 0, max: 2, def: 1, options: ['ნელა', 'სწრაფად', 'ძალიან სწრაფად'] }],
@@ -188,5 +188,5 @@ export const DiceRun = fig({
     const n = S.n; p.line(40, 262, 430, 262, { color: ink.soft }); const Y = (q: number) => 262 - q * 480; p.line(40, Y(1 / 6), 430, Y(1 / 6), { color: ink.plus, dash: [6, 5] }); p.text('1/6', 448, Y(1 / 6), { bold: true, color: ink.plus, size: 15 }); S.c.forEach((c, i) => { const q = n ? c / n : 0, x = 52 + i * 63; p.rect(x, Math.max(24, Y(q)), 44, 262 - Math.max(24, Y(q)), i === S.last ? ink.orange : '#8fb8e6', undefined, 3); p.text(String(i + 1), x + 22, 280, { bold: true, color: ink.text, size: 16 }); });
     p.rect(490, 40, 74, 74, '#fff', ink.text, 12, 3); const f = (S.last ?? 0) + 1, dot = (a: number, b: number) => p.ball(527 + a * 20, 77 + b * 20, 6.5, ink.text); if (f % 2) dot(0, 0); if (f > 1) { dot(-1, -1); dot(1, 1); } if (f > 3) { dot(1, -1); dot(-1, 1); } if (f === 6) { dot(-1, 0); dot(1, 0); } p.text('გაგორებები', 527, 152, { size: 15 }); p.text(n.toLocaleString('en').replace(/,/g, ' '), 527, 180, { bold: true, color: ink.text, size: 22 }); p.text('უდიდესი გადახრა', 527, 222, { size: 14 }); p.text(n ? `${(Math.max(...S.c.map((c) => Math.abs(c / n - 1 / 6))) * 100).toFixed(1)}%` : '', 527, 250, { bold: true, color: ink.green, size: 20 });
   },
-  note: 'სვეტის სიმაღლე გვიჩვენებს, თითოეული რიცხვი გაგორებების რა ნაწილში მოვიდა. თავდაპირველად სვეტები ძლიერ განსხვავდება, გაგორებების რაოდენობის ზრდასთან ერთად კი ყველა 1/6-ს უახლოვდება.',
+  note: 'სვეტის სიმაღლე გვიჩვენებს, თითოეული რიცხვი გაგორებების რა ნაწილში მოვიდა. თავდაპირველად სვეტები ძლიერ განსხვავდება, ხოლო გაგორებების რაოდენობის ზრდასთან ერთად ყველა 1/6-ს უახლოვდება.',
 });

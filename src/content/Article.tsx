@@ -7,10 +7,10 @@ import { titles } from './titles';
 
 /** კითხვა: პირობა, მინიშნება (შეიძლება ცარიელი იყოს) და ამოხსნა ნაბიჯებად. */
 export type Question = [ask: ReactNode, hint: ReactNode, answer: ReactNode];
-/** სტატია მონაცემებად: ყოველს ერთი და იგივე აგებულება აქვს, შიგთავსი კი თავისი. */
+/** სტატია მონაცემებად: ყოველს ერთი და იგივე აგებულება აქვს, ხოლო შიგთავსი თავისი. */
 export interface Entry {
   id: string; title: string; summary: string;
-  /** უშუალოდ რომელ სტატიებს ეყრდნობა. */
+  /** პირდაპირ რომელ სტატიებს ეყრდნობა. */
   needs: string[];
   brief: ReactNode;
   /** რას შეძლებს მოსწავლე სტატიის შემდეგ. */

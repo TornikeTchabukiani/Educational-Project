@@ -25,16 +25,16 @@ export const BusFig = () => <Figure h={250} label="ორი ბუფერი 
     [[70, a, ink.plus], [180, b, ink.minus]].forEach(([y, x, c], i) => { lamp(p, 60, y as number, !!x, '', c as string); p.line(75, y as number, 170, y as number, { color: c as string, w: 3 }); p.shape([[170, (y as number) - 32], [170, (y as number) + 32], [232, y as number]], on[i] ? ink.pale : '#eef1f0'); p.curve([[170, (y as number) - 32], [170, (y as number) + 32], [232, y as number], [170, (y as number) - 32]], { color: on[i] ? ink.green : ink.grey, w: 2.5 }); const gap = on[i] ? 0 : 26; p.line(232, y as number, 300 - gap, (y as number) - gap * 0.6, { color: on[i] ? (c as string) : ink.grey, w: 3 }); p.ball(300, y as number, 5, ink.text); p.line(300, y as number, 380, y as number, { w: 3 }); p.text(`ბუფერი ${i + 1}: ${on[i] ? 'ჩართულია' : 'გათიშულია'}`, 200, (y as number) + 48, { size: 14 }); });
     p.line(380, 40, 380, 215, { w: 5, color: clash ? ink.plus : ink.text }); p.text('საერთო სადენი', 380, 232, { size: 15 }); p.line(380, 125, 500, 125, { w: 3 });
     const z = m === 2, y = m === 0 ? a : m === 1 ? b : a; if (clash) { p.glow(380, 125, 46, '#ff5a3c', 0.5 + 0.4 * Math.sin(t * 12)); p.text('მოკლე ჩართვა!', 540, 125, { bold: true, color: ink.plus }); } else if (z) p.text('ძაბვა განუსაზღვრელია', 555, 150, { size: 15 }), p.ball(525, 125, 13, '#fff'), p.ring(525, 125, 13, 13, { w: 2, dash: [4, 4] }); else lamp(p, 525, 125, !!y, 'მიმღები', ink.green);
-  }} note={(v) => ['სადენზე მხოლოდ პირველი ბუფერის სიგნალი გადის, მეორე კი თითქოს მოხსნილია.', 'ახლა სადენს მეორე ბუფერი იკავებს.', 'არცერთი ბუფერი არ მუშაობს, ამიტომ სადენის ძაბვას არავინ განსაზღვრავს. ასეთ დროს რეზისტორი გვეხმარება.', 'როდესაც სიგნალები ერთმანეთისგან განსხვავდება, ერთი ბუფერი სადენს პლიუსს უერთებს, მეორე კი მინუსს და მათში დიდი დენი გადის.'][Math.round(v.m)]} />;
+  }} note={(v) => ['სადენზე მხოლოდ პირველი ბუფერის სიგნალი გადის, ხოლო მეორე თითქოს მოხსნილია.', 'ახლა სადენს მეორე ბუფერი იკავებს.', 'არცერთი ბუფერი არ მუშაობს, ამიტომ სადენზე ნებისმიერი ძაბვა შეიძლება იყოს. სწორედ ამისთვის გვჭირდება რეზისტორი.', 'როდესაც სიგნალები ერთმანეთისგან განსხვავდება, ერთი ბუფერი სადენს პლიუსს უერთებს, ხოლო მეორე მინუსს და მათში დიდი დენი გადის.'][Math.round(v.m)]} />;
 
 const data = (k: number) => (rnd(Math.floor(k * 0.77) + 3) > 0.5 ? 1 : 0);
-/** ტრიგერი ფრონტზე იმახსოვრებს, ლაჩი კი მაღალი დონის დროს შესავალს იმეორებს. */
+/** ტრიგერი ფრონტზე იმახსოვრებს, ხოლო ლაჩი მაღალი დონის დროს შესავალს იმეორებს. */
 export const FlipFig = () => <Figure h={270} label="ტრიგერის სიგნალები დროში" knobs={[{ key: 'k', label: 'რა დევს სქემაზე', min: 0, max: 1, def: 0, options: ['ტრიგერი', 'ლაჩი'] }]}
   draw={(p, t, v) => {
     const latch = v.k > 0.5, off = t * 1.5, D = (k: number) => data(k), C = (k: number) => (((k % 4) + 4) % 4 >= 2 ? 1 : 0), edge = (k: number) => k - ((((k - 2) % 4) + 4) % 4), Q = (k: number) => (latch ? (C(k) ? D(k) : D(edge(k) + 1)) : D(edge(k) - 1));
     wave(p, 'D', 60, D, off, ink.minus, 90, 620, 24); wave(p, latch ? 'E' : 'CLK', 145, C, off, ink.orange, 90, 620, 24); wave(p, 'Q', 235, Q, off, ink.green, 90, 620, 24);
     const w = 530 / 24; for (let k = Math.floor(off); k < off + 25; k++) if (((k % 4) + 4) % 4 === 2) { const x = 90 + (k - off) * w; if (x < 92 || x > 618) continue; if (latch) p.shape([[x, 25], [Math.min(620, x + 2 * w), 25], [Math.min(620, x + 2 * w), 240], [x, 240]], ink.orange, 0.1); else p.line(x, 25, x, 240, { color: ink.orange, w: 1.4, dash: [4, 5] }); }
-  }} note={(v) => (v.k > 0.5 ? 'ფერად მონაკვეთებში ლაჩი გახსნილია და Q შესავალ D-ს იმეორებს. დაკეტვის შემდეგ ბოლო მნიშვნელობა ინახება.' : 'D ნებისმიერ დროს იცვლება, Q კი მხოლოდ წყვეტილ ხაზებზე, ანუ CLK სიგნალის აღმავალი ფრონტის დროს.')} />;
+  }} note={(v) => (v.k > 0.5 ? 'ფერად მონაკვეთებში ლაჩი გახსნილია და Q შესავალ D-ს იმეორებს. დაკეტვის შემდეგ ბოლო მნიშვნელობა ინახება.' : 'D ნებისმიერ დროს იცვლება, ხოლო Q მხოლოდ წყვეტილ ხაზებზე, ანუ CLK სიგნალის აღმავალი ფრონტის დროს.')} />;
 
 export const ShiftFig = () => <Figure h={230} label="ბიტები წანაცვლების რეგისტრში" knobs={[{ key: 's', label: 'იმპულსების სიხშირე', min: 0.4, max: 2, def: 0.8, step: 0.1, show: (x) => eng(x, 'Hz') }]}
   draw={(p, _, v) => {
@@ -42,7 +42,7 @@ export const ShiftFig = () => <Figure h={230} label="ბიტები წა�
     p.text('ახალი ბიტი', 62, 60, { size: 15 }); for (let i = 0; i < 6; i++) { p.rect(x0 + i * w, 80, w - 8, 60, '#fff', ink.text); p.text(`Q${'ABCDEF'[i]}`, x0 + i * w + 35, 162, { size: 16, bold: true, color: ink.text }); }
     for (let i = -1; i < 6; i++) { const on = !!bit(k - i), x = x0 + (i - 1 + f) * w + 35; if (x > x0 + 6 * w - 30) continue; p.ball(Math.max(58, x), 110, 19, on ? ink.plus : '#d5dcd9'); p.text(on ? '1' : '0', Math.max(58, x), 111, { size: 19, bold: true, color: on ? '#fff' : ink.soft }); }
     p.text('CLK', 90, 205, { size: 15, bold: true, color: ink.orange }); p.curve([[130, 212], [130 + 230, 212], [130 + 230, 188], [130 + 300, 188], [130 + 300, 212], [598, 212]], { color: ink.orange, w: 2.5, alpha: n - k < 0.33 ? 1 : 0.35 }); p.text(`იმპულსი № ${k}`, 520, 30, { size: 16 });
-  }} note="ყოველ იმპულსზე ყველა ბიტი ერთდროულად ერთი უჯრით გადაინაცვლებს, თავისუფალ პირველ უჯრას კი ახალი ბიტი იკავებს." />;
+  }} note="ყოველ იმპულსზე ყველა ბიტი ერთდროულად ერთი უჯრით გადაინაცვლებს, ხოლო თავისუფალ პირველ უჯრას ახალი ბიტი იკავებს." />;
 
 export const CountFig = () => <Figure h={320} label="ორობითი მთვლელის გამოსავლები"
   draw={(p, t) => {
@@ -89,21 +89,21 @@ export const PhaseFig = () => <Figure h={270} label="ძაბვისა დ�
     const k = Math.round(v.k), ideal = Math.atan2(1, v.r), phi = k === 0 ? 0 : k === 1 ? ideal : -ideal, f = p.ease('f', phi), w = t * 2.2, U: [number, number][] = [], I: [number, number][] = []; for (let x = 20; x <= 400; x += 2) { const a = (x / 380) * 3.4 * Math.PI - w; U.push([x, 130 - 72 * Math.sin(-a)]); I.push([x, 130 - 52 * Math.sin(-a + f)]); }
     p.line(20, 130, 400, 130, { color: ink.line }); p.curve(U, { color: ink.plus, w: 3 }); p.curve(I, { color: ink.minus, w: 3 }); p.text('ძაბვა', 60, 30, { color: ink.plus, bold: true, size: 16 }); p.text('დენი', 130, 30, { color: ink.minus, bold: true, size: 16 });
     p.ring(525, 130, 85, 85, { color: ink.line, w: 1.5 }); const a = -(w - Math.PI / 2) * 0.35; p.arrow(525, 130, 525 + 82 * Math.cos(a), 130 + 82 * Math.sin(a), { color: ink.plus, w: 4 }); p.arrow(525, 130, 525 + 62 * Math.cos(a - f), 130 + 62 * Math.sin(a - f), { color: ink.minus, w: 4 }); p.text(`${Math.round((Math.abs(f) * 180) / Math.PI)}°`, 525, 240, { size: 19, bold: true, color: ink.text });
-  }} note={(v) => (Math.round(v.k) === 0 ? 'რეზისტორში ძაბვა და დენი ერთდროულად იცვლება.' : `${Math.round(v.k) === 1 ? 'კონდენსატორში დენი ძაბვას უსწრებს' : 'კოჭაში დენი ძაბვას ჩამორჩება'}. დანაკარგის გარეშე კუთხე 90°-ია, დანაკარგი კი მას ამცირებს.`)} />;
+  }} note={(v) => (Math.round(v.k) === 0 ? 'რეზისტორში ძაბვა და დენი ერთდროულად იცვლება.' : `${Math.round(v.k) === 1 ? 'კონდენსატორში დენი ძაბვას უსწრებს' : 'კოჭაში დენი ძაბვას ჩამორჩება'}. დანაკარგის გარეშე კუთხე 90°-ია, ხოლო დანაკარგი მას ამცირებს.`)} />;
 
 export const SpreadFig = () => <Figure h={270} label="რეზისტორების განაწილება ტოლერანსის ფარგლებში" knobs={[{ key: 't', label: 'ტოლერანსი', min: 0, max: 3, def: 2, options: ['±1%', '±2%', '±5%', '±10%'] }]}
   draw={(p, t, v) => {
     const tol = [1, 2, 5, 10][Math.round(v.t)], n = Math.min(420, Math.floor((t % 16) * 34)), bins = 44, count = new Array(bins).fill(0), X = (r: number) => 320 + ((r - 1000) / 110) * 280; let last = 0;
     for (let i = 0; i < n; i++) { let z = 0; for (let k = 0; k < 6; k++) z += rnd(i * 7 + k * 131 + tol) - 0.5; const r = 1000 + 10 * tol * Math.max(-1, Math.min(1, z / 2)); count[Math.min(bins - 1, Math.floor(((r - 890) / 220) * bins))]++; last = r; }
     const top = Math.max(18, ...count); count.forEach((c, i) => { const x = X(890 + (i / bins) * 220); p.rect(x + 1, 205 - (c / top) * 165, 560 / bins - 2, (c / top) * 165, ink.green, undefined, 1); }); p.line(40, 205, 600, 205, { w: 2 }); [900, 950, 1000, 1050, 1100].forEach((r) => p.text(String(r), X(r), 222, { size: 14 })); for (const s of [-1, 1]) p.line(X(1000 + s * 10 * tol), 25, X(1000 + s * 10 * tol), 205, { color: ink.plus, w: 2, dash: [6, 5] }); if (n && n < 420) p.ball(X(last), 14 + ((t * 5) % 1) * 20, 6, ink.orange); p.text(`გაზომილია ${n} რეზისტორი, ნომინალი 1000 Ω`, 320, 250, { size: 15 });
-  }} note="წითელი ხაზები ტოლერანსის ზღვრებია. ეგზემპლარების უმეტესობა ნომინალთან ახლოსაა, ზღვართან კი იშვიათად ხვდება." />;
+  }} note="წითელი ხაზები ტოლერანსის ზღვრებია. ეგზემპლარების უმეტესობა ნომინალთან ახლოსაა, ხოლო ზღვართან იშვიათად ხვდება." />;
 
 export const left = (q: number) => { const x = [0, 5, 10, 25, 50, 75, 90, 100], y = [0.75, 0.98, 1.05, 1.15, 1.25, 1.35, 1.42, 1.5]; let k = 1; while (k < 7 && x[k] < q) k++; return y[k - 1] + ((y[k] - y[k - 1]) * (q - x[k - 1])) / (x[k] - x[k - 1]); };
 export const DrainFig = () => <Figure h={270} label="ტუტე ელემენტის დაცლის მრუდი" knobs={[{ key: 'i', label: 'დენი', min: 10, max: 500, def: 100, step: 10, show: (x) => `${x} mA` }]}
   draw={(p, _, v) => {
     const q = 100 - (p.acc('q', v.i / 12) % 104), s = Math.max(0, q), X = (c: number) => 70 + (100 - c) * 3.9, Y = (u: number) => 215 - (u - 0.6) * 190, pts: [number, number][] = []; for (let c = 100; c >= 0; c -= 2) pts.push([X(c), Y(left(c))]); p.line(70, 215, 470, 215, { w: 2 }); p.line(70, 215, 70, 30, { w: 2 }); [0.8, 1, 1.2, 1.4].forEach((u) => { p.text(`${u} V`, 62, Y(u), { align: 'right', size: 14 }); p.line(70, Y(u), 460, Y(u), { color: ink.line, w: 1 }); }); p.curve(pts, { color: ink.minus, w: 3 }); p.ball(X(s), Y(left(s)), 8, ink.orange); p.text('გახარჯული მუხტი', 265, 238, { size: 15 });
     p.rect(520, 60, 70, 140, '#fff', ink.text, 8, 3); p.rect(543, 50, 24, 10, ink.text); const h = (s / 100) * 130; p.rect(525, 195 - h, 60, h, s > 25 ? ink.green : s > 10 ? ink.orange : ink.plus, undefined, 4); p.text(`${Math.round(s)}%`, 555, 130, { size: 20, bold: true, color: ink.text }); p.text(`${left(s).toFixed(2)} V`, 555, 222, { size: 17, bold: true, color: ink.text });
-  }} note={(v) => `2500 mAh ტევადობის ელემენტი ${Math.round(v.i)} mA დენით დაახლოებით ${eng(2500 / v.i, '').trim()} საათს იმუშავებს. ძაბვა ჯერ სწრაფად ეცემა, შემდეგ ნელა მცირდება, ბოლოს კი ისევ სწრაფად ეცემა.`} />;
+  }} note={(v) => `2500 mAh ტევადობის ელემენტი ${Math.round(v.i)} mA დენით დაახლოებით ${eng(2500 / v.i, '').trim()} საათს იმუშავებს. ძაბვა ჯერ სწრაფად ეცემა, შემდეგ ნელა მცირდება, ხოლო ბოლოს ისევ სწრაფად ეცემა.`} />;
 
 export const WarmFig = () => <Figure h={270} label="დიოდის მახასიათებელი სხვადასხვა ტემპერატურაზე" knobs={[{ key: 't', label: 'ტემპერატურა', min: -40, max: 125, def: 27, step: 1, show: (x) => `${Math.round(x)} °C` }]}
   draw={(p, _, v) => {

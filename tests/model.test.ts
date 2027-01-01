@@ -103,7 +103,7 @@ describe('ძველი ფაილი და ანალიზი', () => {
     const a = computeAll(), row = (k: keyof typeof a, n: number) => a[k].rows[n][1];
     for (const [k, r] of Object.entries(a)) for (const s of r.chart.series) expect(s.y.every(Number.isFinite), k).toBe(true);
     expect(row('coulomb', 0)).toBe('899 mN'); expect(row('drift', 1)).toBe('3.8 საათში'); expect(row('wire', 0)).toBe('336 mΩ'); expect(row('divider', 0)).toBe('3.33 V');
-    expect(row('ohm', 0)).toBe('0.01%-ზე ნაკლები'); expect(row('blink', 0)).toBe('829 ms'); expect(parseFloat(row('charge', 2))).toBeCloseTo(parseFloat(row('charge', 3)), -1);
+    expect(row('ohm', 0)).toBe('0,01%-ზე ნაკლები'); expect(row('blink', 0)).toBe('829 ms'); expect(parseFloat(row('charge', 2))).toBeCloseTo(parseFloat(row('charge', 3)), -1);
   });
 });
 

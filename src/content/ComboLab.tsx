@@ -12,7 +12,7 @@ const shapes = segmentShapes(74, 60, 14);
 export function SegLab() {
   const [on, set] = useState('bc'), code = segmentCode(on), bin = code.toString(2).padStart(8, '0'), n = readDigit(on.replace('.', '')), flip = (s: string) => set(on.includes(s) ? on.replace(s, '') : [...'abcdefg.'].filter((q) => q === s || on.includes(q)).join('')), pts = (l: [number, number][]) => l.map(([x, y]) => `${(x + 62).toFixed(1)},${(80 - y).toFixed(1)}`).join(' ');
   return (
-    <Box label="შვიდსეგმენტიანი ინდიკატორი" note="სეგმენტზე დაჭერა მას რთავს ან თიშავს. ქვემოთ წერია რვა ბიტი, რომლითაც მიკროკონტროლერი ამ სურათს დახატავდა: უფროსი ბიტი წერტილია, უმცროსი კი a სეგმენტი.">
+    <Box label="შვიდსეგმენტიანი ინდიკატორი" note="სეგმენტს დააჭირე და აინთება ან ჩაქრება. ქვემოთ რვა ბიტი წერია, რომლებითაც მიკროკონტროლერი ამ სურათს მიიღებდა: უფროსი ბიტი წერტილია, ხოლო უმცროსი a სეგმენტი.">
       <div className="seglab">
         <svg viewBox="0 0 132 160" role="group" aria-label="სეგმენტები">
           <rect x="1" y="1" width="130" height="158" rx="9" fill="#262c30" />
@@ -30,7 +30,7 @@ export function SegLab() {
 export function KeyLab() {
   const [v, set] = useState(0b00100100), n = v ? 31 - Math.clz32(v) : 0, down = Array.from({ length: 8 }, (_, i) => i).filter((i) => (v >> i) & 1);
   return (
-    <Box label="პრიორიტეტული შიფრატორი" note="ღილაკზე დაჭერა მას კეტავს, მეორედ დაჭერა კი ხსნის. რამდენიმე ღილაკი ერთდროულადაც დაკეტე.">
+    <Box label="პრიორიტეტული შიფრატორი" note="ღილაკს თუ დააჭერ, დაჭერილი დარჩება. მეორედ დააჭირე და აეშვება. სცადე რამდენიმე ღილაკი ერთდროულად.">
       <div className="bitrow">{Array.from({ length: 8 }, (_, k) => 7 - k).map((i) => <div key={i}><small>{i}</small><button aria-pressed={!!((v >> i) & 1)} aria-label={`ღილაკი ${i}`} onClick={() => set(v ^ (1 << i))}>{(v >> i) & 1 ? '●' : '○'}</button></div>)}</div>
       <dl className="bitout"><div><dt>გამოსავალზე ჩაწერილი რიცხვი</dt><dd>{n.toString(2).padStart(3, '0')} = {n}</dd></div><div><dt>არის თუ არა ღილაკი დაჭერილი</dt><dd>{v ? 'კი' : 'არა'}</dd></div></dl>
       <p role="status">{!v ? 'არცერთი ღილაკი არ არის დაჭერილი. რიცხვი მაინც 000-ია, ამიტომ მიკროსქემას ცალკე ფეხი სჭირდება, რომელიც ამ შემთხვევას ნულოვანი ღილაკისგან განასხვავებს.' : down.length > 1 ? `დაჭერილია ${down.join(', ')}. შიფრატორი უდიდეს ნომერს ირჩევს, ამიტომ გამოსავალზე ${n} წერია.` : `დაჭერილია მხოლოდ ${n}.`}</p>
@@ -58,7 +58,7 @@ export const addsub = (a: number, b: number, sub: boolean) => { const y = sub ? 
 export function AddSubLab() {
   const [a, setA] = useState(7), [b, setB] = useState(5), [sub, setSub] = useState(true), r = addsub(a, b, sub), cells = (v: number) => [3, 2, 1, 0].map((i) => (v >> i) & 1), edit = (name: string, v: number, set: (x: number) => void) => <tr><th>{name}</th><td />{cells(v).map((x, i) => <td key={i}><button className="cellbit" aria-label={`${name}, წონა ${8 >> i}`} onClick={() => set(v ^ (8 >> i))}>{x}</button></td>)}<td>{v}</td></tr>;
   return (
-    <Box label="შეკრება და გამოკლება ერთი შემკრებით" note="A და B რიცხვების ბიტებზე დაჭერით რიცხვები იცვლება.">
+    <Box label="შეკრება და გამოკლება ერთი შემკრებით" note="A და B რიცხვები რომ შეცვალო, მათ ბიტებს დააჭირე.">
       <div className="chips"><button aria-pressed={!sub} onClick={() => setSub(false)}>A + B</button><button aria-pressed={sub} onClick={() => setSub(true)}>A − B</button></div>
       <div className="scroll"><table className="tight truth"><thead><tr><th>წონა</th><th>16</th><th>8</th><th>4</th><th>2</th><th>1</th><th>ათობითი</th></tr></thead><tbody>
         {edit('A', a, setA)}{edit('B', b, setB)}

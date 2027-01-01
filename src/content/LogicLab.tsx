@@ -62,11 +62,11 @@ const presets: { name: string; n: number; f: Cell[]; about: string }[] = [
   { name: 'ხმის მიცემა', n: 3, f: [0, 0, 0, 1, 0, 1, 1, 1], about: 'სამიდან ორი მაინც თანახმაა.' },
   { name: 'ციფრის a სეგმენტი', n: 4, f: seg, about: 'ინდიკატორის ზედა ხაზი ციფრებისთვის 0-დან 9-მდე. რიცხვი 10 და მეტი არასოდეს მოდის, ამიტომ იქ X წერია.' },
   { name: 'ოთხივე კუთხე', n: 4, f: Array.from({ length: 16 }, (_, m) => (m & 5 ? 0 : 1)) as Cell[], about: 'რუკის კიდეები ერთმანეთის მეზობელია, ამიტომ ოთხივე კუთხე ერთ ჯგუფში ჯდება.' },
-  { name: 'ჭადრაკი', n: 4, f: Array.from({ length: 16 }, (_, m) => ((m ^ (m >> 1) ^ (m >> 2) ^ (m >> 3)) & 1)) as Cell[], about: 'ერთიანები ერთმანეთს მხოლოდ კუთხით ეხება. აქ რუკა ვერ გვეხმარება, „გამომრიცხავი-ან“ ელემენტები კი ამოცანას მაშინვე ხსნის.' },
+  { name: 'ჭადრაკი', n: 4, f: Array.from({ length: 16 }, (_, m) => ((m ^ (m >> 1) ^ (m >> 2) ^ (m >> 3)) & 1)) as Cell[], about: 'ერთიანები ერთმანეთს მხოლოდ კუთხით ეხება. აქ რუკა ვერ გვეხმარება, ხოლო „გამომრიცხავი-ან“ ელემენტები ამოცანას მაშინვე ხსნის.' },
 ];
 /** ციკლური მონაკვეთები: რომელ სტრიქონებს (ან სვეტებს) იკავებს ჯგუფი და გადადის თუ არა კიდეზე. */
 const runs = (hit: boolean[]) => { const n = hit.length; if (hit.every(Boolean)) return [{ a: 0, b: n, from: false, to: false }]; const out: { a: number; b: number; from: boolean; to: boolean }[] = []; for (let i = 0; i < n; i++) if (hit[i] && !hit[i - 1]) { let e = i; while (e < n && hit[e]) e++; out.push({ a: i, b: e, from: false, to: false }); } if (out.length > 1) { out[0].from = true; out[out.length - 1].to = true; } return out; };
-/** კარნოს რუკა: უჯრებზე დაჭერით ფუნქცია იცვლება, ჯგუფები და უმარტივესი გამოსახულება კი თავიდან ითვლება. */
+/** კარნოს რუკა: უჯრებზე დაჭერით ფუნქცია იცვლება, ხოლო ჯგუფები და უმარტივესი გამოსახულება თავიდან ითვლება. */
 export function KMap() {
   const [n, setN] = useState(3), [f, setF] = useState<Cell[]>(presets[0].f), [shown, show] = useState(true), [pre, setPre] = useState(0), left = n >> 1, right = n - left, R = 2 ** left, C = 2 ** right, S = 54, at = (r: number, c: number) => (gray(r) << right) | gray(c);
   const best = minimize(f), ones = f.filter((x) => x === 1).length, plain = ones * n, text = (v: number, k: number) => v.toString(2).padStart(k, '0'), put = (g: Cell[]) => { setF(g); setPre(-1); };

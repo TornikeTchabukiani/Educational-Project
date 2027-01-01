@@ -1,3 +1,4 @@
+import { comma } from './comma';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { arrows } from '../content/Formula';
 
@@ -24,7 +25,7 @@ export class Pen {
     const L = Math.hypot(x2 - x1, y2 - y1); if (L < 3) return; const a = Math.atan2(y2 - y1, x2 - x1), size = Math.min(L * 0.7, 7 + (s.w ?? 3) * 1.8);
     this.line(x1, y1, x2 - Math.cos(a) * size * 0.8, y2 - Math.sin(a) * size * 0.8, { w: 3, ...s }); this.head(x2, y2, a, s, size);
   }
-  text(t: string, x: number, y: number, { size = 17, color = ink.soft, align = 'center' as CanvasTextAlign, bold = false } = {}) { const c = this.c; c.globalAlpha = 1; c.fillStyle = color; c.font = `${bold ? 700 : 450} ${size}px "Noto Sans Georgian Variable", "Segoe UI", Sylfaen, sans-serif`; c.textAlign = align; c.textBaseline = 'middle'; if (!t.includes('\u20d7')) { c.fillText(t, x, y); return; }
+  text(t: string, x: number, y: number, { size = 17, color = ink.soft, align = 'center' as CanvasTextAlign, bold = false, raw = false } = {}) { if (!raw) t = comma(t); /* raw: ხელსაწყოს ეკრანი, სადაც წერტილი რჩება */ const c = this.c; c.globalAlpha = 1; c.fillStyle = color; c.font = `${bold ? 700 : 450} ${size}px "Noto Sans Georgian Variable", "Segoe UI", Sylfaen, sans-serif`; c.textAlign = align; c.textBaseline = 'middle'; if (!t.includes('\u20d7')) { c.fillText(t, x, y); return; }
     // ვექტორის აღნიშვნა: U+20D7-ის ადგილას წინა ასოს თავზე ისარს ვხატავთ, რადგან შრიფტებში ეს ნიშანი ხშირად არ არის
     const parts = t.split('\u20d7'), clean = parts.join(''), w = c.measureText(clean).width, x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2; c.fillText(clean, x, y); c.strokeStyle = color; c.lineWidth = Math.max(1.3, size / 12); c.setLineDash([]); c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
     let sofar = ''; for (const part of parts.slice(0, -1)) { sofar += part; const b = x0 + c.measureText(sofar).width + 1, a = b - c.measureText(sofar.slice(-1)).width, h = y - size * 0.7, k = size * 0.14; c.moveTo(a, h); c.lineTo(b + 1, h); c.moveTo(b + 1 - k, h - k); c.lineTo(b + 1, h); c.lineTo(b + 1 - k, h + k); } c.stroke(); }
@@ -96,11 +97,11 @@ export function Figure({ h, label, knobs = [], draw, note, link, still }: Scene)
     <figure className="figure">
       <canvas ref={canvas} style={{ aspectRatio: `640 / ${h}`, maxWidth: `calc(62vh * ${(640 / h).toFixed(3)})` }} role="img" aria-label={label} />
       {(alive || knobs.length > 0) && <div className="knobrow">
-        {knobs.map((k) => k.options ? <div key={k.key} className="field"><span>{k.label}</span><div className="chips" role="group" aria-label={k.label}>{k.options.map((o, i) => <button key={o} aria-pressed={v[k.key] === i} onClick={() => put(k.key, i)}>{o}</button>)}</div></div>
-          : <label key={k.key} className="field range"><span>{k.label} <b>{k.show ? k.show(v[k.key]) : v[k.key]}</b></span><input type="range" min={k.min} max={k.max} step={k.step ?? (k.max - k.min) / 100} value={v[k.key]} onChange={(e) => put(k.key, +e.target.value)} /></label>)}
+        {knobs.map((k) => k.options ? <div key={k.key} className="field"><span>{k.label}</span><div className="chips" role="group" aria-label={k.label}>{k.options.map((o, i) => <button key={o} aria-pressed={v[k.key] === i} onClick={() => put(k.key, i)}>{comma(o)}</button>)}</div></div>
+          : <label key={k.key} className="field range"><span>{k.label} <b>{comma(k.show ? k.show(v[k.key]) : v[k.key])}</b></span><input type="range" min={k.min} max={k.max} step={k.step ?? (k.max - k.min) / 100} value={v[k.key]} onChange={(e) => put(k.key, +e.target.value)} /></label>)}
         {(alive || (room.current && knobs.length > 0)) && <button className="play" style={alive ? undefined : { visibility: 'hidden' }} onClick={() => setRun(!run)}>{run ? '❚❚ გაჩერება' : '▶ გაშვება'}</button>}
       </div>}
-      {text && <figcaption>{typeof text === 'string' ? arrows(text) : text}</figcaption>}
+      {text && <figcaption>{typeof text === 'string' ? arrows(comma(text)) : text}</figcaption>}
     </figure>
   );
 }

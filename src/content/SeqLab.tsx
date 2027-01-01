@@ -11,7 +11,7 @@ export function LatchLab() {
   const flip = (k: 's' | 'r') => { const next = { ...down, [k]: !down[k] }, a = latchNext(next.s ? 0 : 1, next.r ? 0 : 1, Q); setQ(a[0]); set(next); };
   const row = !S && !R ? 3 : !S ? 0 : !R ? 1 : 2, W = (on: number, d: string) => <path d={d} fill="none" stroke={hot(on)} strokeWidth="3.4" strokeLinejoin="round" />;
   return (
-    <Box label="RS ლაჩი" note="ღილაკზე დაჭერა მას კეტავს, მეორედ დაჭერა კი უშვებს. წითელ სადენზე 1-ია, ლურჯზე კი 0.">
+    <Box label="RS ლაჩი" note="ღილაკს თუ დააჭერ, დაჭერილი დარჩება. მეორედ დააჭირე და აეშვება. წითელ სადენზე 1-ია, ხოლო ლურჯზე 0.">
       <svg className="latch" viewBox="0 0 520 250" role="img" aria-label={`S̅ = ${S}, R̅ = ${R}, Q = ${Q}, Q̅ = ${N}`}>
         {W(S, 'M70,42 H210')}{W(R, 'M70,208 H210')}{W(Q, 'M294,58 H440')}{W(N, 'M294,192 H440')}{W(Q, 'M340,58 V104 L176,146 V176 H210')}{W(N, 'M340,192 V146 L176,104 V74 H210')}
         <circle cx="340" cy="58" r="5" fill={hot(Q)} /><circle cx="340" cy="192" r="5" fill={hot(N)} /><Nand y={26} /><Nand y={160} />
@@ -23,12 +23,12 @@ export function LatchLab() {
   );
 }
 
-/** მთვლელის დაბრუნება ნულზე: სინქრონული განულება ბოლო რიცხვზე ირთვება, ასინქრონული კი მის შემდეგ. */
+/** მთვლელის დაბრუნება ნულზე: სინქრონული განულება ბოლო რიცხვზე ირთვება, ხოლო ასინქრონული მის შემდეგ. */
 export const detect = (n: number, sync: boolean) => (sync ? n - 1 : n);
 export function ModLab() {
   const [n, setN] = useState(6), [sync, setSync] = useState(true), [k, setK] = useState(0), d = detect(n, sync), pins = ['QA', 'QB', 'QC', 'QD'].filter((_, i) => (d >> i) & 1), pick = (x: number) => { setN(x); setK(0); };
   return (
-    <Box label="თვლა ნებისმიერ რიცხვამდე" note="მწვანე უჯრები მთვლელის მდგომარეობებია, ყვითელი კი ის რიცხვია, რომელსაც ლოგიკური ელემენტი ამოიცნობს.">
+    <Box label="თვლა ნებისმიერ რიცხვამდე" note="მწვანე უჯრები მთვლელის მდგომარეობებია, ხოლო ყვითელი ის რიცხვია, რომელსაც ლოგიკური ელემენტი ამოიცნობს.">
       <div className="knobrow"><div className="field"><span>რამდენი მდგომარეობა გვინდა</span><div className="chips">{[3, 5, 6, 10, 12].map((x) => <button key={x} aria-pressed={x === n} onClick={() => pick(x)}>{x}</button>)}</div></div><div className="field"><span>განულება</span><div className="chips"><button aria-pressed={sync} onClick={() => { setSync(true); setK(0); }}>სინქრონული (163)</button><button aria-pressed={!sync} onClick={() => { setSync(false); setK(0); }}>ასინქრონული (161, 393)</button></div></div></div>
       <div className="states">{Array.from({ length: 16 }, (_, i) => <span key={i} data-in={i < n || undefined} data-hit={i === d || undefined} data-now={i === k || undefined}>{i}<small>{i.toString(2).padStart(4, '0')}</small></span>)}</div>
       <div className="row"><button className="primary" onClick={() => setK((k + 1) % n)}>ერთი იმპულსი</button></div>
@@ -45,7 +45,7 @@ export function TrafficLab() {
   const [s, set] = useState(0), [wait, press] = useState(false), [log, setLog] = useState([0]), go = () => { const n = nextLight(s, wait); set(n); setLog([...log, n].slice(-9)); }, next = nextLight(s, wait);
   const arrow = (a: number) => { const [x, y] = place[a], [X, Y] = place[(a + 1) % 4], l = Math.hypot(X - x, Y - y), u = [(X - x) / l, (Y - y) / l]; return `M${x + u[0] * 60},${y + u[1] * 46} L${X - u[0] * 64},${Y - u[1] * 48}`; };
   return (
-    <Box label="შუქნიშანი" note="ტაქტური იმპულსი მდგომარეობას ცვლის, ღილაკი კი მხოლოდ მწვანე მდგომარეობიდან გამოსვლის ნებართვას იძლევა.">
+    <Box label="შუქნიშანი" note="მდგომარეობას ტაქტური იმპულსი ცვლის. მწვანე მდგომარეობიდან შუქნიშანი მხოლოდ მაშინ გადადის, თუ ღილაკი დაჭერილია.">
       <div className="traffic">
         <svg viewBox="0 0 500 312" role="img" aria-label={`ახლა ანთია ${lights[s].name}`}>
           <defs><marker id="fsma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6863" /></marker></defs>

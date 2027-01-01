@@ -40,7 +40,7 @@ export function Spice({ project, edit, picking, pick, onTags, onClose, pro, save
     if (sweep?.part === 'temp') { const list = parseList(sweep.values.replace(/−/g, '-')); if (!list.length || list.length > 12 || list.some((t) => t < -40 || t > 125)) throw new Error('ტემპერატურები ჩაწერეთ −40 °C-დან 125 °C-მდე, მაგალითად −20, 27, 85.'); return list.map((temp) => ({ label: `${temp} °C`, project: { ...view, conditions: { ...(view.conditions ?? ideal), temp } } })); }
     if (!sweep || !sweepPart) return [{ label: '', project: view }];
     const def = defOf(sweepPart.def).params.find((q) => q.key === sweep.key); if (!def) return [{ label: '', project: view }];
-    const list = parseList(sweep.values); if (!list.length) throw new Error('გადასარჩევი მნიშვნელობები ჩაწერეთ, მაგალითად 1k 2.2k 4.7k.'); if (list.length > 12) throw new Error('ერთდროულად მაქსიმუმ 12 მნიშვნელობის გამოთვლაა შესაძლებელი.');
+    const list = parseList(sweep.values); if (!list.length) throw new Error('გადასარჩევი მნიშვნელობები ჩაწერეთ, მაგალითად 1k 2,2k 4,7k.'); if (list.length > 12) throw new Error('ერთდროულად მაქსიმუმ 12 მნიშვნელობის გამოთვლაა შესაძლებელი.');
     return list.map((v) => { if (v < def.min || v > def.max) throw new Error(`${sweepPart.ref}: დასაშვებია ${eng(def.min, def.unit)}-დან ${eng(def.max, def.unit)}-მდე.`); return { label: `${sweepPart.ref} = ${eng(v, def.unit)}`, project: { ...view, parts: view.parts.map((q) => (q.uuid === sweepPart.uuid ? { ...q, params: { ...q.params, [sweep.key]: v } } : q)) } }; });
   };
   const go = async () => {
