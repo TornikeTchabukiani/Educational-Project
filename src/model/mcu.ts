@@ -15,7 +15,9 @@ export const OUT = 25, PULL = 35000, OPEN = 1e8, LEAK = 1e13;
 /** AREF ფეხი დაფის შიგნით კვებას უერთდება, თუ პროგრამა სხვა საყრდენს არ ირჩევს. */
 export const TIED = 100;
 /** ელემენტების ადგილი სიაში: ამ რიგით პოულობს მათ სიმულაცია. ფეხის პირველი ელემენტი ზედა გასაღებია, მეორე ქვედა. */
-export const nanoAt = { aref: 0, led: 1, pin: (k: number) => 2 + 4 * k };
+export const nanoAt = { aref: 0, led: 1, pin: (k: number) => 2 + 4 * k, chip: 2 + 4 * nanoIO.length };
+/** თვითონ მიკროკონტროლერის მოხმარება წინაღობად: მუშაობის, თვლემისა და ღრმა ძილის დროს; WATCHED მოდარაჯე ტაიმერით ძილია. */
+export const AWAKE = 500, DOZING = 2000, ASLEEP = 5e6, WATCHED = 8e5;
 /** Nano-ს ელექტრული სქემა. პროგრამის გარეშე ყველა ფეხი თავისუფალი შესავალია. */
 function nanoElements(usb: boolean): El[] {
   const R = (a: string, b: string, r: number): El => ({ k: 'R', a, b, r }), D = (a: string, b: string, is: number, n = 1): El => ({ k: 'D', a, b, is, n, eg: 0 }), pass = (d: string, g: string, s: string): El => ({ k: 'M', d, g, s, vto: 1, kp: 20, lambda: 0 });
@@ -23,9 +25,10 @@ function nanoElements(usb: boolean): El[] {
     R('5V', 'AREF', TIED), { k: 'D', a: '_l', b: 'GND', is: 1e-18, n: 1.9, eg: 0 },
     // ფეხის გასაღებები და დამცავი დიოდები
     ...nanoIO.flatMap((q) => [R('5V', q, LEAK), R(q, 'GND', OPEN), D(q, '5V', 1e-14), D('GND', q, 1e-14)]),
+    R('5V', 'GND', AWAKE),
     R('D13', '_l', 1000), R('A6', 'GND', OPEN), R('A7', 'GND', OPEN), R('GND', 'GND2', 0.01), R('RST', 'RST2', 0.01), R('5V', 'RST', 1e4),
-    // დაფის საკუთარი მოხმარება: მიკროკონტროლერი, PWR შუქდიოდი და USB გადამყვანი
-    R('5V', 'GND', 270),
+    // დაფის საკუთარი მოხმარება: PWR შუქდიოდი, USB გადამყვანი და რეგულატორი. მიკროკონტროლერის წინაღობა (chip) ცალკეა, რადგან ძილის დროს იცვლება
+    R('5V', 'GND', 587),
     // 3.3 V და VIN ფეხის რეგულატორები: გამტარი ტრანზისტორი მუდმივი ძაბვით იმართება
     { k: 'V', a: '_g3', b: 'GND', v: 4.33, r: 1 }, pass('5V', '_g3', '3V3'), R('3V3', 'GND', 1e4),
     { k: 'V', a: '_g5', b: 'GND', v: 6.25, r: 1 }, D('VIN', '_in', 1e-9), pass('_in', '_g5', '_reg'), D('_reg', '5V', 1e-5), R('VIN', 'GND', 1e5),

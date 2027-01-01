@@ -3147,4 +3147,320 @@ int main(void) {
   while (1) {}
 }
 ` },
+  sleepbtn: { title: 'დაფა იძინებს, ღილაკი აღვიძებს', view: 'none', code: `#include <avr/sleep.h>
+
+const int GILAKI = 2;
+const int LED = 3;
+
+void gaigvidze() {
+}
+
+void daidzine() {
+  set_sleep_mode(SLEEP_MODE_PWR_DOWN);          // ყველაზე ღრმა ძილი
+  attachInterrupt(digitalPinToInterrupt(GILAKI), gaigvidze, LOW);
+  sleep_mode();                                 // პროგრამა აქ ჩერდება
+  detachInterrupt(digitalPinToInterrupt(GILAKI));
+}
+
+void setup() {
+  pinMode(GILAKI, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED, HIGH);
+  delay(2000);
+  digitalWrite(LED, LOW);
+  daidzine();
+}
+` },
+  wdtsleep: { title: 'წამში ერთხელ გაღვიძება', view: 'none', code: `#include <avr/sleep.h>
+#include <avr/wdt.h>
+
+const int LED = 3;
+
+ISR(WDT_vect) {                     // watchdog-ის წყვეტა
+}
+
+// x: WDTO_15MS … WDTO_8S
+void dzili(byte x) {
+  wdt_enable(x);
+  WDTCSR |= (1 << WDIE);            // გადატვირთვის ნაცვლად წყვეტა
+  set_sleep_mode(SLEEP_MODE_PWR_DOWN);
+  sleep_mode();
+  wdt_disable();
+}
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED, HIGH);
+  delay(50);
+  digitalWrite(LED, LOW);
+  dzili(WDTO_1S);
+}
+` },
+  millisstop: { title: 'რას აჩვენებს millis ძილის შემდეგ?', code: `#include <avr/sleep.h>
+#include <avr/wdt.h>
+
+ISR(WDT_vect) {
+}
+
+void dzili(byte x) {
+  wdt_enable(x);
+  WDTCSR |= (1 << WDIE);
+  set_sleep_mode(SLEEP_MODE_PWR_DOWN);
+  sleep_mode();
+  wdt_disable();
+}
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  Serial.println(millis());
+  Serial.flush();                   // ძილის წინ ტექსტი ბოლომდე გავგზავნოთ
+  dzili(WDTO_1S);
+}
+` },
+  wdtreset: { title: 'watchdog გაჭედილ პროგრამას თავიდან უშვებს', code: `#include <avr/wdt.h>
+
+int n = 0;
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println("დაფა ჩაირთო");
+  wdt_enable(WDTO_2S);
+}
+
+void loop() {
+  wdt_reset();               // „ყველაფერი რიგზეა“
+  n++;
+  Serial.println(n);
+  delay(500);
+
+  if (n == 4) {
+    Serial.println("პროგრამა გაიჭედა");
+    while (true) {
+    }
+  }
+}
+` },
+  sleepc: { title: 'ძილი და გაღვიძება სუფთა C ენაზე', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <util/delay.h>
+
+EMPTY_INTERRUPT(INT0_vect);              // ფუნქცია, რომელიც არაფერს აკეთებს
+
+int main(void) {
+  DDRD |= (1 << PD3);
+  PORTD |= (1 << PD2);                   // ამწევი რეზისტორი
+  EIMSK |= (1 << INT0);                  // D2-ზე დაბალი დონე წყვეტას იწვევს
+  SMCR = (1 << SM1);                     // ყველაზე ღრმა ძილი
+
+  while (1) {
+    PORTD |= (1 << PD3);
+    _delay_ms(2000);
+    PORTD &= ~(1 << PD3);
+    SMCR |= (1 << SE);
+    sei();
+    __asm__ __volatile__("sleep");
+    SMCR &= ~(1 << SE);
+    cli();
+  }
+}
+` },
+  spiloop: { title: 'დაფა საკუთარ თავს ელაპარაკება', code: `#include <SPI.h>
+
+void setup() {
+  Serial.begin(9600);
+  SPI.begin();
+  SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));
+  for (byte i = 0; i < 4; i++) {
+    byte gagzavnili = 50 * i + 7;
+    byte migebuli = SPI.transfer(gagzavnili);   // გზავნის და იმავდროულად იღებს
+    Serial.print(gagzavnili);
+    Serial.print(" -> ");
+    Serial.println(migebuli);
+  }
+  SPI.endTransaction();
+}
+
+void loop() {
+}
+` },
+  spishift: { title: 'რვა შუქდიოდი SPI-ით', view: 'none', code: `#include <SPI.h>
+
+const int LATCH = 10;
+
+void gagzavna(byte x) {
+  SPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
+  digitalWrite(LATCH, LOW);
+  SPI.transfer(x);
+  digitalWrite(LATCH, HIGH);       // ბაიტი გამოსავალზე ჩნდება
+  SPI.endTransaction();
+}
+
+void setup() {
+  pinMode(LATCH, OUTPUT);
+  SPI.begin();
+}
+
+void loop() {
+  for (byte i = 0; i < 8; i++) { gagzavna(1 << i); delay(80); }
+  for (byte i = 6; i > 0; i--) { gagzavna(1 << i); delay(80); }
+}
+` },
+  spispeed: { title: 'shiftOut თუ SPI?', code: `#include <SPI.h>
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(11, OUTPUT);
+  pinMode(13, OUTPUT);
+
+  unsigned long t1 = micros();
+  for (int i = 0; i < 100; i++) shiftOut(11, 13, MSBFIRST, 170);
+  unsigned long t2 = micros();
+
+  SPI.begin();
+  SPI.beginTransaction(SPISettings(8000000, MSBFIRST, SPI_MODE0));
+  unsigned long t3 = micros();
+  for (int i = 0; i < 100; i++) SPI.transfer(170);
+  unsigned long t4 = micros();
+  SPI.endTransaction();
+
+  Serial.print("shiftOut: ");
+  Serial.println((t2 - t1) / 100.0);
+  Serial.print("SPI: ");
+  Serial.println((t4 - t3) / 100.0);
+}
+
+void loop() {
+}
+` },
+  spic: { title: 'SPI სუფთა C ენაზე', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+void spi_gagzavna(uint8_t x) {
+  PORTB &= ~(1 << PB2);                  // LATCH დაბალია
+  SPDR = x;                              // გადაცემა იწყება
+  while (!(SPSR & (1 << SPIF))) {}       // რვავე ბიტი გაიგზავნა?
+  PORTB |= (1 << PB2);                   // LATCH მაღალია
+}
+
+int main(void) {
+  DDRB |= (1 << PB2) | (1 << PB3) | (1 << PB5);   // D10, D11, D13
+  SPCR = (1 << SPE) | (1 << MSTR);                // SPI ჩართულია, დაფა ოსტატია
+  uint8_t n = 0;
+  while (1) {
+    spi_gagzavna(n++);
+    _delay_ms(200);
+  }
+}
+` },
+  batmon: { title: 'დაფა საკუთარ ბატარეას ამოწმებს', code: `const int LED = 3;
+const float GAMYOFI = 3.0;          // (20 kΩ + 10 kΩ) / 10 kΩ
+const float ZGVARI = 7.0;           // ამაზე დაბლა ბატარეა გამოსაცვლელია
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  float u = analogRead(A0) * 5.0 / 1024 * GAMYOFI;
+  if (u < ZGVARI) digitalWrite(LED, !digitalRead(LED));   // ციმციმი
+  else digitalWrite(LED, HIGH);
+  Serial.println(u);
+  delay(200);
+}
+` },
+  onoff: { title: 'ჩართვა და გამორთვა ორი ზღვრით', view: 'plot', labels: { x: 'დრო, წმ', y: 'ძაბვა, V' }, code: `const int GAMOSAVALI = 3;
+const float ZONA = 0.1;            // ჰისტერეზისი, V
+int u = 0;                         // ძალა: 0 ან 255
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GAMOSAVALI, OUTPUT);
+}
+
+void loop() {
+  float mizani = analogRead(A1) * 5.0 / 1024;
+  float y = analogRead(A0) * 5.0 / 1024;
+
+  if (y < mizani - ZONA) u = 255;
+  if (y > mizani + ZONA) u = 0;
+  analogWrite(GAMOSAVALI, u);
+
+  Serial.print("მიზანი:");
+  Serial.print(mizani);
+  Serial.print(",გაზომვა:");
+  Serial.println(y);
+  delay(100);
+}
+` },
+  prop: { title: 'პროპორციული რეგულატორი', view: 'plot', labels: { x: 'დრო, წმ', y: 'ძაბვა, V' }, code: `const int GAMOSAVALI = 3;
+const float KP = 100;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GAMOSAVALI, OUTPUT);
+}
+
+void loop() {
+  float mizani = analogRead(A1) * 5.0 / 1024;
+  float y = analogRead(A0) * 5.0 / 1024;
+
+  float e = mizani - y;                      // ცდომილება
+  float u = constrain(KP * e, 0, 255);
+  analogWrite(GAMOSAVALI, u);
+
+  Serial.print("მიზანი:");
+  Serial.print(mizani);
+  Serial.print(",გაზომვა:");
+  Serial.println(y);
+  delay(100);
+}
+` },
+  pid: { title: 'PID რეგულატორი', view: 'plot', labels: { x: 'დრო, წმ', y: 'ძაბვა, V' }, code: `const int GAMOSAVALI = 3;
+const float KP = 120, KI = 60, KD = 40;
+const float DT = 0.1;                 // გამოთვლებს შორის დრო, წმ
+
+float jami = 0;                       // ინტეგრალური ნაწილი
+float wina = 0;                       // წინა გაზომვა
+unsigned long bolo = 0;
+
+float pid(float mizani, float y) {
+  float e = mizani - y;
+  jami = constrain(jami + KI * e * DT, 0, 255);
+  float u = KP * e + jami - KD * (y - wina) / DT;
+  wina = y;
+  return constrain(u, 0, 255);
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GAMOSAVALI, OUTPUT);
+}
+
+void loop() {
+  if (millis() - bolo < 100) return;  // ზუსტად 10-ჯერ წამში
+  bolo += 100;
+
+  float mizani = analogRead(A1) * 5.0 / 1024;
+  float y = analogRead(A0) * 5.0 / 1024;
+  float u = pid(mizani, y);
+  analogWrite(GAMOSAVALI, u);
+
+  Serial.print("მიზანი:");
+  Serial.print(mizani);
+  Serial.print(",გაზომვა:");
+  Serial.print(y);
+  Serial.print(",ძალა:");
+  Serial.println(u / 51);             // 255 შეესაბამება 5-ს
+}
+` },
 };

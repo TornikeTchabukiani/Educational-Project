@@ -24,6 +24,7 @@ import { crosswalk, guess } from './McuState';
 import { records, textstr } from './McuText';
 import { classlib, debugging, memory } from './McuTools';
 import { adcnoise, melody, pcint, pulsein } from './McuMeasure';
+import { control, selfpower, sleep, spi } from './McuAuto';
 import { drive, lightsense, tempmeter } from './McuSense';
 import { interrupt, shiftout, timerint } from './McuEvent';
 import { eeprom, i2c, uart } from './McuLink';
@@ -58,7 +59,7 @@ export const chapters: Stage[] = [
   { title: 'ციფრული ელექტრონიკა: ლოგიკა', pages: [...logic, ...combo].map(page) },
   { title: 'ციფრული ელექტრონიკა: მეხსიერება, თვლა და დრო', pages: digital.map(page) },
   { title: 'ხელსაწყოები და სიმულაცია', pages: devices.map(page) },
-  { title: 'მიკროკონტროლერები', pages: [mcu, sketch, variables, conditions, loops, commands, digout, analogin, millis, buttonin, pwmout, array, func, guess, crosswalk, textstr, records, classlib, debugging, lightsense, tempmeter, adcnoise, melody, drive, bitops, avr, memory, shiftout, interrupt, pcint, timerint, pulsein, uart, i2c, eeprom].map(page) },
+  { title: 'მიკროკონტროლერები', pages: [mcu, sketch, variables, conditions, loops, commands, digout, analogin, millis, buttonin, pwmout, array, func, guess, crosswalk, textstr, records, classlib, debugging, lightsense, tempmeter, adcnoise, melody, drive, bitops, avr, memory, shiftout, interrupt, pcint, timerint, pulsein, uart, i2c, spi, eeprom, selfpower, sleep, control].map(page) },
 ];
 /** რომელ სტატიაში ჩნდება კომპონენტი პირველად. */
 export const introduced: Record<string, string> = {

@@ -1,7 +1,8 @@
 import { ADCMuxInputType, ADCReference, AVRADC, AVREEPROM, AVRIOPort, AVRSPI, AVRTimer, AVRUSART, CPU, PinState, adcConfig, avrInstruction, eepromConfig, portBConfig, portCConfig, portDConfig, spiConfig, timer0Config, timer1Config, timer2Config, usart0Config } from 'avr8js';
-import { LEAK, nanoAt, nanoIO, OPEN, OUT, PULL, TIED } from '../model/mcu';
+import { ASLEEP, AWAKE, DOZING, LEAK, nanoAt, nanoIO, OPEN, OUT, PULL, TIED, WATCHED } from '../model/mcu';
 import type { Circuit, Placed } from './circuit';
 import { blink } from './blink';
+import { Dog, SpiLines } from './dog';
 import { Twi } from './twi';
 
 /** ტაქტის სიხშირე, Hz. */
@@ -83,6 +84,11 @@ export class Nano {
   private base = 0; private idle: number; private slot = 0; private dirty = false; private held = false;
   private aref?: Resistor; private ref = TIED; private node: Record<string, string> = {};
   private seen = { tx: -1, rx: -1 };
+  /** ძილის ბრძანება ნებადართულია (SMCR რეგისტრის SE ბიტი). */
+  private drowsy = false;
+  /** ძილის რეჟიმი: 0 ფხიზელი, 1 თვლემს (ტაიმერები მუშაობს), 2 ღრმად სძინავს (ტაქტი გაჩერებულია). */
+  nap: 0 | 1 | 2 = 0;
+  private chip?: Resistor; private dog!: Dog; private bus4!: SpiLines;
   /** EEPROM მეხსიერება: არც გადატვირთვა შლის, არც კვების გამორთვა და არც ახალი პროგრამა. romAt ყოველ ჩაწერაზე იზრდება. */
   rom = new Uint8Array(1024).fill(0xff); romAt = 0;
   private twi!: Twi; private uart!: AVRUSART; private line = true; private hearing = false; private queue: number[] = [];
@@ -96,7 +102,7 @@ export class Nano {
   /** წრედის ყოველი აწყობის შემდეგ ფეხებს თავის ელემენტებს ვუბრუნებთ. */
   bind(els: Placed[]) {
     const mine = new Map(els.filter((e) => e.key.startsWith(`${this.uuid}:`)).map((e) => [+e.key.slice(this.uuid.length + 1), e])), R = (i: number) => mine.get(i) as Resistor | undefined;
-    this.aref = R(nanoAt.aref); if (this.aref) this.aref.r = this.ref; this.node = {}; if (!mine.size) { this.off(); return; }
+    this.aref = R(nanoAt.aref); if (this.aref) this.aref.r = this.ref; this.chip = R(nanoAt.chip); if (this.chip) this.chip.r = this.hunger; this.node = {}; if (!mine.size) { this.off(); return; }
     this.pins.forEach((p, k) => { p.up = R(nanoAt.pin(k)); p.down = R(nanoAt.pin(k) + 1); this.put(p, p.ru, p.rd); if (p.up) { this.node[p.id] = p.up.node.b; this.node['5V'] = p.up.node.a; this.node.GND = p.down!.node.b; } });
     for (const e of mine.values()) if (e.k === 'R') for (const [term, name] of [['a', e.a], ['b', e.b]]) if (/^(A6|A7|RST|AREF)$/.test(name)) this.node[name] = e.node[term];
   }
@@ -109,12 +115,14 @@ export class Nano {
   /** მიუერთებელი ფეხის ძაბვა ათვლის კვანძის მიმართ. */
   spare(id: string) { const p = this.pins.find((q) => q.id === id); return p ? this.host.circuit.voltage(this.node.GND ?? '0') + this.calm(p) : 0; }
   /** გადატვირთვა: პროგრამა თავიდან იწყება. */
-  reset() { if (this.on) this.boot(this.host.circuit.time); }
-  private boot(t: number) {
-    const cpu = (this.cpu = new CPU(this.flash)); this.base = t; this.slot = SLOT; this.on = true;
+  reset() { if (this.on) this.boot(this.host.circuit.time, 2); }
+  /** cause: რატომ ჩაირთო (MCUSR): 1 კვება, 2 გადატვირთვის ფეხი, 8 მოდარაჯე ტაიმერი. */
+  private boot(t: number, cause = 1) {
+    const cpu = (this.cpu = new CPU(this.flash)); this.base = t; this.slot = SLOT; this.on = true; cpu.data[0x54] = cause; this.drowsy = false; this.rouse();
+    cpu.writeHooks[0x53] = (v) => { this.drowsy = !!(v & 1); }; this.dog = new Dog(cpu, () => this.time);
     this.ports = { B: new AVRIOPort(cpu, portBConfig), C: new AVRIOPort(cpu, portCConfig), D: new AVRIOPort(cpu, portDConfig) };
     for (const c of [timer0Config, timer1Config, timer2Config]) new Timer(cpu, c);
-    new AVRSPI(cpu, spiConfig, CLOCK); this.twi = new Twi(cpu, () => { this.dirty = true; }, () => Math.max(0, (this.host.circuit.time - this.time) * CLOCK));
+    const miso = this.pins[nanoIO.indexOf('D12')], spi = new AVRSPI(cpu, spiConfig, CLOCK); this.bus4 = new SpiLines(cpu, spi, () => this.wired.has('D11') || this.wired.has('D12') || this.wired.has('D13'), () => !!miso.level, () => { this.dirty = true; }); this.twi = new Twi(cpu, () => { this.dirty = true; }, () => Math.max(0, (this.host.circuit.time - this.time) * CLOCK));
     new AVREEPROM(cpu, { readMemory: (a) => this.rom[a % 1024], writeMemory: (a, v) => { this.rom[a % 1024] &= v; this.romAt++; }, eraseMemory: (a) => { this.rom[a % 1024] = 0xff; this.romAt++; } }, { ...eepromConfig, eraseCycles: 27200, writeCycles: 27200 });
     const uart = (this.uart = new AVRUSART(cpu, usart0Config, CLOCK)); this.line = true; this.hearing = false; this.queue = []; let unread = false;
     uart.onByteTransmit = (b) => { this.seen.tx = this.time; if (this.usb) { this.sent.push(b); this.total++; if (b === 10) this.ends.push(this.time); if (this.sent.length > 40000) { this.sent.splice(0, 20000); this.ends = this.ends.slice(-20000); } } if (this.wired.has('TX')) this.frame(b); };
@@ -156,7 +164,7 @@ export class Nano {
 
   /** ყველა ფეხი თავისუფალია: ასეა გადატვირთვისას და კვების გარეშე. */
   private free() { this.dirty = false; for (const p of this.pins) { const was = p.ru !== LEAK || p.rd !== OPEN; Object.assign(p, { state: PinState.Input, flips: 0, high: 0, since: 0, fast: false, level: undefined }); this.put(p, LEAK, OPEN); if (was) this.host.kick(); } }
-  private off() { if (!this.on) return; this.idle = this.host.circuit.time; this.on = false; this.held = false; this.free(); }
+  private off() { if (!this.on) return; this.nap = 0; this.idle = this.host.circuit.time; this.on = false; this.held = false; this.free(); }
 
   /** კვება, გადატვირთვის ფეხი და შესავლების დონეები წრედის ახალი მდგომარეობიდან. */
   watch() {
@@ -184,21 +192,35 @@ export class Nano {
   private bus(p: Pin) { return this.twi.on && (p.id === 'A4' || p.id === 'A5'); }
   private stateOf(p: Pin): PinState {
     if (p.id === 'TX' && this.uart.txEnable) return this.line ? PinState.High : PinState.Low; const s = this.ports[p.port].pinState(p.bit);
+    if ((p.id === 'D11' || p.id === 'D13') && this.bus4.on && (s === PinState.High || s === PinState.Low)) return (p.id === 'D11' ? this.bus4.mosi : this.bus4.sck) ? PinState.High : PinState.Low;
     return this.bus(p) ? (!(p.id === 'A4' ? this.twi.sda : this.twi.scl) ? PinState.Low : s === PinState.InputPullUp ? s : PinState.Input) : s;
   }
 
   /** პროგრამას t მომენტამდე ასრულებს. ფეხის გადართვამდე წრედი იმავე მომენტამდე მიჰყავს. */
   run(t: number) {
     while (this.on && !this.held) {
-      const cpu = this.cpu, end = (t - this.base) * CLOCK; if (cpu.cycles >= end) return;
-      const stop = Math.min(end, this.slot);
-      while (cpu.cycles < stop && !this.dirty) { avrInstruction(cpu); cpu.tick(); if (cpu !== this.cpu) break; }
+      const cpu = this.cpu, end = (t - this.base) * CLOCK, guard = this.dog.at === undefined ? Infinity : (this.dog.at - this.base) * CLOCK;
+      if (cpu.cycles >= guard - 0.5) { if (this.dog.bark()) { this.boot(this.time, 8); continue; } } else if (cpu.cycles >= end - (this.nap === 2 ? 0.5 : 0)) return;
+      const stop = Math.min(end, this.slot, guard);
+      if (this.nap) this.sleep(this.nap === 2 ? Math.min(end, guard) : stop);
+      else while (cpu.cycles < stop && !this.dirty) { if (this.drowsy && this.flash[cpu.pc] === 0x9588) { this.fall(); break; } avrInstruction(cpu); cpu.tick(); if (cpu !== this.cpu) break; }
       if (cpu !== this.cpu || !this.on || this.held) continue;
       if (this.dirty) { this.dirty = false; this.switched(); }
       if (this.on && cpu === this.cpu && cpu.cycles >= this.slot) { this.average(); this.slot += SLOT; }
     }
     this.idle = Math.max(this.idle, t);
   }
+  /** SLEEP ბრძანება: პროცესორი ჩერდება, სანამ წყვეტა არ გააღვიძებს. */
+  private fall() { const m = (this.cpu.data[0x53] >> 1) & 7; this.cpu.pc++; this.cpu.cycles++; this.nap = m < 2 ? 1 : 2; this.feedChip(); }
+  private sleep(stop: number) {
+    const cpu = this.cpu, pc = cpu.pc;
+    if (this.nap === 1) { const next = (cpu as unknown as { nextClockEvent?: { cycles: number } }).nextClockEvent?.cycles ?? Infinity; cpu.cycles = Math.max(cpu.cycles, Math.ceil(Math.min(stop, next))); cpu.tick(); if (cpu.pc !== pc) this.rouse(); return; }
+    // ღრმა ძილში ტაქტი დგას: დრო გადის, ტაიმერები და millis კი არ იცვლება
+    cpu.tick(); if (cpu.pc !== pc) { this.rouse(); this.base += 16384 / CLOCK; } else if (stop > cpu.cycles) this.base += (stop - cpu.cycles) / CLOCK;
+  }
+  private rouse() { if (!this.nap) return; this.nap = 0; this.feedChip(); }
+  private get hunger() { return this.nap === 2 ? (this.dog.at === undefined ? ASLEEP : WATCHED) : this.nap ? DOZING : AWAKE; }
+  private feedChip() { if (!this.chip) return; this.host.reach(this.time); this.chip.r = this.hunger; this.host.kick(); }
   private limit(p: Pin) { return this.bus(p) ? Infinity : this.near.has(p.id) ? Math.max(100, this.exact) : this.exact; }
   /** სერიალურ კავშირში მონაწილე დაფა სხვა დაფებს ერთ ბიტზე ბევრად ხშირად უნდა დაელოდოს, s. */
   get patience() { if (this.on && !this.held && this.twi.on && this.twi.busy) return 5e-6; return this.on && !this.held && (this.near.has('TX') && this.uart.txEnable || this.near.has('RX') && this.uart.rxEnable) ? this.bit / CLOCK / 6 : Infinity; }
