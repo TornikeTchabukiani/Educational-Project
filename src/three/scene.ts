@@ -128,6 +128,8 @@ export class BoardScene {
   post(uuid: string, pin: string): Point | undefined { return this.built.get(uuid)?.obj.userData.posts?.[pin]; }
   control(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.control?.(x); }
   display(uuid: string, s: SupplyState) { this.built.get(uuid)?.obj.userData.display?.(s); }
+  /** დინამიკის მემბრანა და ბგერის ტალღები: სიძლიერე 0-დან 1-მდე, სიხშირე Hz-ებში. */
+  sound(uuid: string, level: number, pitch: number) { this.built.get(uuid)?.obj.userData.sound?.(level, pitch); }
   glow(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.glow?.(x); }
   /** მიკროკონტროლერის დაფის შუქდიოდები: L, PWR, RX, TX. */
   lamps(uuid: string, x: number[]) { this.built.get(uuid)?.obj.userData.lamps?.(x); }

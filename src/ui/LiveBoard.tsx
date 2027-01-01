@@ -11,6 +11,7 @@ import { display } from './Instruments';
 import { AnalyzerBody, LcrBody } from './Pro';
 import { LogicBody } from './Logic';
 import { ScopeScreen } from './Scope';
+import { SoundButton, type Ring } from './SoundButton';
 import { store, type Origin } from './store';
 import { useSimulation } from './useSimulation';
 
@@ -32,8 +33,9 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   const current = stable.current.project, phone = usePhone();
   const dots = useRef(new Map<string, HTMLElement>());
   // დაფის გარეშე მხოლოდ შუქდიოდები ჩანს, ამიტომ სცენის ადგილას მათი ნიშნები დგას
-  const shade = useRef({ lamps: (id: string, x: number[]) => { const i = lamps.current.get(id); if (i) i.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow: (id: string, x: number) => { const i = dots.current.get(id); if (i) i.style.opacity = String(Math.min(1, x * 1.3)); }, segments() {}, control() {}, display() {} } as unknown as BoardScene);
-  const { snap, sim, logOf } = useSimulation(current, (bare || visible) && !failed && !off && (!pad || pad.on), 1, bare ? shade : scene), log = mcu && logOf(mcu.uuid);
+  const shade = useRef({ lamps: (id: string, x: number[]) => { const i = lamps.current.get(id); if (i) i.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow: (id: string, x: number) => { const i = dots.current.get(id); if (i) i.style.opacity = String(Math.min(1, x * 1.3)); }, segments() {}, control() {}, display() {}, sound() {} } as unknown as BoardScene);
+  const ring = useRef<Ring>(null), noisy = initial.parts.some((p) => p.def === 'speaker');
+  const { snap, sim, logOf } = useSimulation(current, (bare || visible) && !failed && !off && (!pad || pad.on), 1, bare ? shade : scene, undefined, ring), log = mcu && logOf(mcu.uuid);
   const set = (id: string, v: number) => setControl((c) => ({ ...c, [id]: v }));
   const latest = useRef(current); latest.current = current;
 
@@ -64,10 +66,10 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   const written = pad && log && <CodePad key={turn} pad={pad} boards={two ? nanos.slice(0, 2).map((p, i) => ({ name: p.ref, bad: !!(i ? padB : padA).problems.length })) : undefined} board={turn} setBoard={setTurn} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamps={bare && !lit ? nanos.slice(0, two ? 2 : 1).map((p) => ({ name: two ? `${p.ref} L` : 'L', ref: (e: HTMLElement | null) => { if (e) lamps.current.set(p.uuid, e); else lamps.current.delete(p.uuid); } })) : undefined} onOpen={bare && !phone ? open : undefined} />;
   // დაფის გარეშე მუშაობისას ღილაკი და სახელური პროგრამის ქვეშ ჩანს
   const loose = bare && !still ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)) : [];
-  if (bare) return <div className="liveboard">{written}{loose.length + leds.length > 0 && <div className="under"><div className="knobs">{leds.length > 0 && <div className={leds.length > 5 ? 'marks many' : 'marks'}>{leds.map((p) => <span key={p.uuid} className="lampmark"><i style={{ '--lamp': dyes[p.params.color] ?? dyes[0] } as CSSProperties} ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
+  if (bare) return <div className="liveboard">{written}{(loose.length + leds.length > 0 || noisy) && <div className="under">{noisy && <SoundButton ref={ring} />}<div className="knobs">{leds.length > 0 && <div className={leds.length > 5 ? 'marks many' : 'marks'}>{leds.map((p) => <span key={p.uuid} className="lampmark"><i style={{ '--lamp': dyes[p.params.color] ?? dyes[0] } as CSSProperties} ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
   return (
     <div className="liveboard">
-      <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა.</p>}<div className="views"><button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>
+      <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა.</p>}<div className="views">{noisy && <SoundButton ref={ring} />}<button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>
       {scope && <div className="livescope">{snap && snap.trace.t.length > 1 ? <ScopeScreen scope={scope} trace={snap.trace} hold={false} /> : <div className="screen off">სიგნალს ველოდებით</div>}</div>}
       {analyzer && <div className="livescope"><AnalyzerBody q={tuned && tuned.kind === 'spectrum' ? tuned : analyzer} snap={snap} change={setTuned} probes={null} /></div>}
       {lcr && <div className="livescope"><LcrBody q={tuned && tuned.kind === 'lcr' ? tuned : lcr} view={current} seen={tuned && tuned.kind === 'lcr' ? tuned : lcr} change={setTuned} probes={null} /></div>}

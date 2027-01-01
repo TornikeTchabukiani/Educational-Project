@@ -29,6 +29,8 @@ export interface Frame {
   burnt: string[]; glow: [uuid: string, x: number][]; faces: [uuid: string, x: number[]][]; relays: [uuid: string, on: number][];
   /** მიკროკონტროლერის დაფის შუქდიოდები: L, PWR, RX, TX. */
   lamps: [uuid: string, x: number[]][];
+  /** დინამიკების დენი წინა კადრის შემდეგ; მხოლოდ რეალურ დროში. */
+  hum: [uuid: string, i: Float32Array][];
   report?: Report;
 }
 /** ანგარიშებს შორის უმცირესი დრო, ms. */
@@ -46,12 +48,13 @@ export class Engine {
     if (o.k === 'send') { this.sim.send(o.uuid, o.bytes); return undefined; }
     if (o.k === 'reset') { this.sim.reset(o.uuid); return undefined; }
     const now = performance.now(); this.sim.focus = o.focus; this.sim.advance(Math.min(0.1, (now - this.last) / 1000), o.speed); this.last = now;
-    return this.frame(this.sim, now);
+    const f = this.frame(this.sim, now); if (o.speed !== 1) f.hum = []; return f;
   }
 
   private frame(s: Simulation, now: number): Frame {
-    const f: Frame = { burnt: [], glow: [], faces: [], relays: [], lamps: [] };
+    const f: Frame = { burnt: [], glow: [], faces: [], relays: [], lamps: [], hum: [] };
     for (const p of this.project.parts) {
+      if (p.def === 'speaker') { const x = s.hear(p.uuid); if (x) f.hum.push([p.uuid, x]); }
       if (s.isBroken(p.uuid)) { f.burnt.push(p.uuid); if (p.def === 'nano') f.lamps.push([p.uuid, [0, 0, 0, 0]]); }
       // თვალი სიკაშკაშეს არაწრფივად აღიქვამს, ამიტომ ფესვი
       else if (p.def === 'lamp') { const T = s.brightness(p.uuid); if (T !== undefined) f.glow.push([p.uuid, T < 900 ? 0 : Math.min(1.35, (T / 2400) ** 7)]); }

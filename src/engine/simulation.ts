@@ -1,3 +1,4 @@
+import { Ear } from './ear';
 import { SEGMENTS, segmentCurrents } from '../model/segments';
 import type { Channel, Instrument, Meter, Part, Project, Reading } from '../model/types';
 import type { Connections } from '../model/connect';
@@ -73,6 +74,9 @@ export class Simulation {
   private sums = new Map<string, Mean>();
   private shown = new Map<string, Mean>();
   private light = new Map<string, Mean>();
+  private ears = new Map<string, Ear>();
+  /** დინამიკის დენი წინა კადრის შემდეგ, თანაბარი ბიჯით. */
+  hear(uuid: string) { return this.ears.get(uuid)?.take(); }
   /** კონტაქტი ახლახან გადაირთო: პირველი ნაბიჯები ძალიან წვრილი უნდა იყოს. */
   private jolt = false;
   private boards = new Map<string, Nano>();
@@ -232,6 +236,7 @@ export class Simulation {
       if (part.def === 'supply') { if (-r.i['+'] > part.params.current * 0.99) this.limiting.add(part.uuid); else this.limiting.delete(part.uuid); }
       if (part.def === 'led') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(Math.max(0, r.i.A), this.weight); }
       if (part.def === 'nano') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.current(`${part.uuid}:${nanoAt.led}`)[0] ?? 0, this.weight); }
+      if (part.def === 'speaker') { let e = this.ears.get(part.uuid); if (!e) this.ears.set(part.uuid, (e = new Ear())); e.add(broken ? 0 : r.i['1'] ?? 0, h); }
       if (part.def === 'sevenseg') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = SEGMENTS.map(() => new Mean()))); segmentCurrents(r, !!part.params.type).forEach((i, k) => l[k].add(broken ? 0 : i, this.weight)); }
       if (part.def === 'lamp') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.heat(`${part.uuid}:0`), this.weight); }
       if (this.drain && 'capacity' in part.params && !broken) changed = this.discharge(part, r, h) || changed;

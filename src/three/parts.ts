@@ -190,7 +190,15 @@ function speaker(a: V3, b: V3, pose: Pose) {
   const body = new THREE.Group(), magnet = mesh(cyl(5, 3, 40), mat('#6e7378', 0.4, 0.6)), basket = mesh(lathe([[5, 0], [9.6, 3.4], [10.4, 3.4], [10.4, 4.2], [9.4, 4.2]]), mat('#2c2f33', 0.5, 0.4)), cone = mesh(lathe([[2.6, 1.4], [8.6, 3.7], [9, 4.3], [9.6, 4.1]]), mat('#3f4347', 0.85)), cap = mesh(new THREE.SphereGeometry(3, 28, 14, 0, 7, 0, 1.25), mat('#22252a', 0.6));
   for (const q of [basket, cone]) (q.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   magnet.position.y = -1.5; cap.position.y = 0.6; body.add(magnet, basket, cone, cap);
-  return radial(a, b, body, pose, { rise: 8, foot: 5, r: 3 });
+  const g = radial(a, b, body, pose, { rise: 8, foot: 5, r: 3 }), ring = new THREE.TorusGeometry(1, 0.045, 8, 64).rotateX(Math.PI / 2);
+  const waves = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.visible = false; m.userData.mark = true; m.raycast = () => {}; body.add(m); return m; });
+  // ნამდვილი რხევა თვალისთვის ძალიან სწრაფია, ამიტომ მემბრანა ნელა მოძრაობს. ტალღებს შორის მანძილი კი სიხშირის უკუპროპორციულია, როგორც ჰაერში
+  g.userData.sound = (level: number, pitch: number) => {
+    const t = performance.now() / 1000, f = pitch || 200, lift = level * 0.9 * Math.sin(2 * Math.PI * t * Math.min(13, 4 + f / 90)); cone.position.y = lift; cap.position.y = 0.6 + lift;
+    const gap = Math.min(13, Math.max(2.6, 2300 / f)), reach = 23;
+    waves.forEach((m, k) => { const s = ((t * 20) % gap) + k * gap, far = s / reach; m.visible = level > 0.02 && far < 1; if (!m.visible) return; m.position.y = 4.5 + s * 0.75; m.scale.set(8.5 + s * 0.55, 8, 8.5 + s * 0.55); (m.material as THREE.MeshBasicMaterial).opacity = (1 - far) * Math.min(1, 0.6 + level); });
+  };
+  return g;
 }
 /** E10 ნათურა ვაზნაში; media.ts-ის ზომები სანტიმეტრებშია, აქ კი მილიმეტრებში გვჭირდება. */
 function filament(a: V3, b: V3, pose: Pose) {

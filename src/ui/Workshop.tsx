@@ -27,6 +27,7 @@ import { meetsAll, partText } from '../search/find';
 import { openCircuit, Results, walk } from './Finder';
 import { forget, Learn, visit } from './Learn';
 import { Sheet, spotName, type SheetHandle } from './Sheet';
+import { SoundButton, type Ring } from './SoundButton';
 import { newSetup, Spice } from './Spice';
 import { RealPanel } from './Conditions';
 import { emptyProject, parseProject, store, useStore } from './store';
@@ -91,7 +92,8 @@ export function Workshop() {
   const activate = useCallback((source: Project['source']) => { const p = store.get().project; if (p.source !== source) store.edit({ ...p, source }, false); }, []);
   const showPane = (k: Pane) => { renderPane(k); remember('wredebi.pane', k); if (k !== 'both') activate(k === 'sheet' ? 'schematic' : 'board'); if (k === 'board') setSpice(false); };
   const view3d = useMemo(() => activeView(project), [project]);
-  const { snap, sim, logOf } = useSimulation(view3d, running, speed, scene, selected);
+  const ring = useRef<Ring>(null);
+  const { snap, sim, logOf } = useSimulation(view3d, running, speed, scene, selected, ring);
   const part = project.parts.find((q) => q.uuid === selected), jumper = project.jumpers.find((q) => q.uuid === selected);
   const powered = view3d.parts.some((q) => polesOf(q));
   // მიკროკონტროლერის პროგრამა
@@ -535,6 +537,7 @@ export function Workshop() {
         {docked && part && part.def !== 'nano' && <div className="quick"><b>{part.ref}</b><Control part={part} set={(control) => setPart(part.uuid, { control }, false)} /><button onClick={() => setCoding(false)}>თვისებები</button></div>}
         <div className="float">
           {origin && <a className="button" href={`#reference/${origin.id}`} title={origin.title}>← სტატიაში: {origin.title}</a>}
+          {running && speed === 1 && project.parts.some((q) => q.def === 'speaker') && <SoundButton ref={ring} />}
           {running && <select aria-label="სიმულაციის სიჩქარე" value={speed} onChange={(e) => setSpeed(+e.target.value)}>{speeds.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
           {tool.k === 'wire' && <span className="colors" role="group" aria-label="სადენის ფერი"><button aria-pressed={!color} onClick={() => setColor(undefined)}>ავტო</button>{wireColors.map((c) => <button key={c} aria-label={`ფერი ${c}`} aria-pressed={color === c} style={{ background: c }} onClick={() => setColor(c)} />)}</span>}
         </div>
