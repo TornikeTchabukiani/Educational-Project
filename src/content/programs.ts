@@ -2714,4 +2714,437 @@ int main(void) {
   }
 }
 ` },
+  scale: { title: 'გამა: დო, რე, მი', view: 'none', code: `const int DINAMIKI = 8;
+// დო რე მი ფა სოლ ლა სი დო, სიხშირე Hz-ებში
+const int GAMA[8] = {262, 294, 330, 349, 392, 440, 494, 523};
+
+void setup() {
+  for (int i = 0; i < 8; i++) {
+    tone(DINAMIKI, GAMA[i]);
+    delay(300);
+    noTone(DINAMIKI);
+    delay(30);
+  }
+}
+
+void loop() {
+}
+` },
+  notefreq: { title: 'ნოტების სიხშირის გამოთვლა', code: `const char *NOTA[13] = {"do", "do#", "re", "re#", "mi", "fa", "fa#",
+                        "sol", "sol#", "la", "la#", "si", "do"};
+
+void setup() {
+  Serial.begin(9600);
+  for (int i = 0; i < 13; i++) {
+    float f = 440 * pow(2, (i - 9) / 12.0);   // la ნოტა მე-9 ადგილზეა
+    Serial.print(NOTA[i]);
+    Serial.print("\\t");
+    Serial.println(f);
+  }
+}
+
+void loop() {
+}
+` },
+  theremin: { title: 'ნოტის არჩევა სახელურით', view: 'none', code: `const int DINAMIKI = 8;
+const int GAMA[8] = {262, 294, 330, 349, 392, 440, 494, 523};
+int wina = -1;            // რომელი ნოტა ჟღერს ახლა
+
+void setup() {
+}
+
+void loop() {
+  int i = analogRead(A0) / 128;     // 0-დან 7-მდე
+  if (i != wina) {
+    wina = i;
+    tone(DINAMIKI, GAMA[i]);
+  }
+}
+` },
+  odetojoy: { title: 'ბეთჰოვენის „სიხარულის ოდა“', view: 'none', code: `const int DINAMIKI = 8;
+const int DO = 262, RE = 294, MI = 330, FA = 349, SOL = 392;
+
+struct Nota {
+  int f;          // სიხშირე, Hz
+  byte t;         // ხანგრძლივობა მერვედებში
+};
+
+const Nota MELODIA[] = {
+  {MI, 2}, {MI, 2}, {FA, 2}, {SOL, 2}, {SOL, 2}, {FA, 2}, {MI, 2}, {RE, 2},
+  {DO, 2}, {DO, 2}, {RE, 2}, {MI, 2}, {MI, 3}, {RE, 1}, {RE, 4}
+};
+const int N = sizeof(MELODIA) / sizeof(MELODIA[0]);
+
+int i = 0;
+unsigned long shemdegi = 0;     // როდის დაიწყება შემდეგი ნოტა
+
+void setup() {
+}
+
+void loop() {
+  if (millis() >= shemdegi) {
+    int mervedi = map(analogRead(A0), 0, 1023, 350, 100);   // ms
+    unsigned int t = MELODIA[i].t * mervedi;
+    tone(DINAMIKI, MELODIA[i].f, t * 9 / 10);   // ბოლოს მოკლე პაუზა რჩება
+    shemdegi = millis() + t;
+    i = (i + 1) % N;
+  }
+}
+` },
+  beep: { title: 'ბგერა tone ბრძანების გარეშე', view: 'none', code: `const int DINAMIKI = 8;
+
+void setup() {
+  pinMode(DINAMIKI, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(DINAMIKI, HIGH);
+  delayMicroseconds(1136);      // ნახევარი პერიოდი
+  digitalWrite(DINAMIKI, LOW);
+  delayMicroseconds(1136);
+}
+` },
+  tonec: { title: '440 Hz სუფთა C ენაზე', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <avr/interrupt.h>
+
+ISR(TIMER1_COMPA_vect) {
+  PINB = (1 << PB0);                       // D8 ფეხი საწინააღმდეგო დონეზე გადადის
+}
+
+int main(void) {
+  DDRB |= (1 << PB0);
+  TCCR1B = (1 << WGM12) | (1 << CS11);     // CTC რეჟიმი, 16 MHz / 8
+  OCR1A = 2272;                            // 2 000 000 / (2 · 440) - 1
+  TIMSK1 |= (1 << OCIE1A);
+  sei();
+  while (1) {}
+}
+` },
+  pulse1: { title: 'იმპულსის ხანგრძლივობის გაზომვა', code: `const int GAMOSAVALI = 3;
+const int SHESAVALI = 7;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GAMOSAVALI, OUTPUT);
+  pinMode(SHESAVALI, INPUT);
+  analogWrite(GAMOSAVALI, 64);
+}
+
+void loop() {
+  unsigned long t = pulseIn(SHESAVALI, HIGH);   // მიკროწამები
+  Serial.println(t);
+  delay(500);
+}
+` },
+  duty: { title: 'პერიოდი, სიხშირე და შევსების კოეფიციენტი', code: `const int GAMOSAVALI = 3;
+const int SHESAVALI = 7;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GAMOSAVALI, OUTPUT);
+}
+
+void loop() {
+  analogWrite(GAMOSAVALI, analogRead(A0) / 4);
+
+  unsigned long m = pulseIn(SHESAVALI, HIGH, 10000);   // მაღალი დონე, მკწმ
+  unsigned long d = pulseIn(SHESAVALI, LOW, 10000);    // დაბალი დონე, მკწმ
+  if (m == 0 || d == 0) {
+    Serial.println("იმპულსი არ არის");
+  } else {
+    unsigned long T = m + d;
+    Serial.print(m);
+    Serial.print(" us\\t");
+    Serial.print(1000000.0 / T, 0);
+    Serial.print(" Hz\\t");
+    Serial.print(100.0 * m / T, 0);
+    Serial.println(" %");
+  }
+  delay(300);
+}
+` },
+  morsekey: { title: 'მორზეს გასაღები: წერტილი თუ ტირე?', code: `const int GILAKI = 2;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+}
+
+void loop() {
+  // დაჭერა დაბალი დონეა; დაჭერას 5 წამს ველოდებით
+  unsigned long t = pulseIn(GILAKI, LOW, 5000000) / 1000;   // ms
+  if (t < 20) return;              // კონტაქტის რხევა ან დაჭერა არ ყოფილა
+  Serial.print(t);
+  if (t < 250) Serial.println(" ms\\t.");
+  else Serial.println(" ms\\t-");
+}
+` },
+  ownpulse: { title: 'საკუთარი pulseIn', code: `// მაღალი იმპულსის ხანგრძლივობა მიკროწამებში
+unsigned long impulsi(byte pexi, unsigned long zgvari) {
+  unsigned long t0 = micros();
+  while (digitalRead(pexi) == HIGH) if (micros() - t0 > zgvari) return 0;
+  while (digitalRead(pexi) == LOW) if (micros() - t0 > zgvari) return 0;
+  unsigned long dasawyisi = micros();
+  while (digitalRead(pexi) == HIGH) if (micros() - t0 > zgvari) return 0;
+  return micros() - dasawyisi;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(3, OUTPUT);
+  analogWrite(3, 64);
+  delay(10);
+  Serial.println(impulsi(7, 100000));
+  Serial.println(pulseIn(7, HIGH, 100000));
+}
+
+void loop() {
+}
+` },
+  refs: { title: 'ერთი ძაბვა, ორი საყრდენი', code: `// საყრდენის შეცვლის შემდეგ პირველი გაზომვები არ ვარგა
+int wakitxva() {
+  for (byte i = 0; i < 10; i++) analogRead(A0);
+  return analogRead(A0);
+}
+
+void dabechdva(int n, float vref) {
+  Serial.print(n);
+  Serial.print("\\t");
+  Serial.print(n * vref / 1024 * 1000, 1);
+  Serial.println(" mV");
+}
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  analogReference(DEFAULT);        // 5 V
+  dabechdva(wakitxva(), 5.0);
+  analogReference(INTERNAL);       // 1.1 V
+  dabechdva(wakitxva(), 1.1);
+  Serial.println();
+  delay(1000);
+}
+` },
+  vcc: { title: 'კვების ძაბვის გაზომვა სადენის გარეშე', code: `// აბრუნებს 5V ფეხის ძაბვას ვოლტებში
+float kveba() {
+  ADMUX = (1 << REFS0) | 14;        // საყრდენი 5V, შესავალი შიდა 1.1 V
+  delay(5);
+  ADCSRA |= (1 << ADSC);
+  while (ADCSRA & (1 << ADSC)) {}
+  return 1.1 * 1024 / ADC;
+}
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println(kveba());
+}
+
+void loop() {
+}
+` },
+  smooth: { title: 'გლუვი საშუალო', view: 'plot', labels: { x: 'დრო, წმ', y: 'n' }, code: `const float K = 0.1;        // რა ნაწილს ვიღებთ ახალი გაზომვიდან
+float y = 0;
+
+void setup() {
+  Serial.begin(9600);
+  y = analogRead(A0);
+}
+
+void loop() {
+  int x = analogRead(A0);
+  y += K * (x - y);
+
+  Serial.print("გაზომვა:");
+  Serial.print(x);
+  Serial.print(",გლუვი:");
+  Serial.println(y);
+  delay(30);
+}
+` },
+  median: { title: 'საშუალო და მედიანა ხელშეშლის დროს', view: 'plot', labels: { x: 'დრო, წმ', y: 'n' }, code: `const byte N = 5;
+int a[N];                   // ბოლო ხუთი გაზომვა
+byte k = 0;
+
+// ზოგჯერ სადენში მოკლე ხელშეშლა ჩნდება, მაგალითად ძრავის ჩართვისას
+int gazomva() {
+  int x = analogRead(A0);
+  if (random(25) == 0) x += 300;
+  return x;
+}
+
+int mediana() {
+  int b[N];
+  for (byte i = 0; i < N; i++) b[i] = a[i];
+  for (byte i = 0; i < N - 1; i++)          // დალაგება ზრდის მიხედვით
+    for (byte j = i + 1; j < N; j++)
+      if (b[j] < b[i]) { int t = b[i]; b[i] = b[j]; b[j] = t; }
+  return b[N / 2];                          // შუა ელემენტი
+}
+
+void setup() {
+  Serial.begin(9600);
+  for (byte i = 0; i < N; i++) a[i] = analogRead(A0);
+}
+
+void loop() {
+  a[k] = gazomva();
+  int axali = a[k];
+  k = (k + 1) % N;
+
+  int jami = 0;
+  for (byte i = 0; i < N; i++) jami += a[i];
+
+  Serial.print("გაზომვა:");
+  Serial.print(axali);
+  Serial.print(",საშუალო:");
+  Serial.print(jami / N);
+  Serial.print(",მედიანა:");
+  Serial.println(mediana());
+  delay(40);
+}
+` },
+  oversample: { title: '12 ბიტი 10-ბიტიანი გარდამქმნელით', code: `// 16 გაზომვის ჯამი ოთხზე იყოფა: შედეგი 0-დან 4092-მდეა
+int gazomva12() {
+  int jami = 0;
+  for (byte i = 0; i < 16; i++) jami += analogRead(A0);
+  return jami / 4;
+}
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int n = analogRead(A0);
+  int m = gazomva12();
+  Serial.print(n * 5000.0 / 1024, 1);
+  Serial.print(" mV\\t");
+  Serial.print(m * 5000.0 / 4096, 1);
+  Serial.println(" mV");
+  delay(500);
+}
+` },
+  millivolt: { title: 'ზუსტი მილივოლტმეტრი', view: 'plot', labels: { x: 'დრო, წმ', y: 'ძაბვა, mV' }, code: `const float VREF = 1.1;      // დაკალიბრების შემდეგ აქ ზუსტი რიცხვი ჩაწერე
+const float K = 0.2;
+float y = 0;
+
+int sashualo() {              // 16 გაზომვის საშუალო
+  int jami = 0;
+  for (byte i = 0; i < 16; i++) jami += analogRead(A0);
+  return jami / 16;
+}
+
+void setup() {
+  Serial.begin(9600);
+  analogReference(INTERNAL);
+  for (byte i = 0; i < 3; i++) y = sashualo();
+}
+
+void loop() {
+  y += K * (sashualo() - y);
+  Serial.print("mV:");
+  Serial.println(y * VREF * 1000 / 1024, 1);
+  delay(50);
+}
+` },
+  pcbasic: { title: 'წყვეტა A0 და A1 ფეხებზე', code: `volatile int n = 0;
+
+ISR(PCINT1_vect) {          // A0–A5 ფეხების საერთო წყვეტა
+  n++;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(A0, INPUT_PULLUP);
+  pinMode(A1, INPUT_PULLUP);
+  PCMSK1 |= (1 << PCINT8) | (1 << PCINT9);   // რომელი ფეხები: A0 და A1
+  PCICR |= (1 << PCIE1);                     // C ჭიშკრის წყვეტა ნებადართულია
+}
+
+void loop() {
+  Serial.println(n);
+  delay(1000);              // ხანგრძლივი საქმე
+}
+` },
+  pcwho: { title: 'რომელ ღილაკს დააჭირეს?', code: `const byte LED[2] = {3, 4};
+volatile int n[2] = {0, 0};
+volatile unsigned long bolo[2] = {0, 0};
+volatile byte wina = 0b11;             // ღილაკები აშვებულია
+
+ISR(PCINT1_vect) {
+  byte axla = PINC & 0b11;             // A0 და A1 ფეხების დონე
+  byte shecvlili = axla ^ wina;        // რომელი ბიტი შეიცვალა
+  wina = axla;
+
+  for (byte i = 0; i < 2; i++) {
+    if (!(shecvlili & (1 << i))) continue;
+    bool dacherilia = !(axla & (1 << i));
+    if (dacherilia && millis() - bolo[i] > 50) {
+      n[i]++;
+      digitalWrite(LED[i], !digitalRead(LED[i]));
+    }
+    bolo[i] = millis();
+  }
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(A0, INPUT_PULLUP);
+  pinMode(A1, INPUT_PULLUP);
+  pinMode(LED[0], OUTPUT);
+  pinMode(LED[1], OUTPUT);
+  PCMSK1 |= (1 << PCINT8) | (1 << PCINT9);
+  PCICR |= (1 << PCIE1);
+}
+
+void loop() {
+  Serial.print(n[0]);
+  Serial.print("\\t");
+  Serial.println(n[1]);
+  delay(1000);                         // ხანგრძლივი საქმე
+}
+` },
+  pcany: { title: 'წყვეტის ჩართვა ნებისმიერ ფეხზე', code: `// pexi: ნებისმიერი ფეხი D2–D13 ან A0–A5
+void chartePCINT(byte pexi) {
+  *digitalPinToPCMSK(pexi) |= (1 << digitalPinToPCMSKbit(pexi));
+  PCICR |= (1 << digitalPinToPCICRbit(pexi));
+}
+
+ISR(PCINT1_vect) {
+  digitalWrite(3, digitalRead(A0) == LOW);
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(3, OUTPUT);
+  pinMode(A0, INPUT_PULLUP);
+  chartePCINT(A0);
+  Serial.println(PCMSK1, BIN);
+  Serial.println(PCICR, BIN);
+}
+
+void loop() {
+}
+` },
+  pcc: { title: 'PCINT სუფთა C ენაზე', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <avr/interrupt.h>
+
+ISR(PCINT1_vect) {
+  if (PINC & (1 << PC0)) PORTD &= ~(1 << PD3);   // A0 აშვებულია
+  else PORTD |= (1 << PD3);
+  if (PINC & (1 << PC1)) PORTD &= ~(1 << PD4);   // A1 აშვებულია
+  else PORTD |= (1 << PD4);
+}
+
+int main(void) {
+  DDRD |= (1 << PD3) | (1 << PD4);
+  PORTC |= (1 << PC0) | (1 << PC1);              // ამწევი რეზისტორები
+  PCMSK1 = (1 << PCINT8) | (1 << PCINT9);
+  PCICR = (1 << PCIE1);
+  sei();
+  while (1) {}
+}
+` },
 };

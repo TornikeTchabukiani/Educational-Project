@@ -255,6 +255,14 @@ export const circuits = {
     [['j15', rail('BN', 15), BLACK], ['j47', rail('BN', 47), BLACK], ['BN1', 'FN1', BLACK], flat('b15', 24, RED), flat('a7', 25, YELLOW), ['a26', rail('FN', 26), BLACK], ['i18', 'c47', GREEN, 'i44 c44'], ['b46', 'j17', BLUE, 'b42 j42'], flat('a51', 38, ORANGE)], [], 'full'),
   i2c: make(112, 'ორი დაფის I²C კავშირი', [['A1', ...NANO(46).slice(1)] as unknown as Row, NANO_LEFT('A2', 4), press('SW1', 24), ['R1', 'resistor', { 1: 'd36', 2: 'd30' }, { resistance: 4700 }], ['R2', 'resistor', { 1: 'e36', 2: 'e42' }, { resistance: 4700 }]],
     [['j15', rail('BN', 15), BLACK], ['BN1', 'FN1', BLACK], ['a49', rail('FN', 49), BLACK], flat('i14', 24, GREEN), ['a26', rail('FN', 26), BLACK], ['a15', rail('FP', 15), RED], [rail('FP', 36), 'a36', RED], flat('b11', 30, BLUE), flat('c12', 42, YELLOW), ['e30', 'i53', BLUE, 'i30'], ['d42', 'j52', YELLOW, 'j42']], [], 'full'),
+  melody: make(113, 'დინამიკი და სახელური', [NANO(15), ['RV1', 'potentiometer', { 1: 'h1', W: 'h2', 2: 'h3' }, {}, 0.5], ['R1', 'resistor', { 1: 'b25', 2: 'b11' }, { resistance: 220 }], ['LS1', 'speaker', { 1: 'd11', 2: 'd7' }]],
+    [['j18', 'BP15', RED], ['j16', 'BN13', BLACK], ['BP3', 'j3', RED], ['BN1', 'j1', BLACK], flat('i26', 2, YELLOW), ['a7', 'FN6', BLACK], ['a18', 'FN15', BLACK]]),
+  pulsein: make(114, 'D3 ფეხის სიგნალს D7 ფეხი ზომავს', [NANO(15), ['RV1', 'potentiometer', { 1: 'h4', W: 'h5', 2: 'h6' }, {}, 0.4], ['R1', 'resistor', { 1: 'c20', 2: 'c10' }, { resistance: 330 }], ['D1', 'led', { A: 'e10', K: 'e9' }, { color: 0 }]],
+    [['j18', 'BP15', RED], ['j16', 'BN13', BLACK], ['BP5', 'j6', RED], ['BN3', 'j4', BLACK], flat('i26', 5, YELLOW), flat('b20', 24, GREEN), ['a9', 'FN8', BLACK], ['a18', 'FN15', BLACK]]),
+  lowvolt: make(115, 'სუსტი ძაბვა A0 ფეხზე', [NANO(15), ['RV1', 'potentiometer', { 1: 'h4', W: 'h5', 2: 'h6' }, {}, 0.5], ['R1', 'resistor', { 1: 'f12', 2: 'f6' }, { resistance: 39000 }]],
+    [['j18', 'BP15', RED], ['j16', 'BN13', BLACK], ['BP10', 'j12', RED], ['BN3', 'j4', BLACK], flat('i26', 5, YELLOW)], [['V', 'g5', 'BN7']]),
+  pcint: make(116, 'ორი ღილაკი და ორი შუქდიოდი', [NANO(16), ...[1, 5].map((c, i): Row => [`SW${i + 1}`, 'button', { 1: `e${c} f${c}`, 2: `e${c + 2} f${c + 2}` }, { bounce: 0.005 }]), ...[10, 13].flatMap((c, i): Row[] => [[`D${i + 1}`, 'led', { A: `e${c}`, K: `e${c - 1}` }, { color: i * 2 }], [`R${i + 1}`, 'resistor', { 1: `a${c - 1}`, 2: rail('FN', c - 1) }, { resistance: 330 }]])],
+    [['a19', 'FN16', BLACK], ['a3', 'FN2', BLACK], ['a7', 'FN6', BLACK], flat('b21', 10, GREEN), flat('a22', 13, BLUE), flat('i27', 1, WHITE), flat('j26', 5, YELLOW)]),
   tacho: make(110, 'იმპულსების მთვლელი D2 ფეხზე', [NANO(15), clock('FP1', 'FN1', 250)], [['FP17', 'a19', YELLOW], ['a18', 'FN15', BLACK]]),
 } satisfies Record<string, Project>;
 circuits.buttonscan.instruments.push({ kind: 'logic', uuid: uid(99, 200), channels: ['a3', ...Array(7).fill(undefined)].map((red: string | undefined, i) => ({ id: uid(99, 201 + i), ...(red ? { red, name: 'D2' } : {}) })), black: 'FN6', span: 0.02, trigger: 0, edge: 'down', level: 2.5, base: 10 });
@@ -263,6 +271,8 @@ const logic = (no: number, black: string, q: [string, string][], span: number) =
 (circuits.uart as Project).instruments.push(logic(111, 'FN30', [['j18', 'TX']], 2e-3));
 (circuits.i2c as Project).instruments.push(logic(112, 'FN34', [['a30', 'SDA'], ['a42', 'SCL']], 5e-4));
 circuits.pwmrc.instruments.push({ kind: 'scope', uuid: uid(100, 300), view: 'yt', span: 0.01, channels: [{ id: uid(100, 301), source: 'V', red: 'a20', black: 'FN12' }, { id: uid(100, 302), source: 'V', red: 'a9', black: 'FN12' }] });
+circuits.melody.instruments.push({ kind: 'scope', uuid: uid(113, 300), view: 'yt', span: 0.01, channels: [{ id: uid(113, 301), source: 'V', red: 'a25', black: 'FN14' }] });
+circuits.pulsein.instruments.push({ kind: 'scope', uuid: uid(114, 300), view: 'yt', span: 0.01, channels: [{ id: uid(114, 301), source: 'V', red: 'a20', black: 'FN12' }] });
 circuits.lightalarm.instruments.push({ kind: 'scope', uuid: uid(105, 300), view: 'yt', span: 0.01, channels: [{ id: uid(105, 301), source: 'V', red: 'a25', black: 'FN14' }] });
 for (const c of [circuits.lightsense, circuits.tempmeter] as Project[]) c.conditions = { ...ideal, noise: true };
 circuits.analogin.conditions = { ...ideal, noise: true };
