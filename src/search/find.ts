@@ -1,3 +1,4 @@
+import { ready } from '../projects/names';
 import { circuits } from '../content/circuits';
 import { every, placeOf, type Place } from '../content/divisions';
 import { terms } from '../content/terms';
@@ -12,7 +13,7 @@ import { defaults, offered } from '../model/library';
  * საერთო ძებნა: სტატია, მზა წრედი, კომპონენტი, ცდა და ლაბორატორიის ხელსაწყო.
  * სია საიტის მონაცემებიდან თავად დგება, ამიტომ ახალი სტატია ან კომპონენტი აქ ავტომატურად ხვდება.
  */
-export type Kind = 'article' | 'circuit' | 'part' | 'lab' | 'tool';
+export type Kind = 'project' | 'article' | 'circuit' | 'part' | 'lab' | 'tool';
 export interface Hit { kind: Kind; id: string; title: string; /** სად მდებარეობს ან რას ეხება. */ note: string }
 interface Item extends Hit { /** ველები წონის მიხედვით: სახელი, ცნებები, მოკლე აღწერა. */ fields: [weight: number, words: string[]][]; /** ტექსტის ფუძეები, რომლებიც სტატიაში გვხვდება. */ body?: Map<string, number> }
 
@@ -42,7 +43,7 @@ export const meetsAll = (q: string, text: string) => { const list = cut(text); r
 
 const where = (p?: Place) => (p ? (p.track.name === p.chapter.title ? p.division.name : p.track.name) + ` · ${p.chapter.title}` : '');
 /** სტატია, რომელსაც მზა წრედი ეკუთვნის. სხვა შემთხვევაში წრედის სახელი სტატიის id-ს ემთხვევა. */
-export const owners: Record<string, string> = { runner: 'registers', potseries: 'series', emf: 'sources', twolamps: 'coil', opendrain: 'buffers', display: 'decoders', voting: 'multiplexer', adder2: 'adders', mod6: 'synccount', mono: 'timer555', crossing: 'digout', portcount: 'avr', buttonscan: 'buttonin', pwmrc: 'pwmout', running: 'array', stepled: 'func', lightalarm: 'lightsense', lampdrive: 'drive', relaydrive: 'drive', shiftleds: 'shiftout', tacho: 'timerint', lowvolt: 'adcnoise', sleepy: 'sleep', batmon: 'selfpower', spiloop: 'spi' };
+export const owners: Record<string, string> = { irrigation: 'oled', runner: 'registers', potseries: 'series', emf: 'sources', twolamps: 'coil', opendrain: 'buffers', display: 'decoders', voting: 'multiplexer', adder2: 'adders', mod6: 'synccount', mono: 'timer555', crossing: 'digout', portcount: 'avr', buttonscan: 'buttonin', pwmrc: 'pwmout', running: 'array', stepled: 'func', lightalarm: 'lightsense', lampdrive: 'drive', relaydrive: 'drive', shiftleds: 'shiftout', tacho: 'timerint', lowvolt: 'adcnoise', sleepy: 'sleep', batmon: 'selfpower', spiloop: 'spi' };
 export const ownerOf = (circuit: string) => owners[circuit] ?? circuit;
 
 /** კომპონენტის საძიებო ტექსტი: სახელი, მარკა და ჯგუფი. */
@@ -56,6 +57,7 @@ function items(): Item[] {
   for (const { p, count } of knowledge().docs) { if (p.kind === 'tool' || p.kind === 'lab') continue; const m = body.get(p.page) ?? new Map<string, number>(); body.set(p.page, m); for (const [w, n] of count) m.set(w, (m.get(w) ?? 0) + n); if (p.kind === 'body' || p.kind === 'deep') heads.set(p.page, (heads.get(p.page) ?? new Set()).add(p.head)); }
   const notions = (id: string) => [...terms.filter((t) => t[2] === id).map((t) => t[0]), ...BASIC.filter((t) => t[1] === id).map((t) => t[0])].join(' ');
   return (made = [
+    ...ready.map((e): Item => ({ kind: 'project', id: e.id, title: e.title, note: e.about, fields: [[3.2, cut(e.title)], [1.4, cut(`${e.about} პროექტი`)]] })),
     ...every.map((e): Item => ({ kind: 'article', id: e.id, title: titles[e.id] ?? e.title, note: where(placeOf(e.id)), fields: [[3.2, cut(e.title)], [3, cut(titles[e.id] ?? '')], [2.6, cut(notions(e.id))], [1.4, cut(`${e.summary} ${[...(heads.get(e.id) ?? [])].join(' ')}`)]], body: body.get(e.id) })),
     ...Object.entries(circuits).map(([id, c]): Item => ({ kind: 'circuit', id, title: c.title, note: titles[ownerOf(id)] ?? '', fields: [[2.7, cut(c.title)], [1.2, cut(titles[ownerOf(id)] ?? '')]] })),
     ...offered.map((d): Item => ({ kind: 'part', id: d.id, title: d.name, note: d.group, fields: [[2.8, cut(`${d.name} ${d.valueText(defaults(d))}`)], [1, cut(d.group)]] })),

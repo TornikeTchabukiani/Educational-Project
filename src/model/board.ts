@@ -1,6 +1,6 @@
 import { newId } from './uuid';
 import type { BoardSize, ComponentDef, Jumper, Part, Point, Project } from './types';
-import { isSource, library } from './library';
+import { defOf, isSource, library } from './library';
 
 /**
  * სამაკეტო დაფა, ზომები მილიმეტრებში. სამი ზომა ერთსა და იმავე ბადეზე დევს: პირველი სვეტი ყოველთვის ერთ ადგილასაა,
@@ -30,6 +30,8 @@ const sized = new Map<BoardSize, Hole[]>(), sets = new Map<BoardSize, Set<string
 export function holesOn(s: BoardSize = 'half'): Hole[] { let l = sized.get(s); if (!l) { const { cols, rail } = boards[s]; l = holes.filter((h) => (/^[FB]/.test(h.id) ? +h.id.slice(2) <= rail : +h.id.slice(1) <= cols)); sized.set(s, l); sets.set(s, new Set(l.map((h) => h.id))); } return l; }
 export const isOn = (id: string, s: BoardSize = 'half') => { holesOn(s); return sets.get(s)!.has(id); };
 const byId = new Map(holes.map((h) => [h.id, h]));
+/** დაფის გარეთ დარჩენილი სადენის ბოლო: საკუთარი ზოლია, რომელსაც არაფერი უერთდება. პროექტების მაგიდას სჭირდება. */
+export const LOOSE = 80; for (let i = 1; i <= LOOSE; i++) byId.set(`X${i}`, { id: `X${i}`, x: 0, z: 400 + i, strip: `X${i}` });
 function group<T, K>(list: T[], key: (t: T) => K): Map<K, T[]> {
   const m = new Map<K, T[]>();
   for (const t of list) { const k = key(t), g = m.get(k); if (g) g.push(t); else m.set(k, [t]); }
@@ -42,7 +44,7 @@ export function holeOf(id: string): Hole {
   if (!h) throw new Error(`ასეთი ხვრელი არ არსებობს: ${id}`);
   return h;
 }
-export const isHole = (id: string) => byId.has(id);
+export const isHole = (id: string) => byId.has(id) && id[0] !== 'X';
 export const stripOf = (id: string) => holeOf(id).strip;
 export const stripHoles = (id: string) => byStrip.get(stripOf(id))!;
 
@@ -137,8 +139,16 @@ export function idlePins(def: ComponentDef, board: Part['board']): string[] {
 }
 
 /** ხვრელები, რომლებსაც მიკროკონტროლერის პლატა ფარავს: იქ ვერც სხვა კომპონენტი ჩაჯდება და ვერც სადენი. */
+/** ხვრელები, რომლებსაც კორპუსი ფარავს: იქ სადენი ვერ ჩადგება. მილიმეტრებში, პირველი ფეხიდან: მეორე ფეხის გასწვრივ და მის მართობულად (უკან დადებითია). */
+const COVER: Record<string, [from: string, to: string, number, number, number, number]> = { potentiometer: ['1', 'W', -2.2, 7.3, 1, 11.7], oled: ['GND', 'VCC', -9, 16.6, -26.5, 1], microphone: ['+', '-', -3, 5.6, -3, 3], digit4: ['e', 'd', -8.2, 21, -1, 11.4] };
+/** მრგვალი კორპუსი ფეხებს შორის შუა წერტილის გარშემო. */
+const ROUND: Record<string, number> = { lamp: 6.2, speaker: 10.4 };
+const coverOf = (def: ComponentDef, board: Part['board'], size: BoardSize): string[] => {
+  const c = COVER[def.id], r = ROUND[def.id], pins = c ? [c[0], c[1]] : r ? ['1', '2'] : []; if (!pins.length || pins.some((q) => !board[q]?.length)) return []; const [a, b] = pins.map((q) => holeOf(board[q][0])), l = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / l, uz = (b.z - a.z) / l, own = Object.values(board).flat();
+  return holesOn(size).filter((h) => { if (own.includes(h.id)) return false; if (r) return Math.hypot(h.x - (a.x + b.x) / 2, h.z - (a.z + b.z) / 2) < r; const x = h.x - a.x, z = h.z - a.z, u = x * ux + z * uz, v = x * uz - z * ux; return u > c[2] && u < c[3] && v > c[4] && v < c[5]; }).map((h) => h.id);
+};
 export function covered(def: ComponentDef, board: Part['board'], size: BoardSize = 'half'): string[] {
-  if (def.id !== 'nano' || !board.TX) return []; const own = Object.values(board).flat(), at = own.map(holeOf), x = at.map((h) => h.x), z = at.map((h) => h.z), wide = Math.max(...x) - Math.min(...x) > Math.max(...z) - Math.min(...z), dx = wide ? 3 : 1, dz = wide ? 1 : 3;
+  if (def.id !== 'nano' || !board.TX) return coverOf(def, board, size); const own = Object.values(board).flat(), at = own.map(holeOf), x = at.map((h) => h.x), z = at.map((h) => h.z), wide = Math.max(...x) - Math.min(...x) > Math.max(...z) - Math.min(...z), dx = wide ? 3 : 1, dz = wide ? 1 : 3;
   return holesOn(size).filter((h) => h.x > Math.min(...x) - dx && h.x < Math.max(...x) + dx && h.z > Math.min(...z) - dz && h.z < Math.max(...z) + dz && !own.includes(h.id)).map((h) => h.id);
 }
 
@@ -167,8 +177,18 @@ const beyond = (s?: BoardSize) => rightOf(s) - rightOf('half');
 const spotsOf = (s?: BoardSize) => places.map(([x, z]): Point => [x > 45 ? x + beyond(s) : x, z]);
 export function freeSpot(p: Project): Point {
   const spots = spotsOf(p.size);
-  const taken = p.parts.filter((q) => isSource(q.def) && Object.keys(q.board).length).map((q) => q.at ?? HOME);
-  return spots.find(([x, z]) => taken.every(([a, b]) => Math.hypot(a - x, b - z) > 40)) ?? [-67 - 45 * (taken.length - spots.length + 1), 0];
+  const taken = p.parts.filter((q) => isSource(q.def) && Object.keys(q.board).length).map((q) => q.at ?? HOME), far = p.parts.filter((q) => defOf(q.def).remote && Object.keys(q.board).length).map((q) => remoteSpot(q, p.size));
+  return spots.find(([x, z]) => taken.every(([a, b]) => Math.hypot(a - x, b - z) > 40) && far.every(([a, b]) => Math.hypot(a - x, b - z) > 62)) ?? [-67 - 45 * (taken.length - spots.length + 1), 0];
+}
+
+/** დაფის უკან მდგომი ნივთის ადგილი მაგიდაზე: ქოთანი ან წყლიანი ჭიქა. */
+export const remoteSpot = (p: Pick<Part, 'at' | 'board'>, s?: BoardSize): Point => p.at ?? [Math.max(LEFT + 30, Math.min(rightOf(s) - 30, holeOf(Object.values(p.board)[0][0]).x)), -74];
+/** ახალი ნივთის ადგილი, თუ სადენების უკან სხვა ნივთი უკვე დგას. */
+export function remoteFree(p: Project, board: Part['board'], except?: string): Point | undefined {
+  const [x, z] = remoteSpot({ board }, p.size), taken = p.parts.filter((q) => q.uuid !== except && Object.keys(q.board).length).flatMap((q): [Point, number][] => (isSource(q.def) ? [[q.at ?? HOME, 62]] : defOf(q.def).remote ? [[remoteSpot(q, p.size), 82]] : []));
+  const ok = (a: number, b: number) => taken.every(([[c, d], r]) => Math.hypot(a - c, b - d) >= r); if (ok(x, z)) return undefined;
+  for (const b of [z, z - 84]) for (let k = 1; k < 14; k++) for (const s of [1, -1]) if (ok(x + 15 * k * s, b)) return [Math.round(x + 15 * k * s), b];
+  return undefined;
 }
 
 /** მოღუნვის ახალი წერტილის ადგილი სიაში: იმ მონაკვეთში, რომელთანაც ყველაზე ახლოსაა. */

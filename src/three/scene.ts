@@ -2,13 +2,13 @@ import type { Snap } from '../feedback/shot';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { boards, HOME, LEFT, PITCH as P, holeOf, holesOn, isOn, nearestHole, placeAt, rightOf, stripHoles, type Hole } from '../model/board';
+import { boards, HOME, LEFT, PITCH as P, holeOf, holesOn, isOn, nearestHole, placeAt, remoteSpot, rightOf, stripHoles, type Hole } from '../model/board';
 import { clampPin } from '../engine/simulation';
 import { defOf, defaults, isSource, library } from '../model/library';
-import { boardView } from '../model/connect';
+import { boardView, onBoard } from '../model/connect';
 import type { BoardSize, Instrument, Point, Project } from '../model/types';
 import { makePod, podSpot } from './pod';
-import { H, char, dispose, makeJumper, makePart, outline, type Pose, type SupplyState } from './parts';
+import { Clearance, H, char, dispose, makeJumper, makePart, outline, type Pose, type SupplyState } from './parts';
 
 const std = (color: string, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
 
@@ -29,7 +29,7 @@ function printed(size: BoardSize) {
   m.rotation.x = -Math.PI / 2; m.position.set(cx, H + 0.02, 0);
   return m;
 }
-function makeBoard(size: BoardSize) {
+export function makeBoard(size: BoardSize) {
   const { W, D, cx } = bulk(size), holes = holesOn(size), g = new THREE.Group(), body = std('#f4f1e8', 0.55), half = (D - 3.2) / 2;
   for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, half), body); b.position.set(cx, H / 2, s * (1.6 + half / 2)); b.receiveShadow = b.castShadow = true; g.add(b); }
   const mid = new THREE.Mesh(new THREE.BoxGeometry(W, H - 3, 3.2), body); mid.position.set(cx, (H - 3) / 2, 0); g.add(mid);
@@ -97,6 +97,7 @@ export class BoardScene {
     // კადრში დაფაც ეტევა და მის გარშემო მდგომი ყველა მოწყობილობაც
     let [x0, x1, z0, z1] = [LEFT - 0.75, rightOf(this.size) + 0.75, -28, 28]; const devices = this.project?.parts.filter((q) => isSource(q.def)) ?? [];
     for (const [[x, z], d] of devices.length ? devices.map((q) => [q.at ?? HOME, q.def === 'cell-liion' ? 12 : 0] as const) : this.project?.parts.some((q) => q.def === 'nano') ? [] : [[HOME, 0] as const]) { x0 = Math.min(x0, x - 21); x1 = Math.max(x1, x + 21); z0 = Math.min(z0, z - 27 - d); z1 = Math.max(z1, z + 32 + d); }
+    for (const q of this.project?.parts ?? []) if (defOf(q.def).remote && onBoard(q)) { const [x, z] = remoteSpot(q, this.size); x0 = Math.min(x0, x - 42); x1 = Math.max(x1, x + 42); z0 = Math.min(z0, z - 42 - (top ? 16 : q.def === 'pump' ? 92 : 66)); z1 = Math.max(z1, z + 40); } else if (q.def === 'oled' && onBoard(q)) z1 = Math.max(z1, 44);
     if (this.pod) z1 = Math.max(z1, 82);
     const { aspect } = this.camera, k = Math.max(1, (x1 - x0 + 17) / 79 / aspect, (z1 - z0 + 18) / (top ? 79 : 92)), cx = (x0 + x1) / 2, cz = z1 - z0 > 70 ? (z0 + z1) / 2 : 0;
     const reach = Math.max(75, (x1 - x0) / 2 + 12); this.sun.position.set(cx - 45, 120, 55); this.sun.target.position.set(cx, 0, 0); Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, far: 200 + reach }); this.sun.shadow.camera.updateProjectionMatrix();
@@ -117,8 +118,10 @@ export class BoardScene {
     if (size !== this.size) { this.board.removeFromParent(); dispose(this.board); this.size = size; this.board = makeBoard(size); this.scene.add(this.board); this.view(this.mode); }
     if (pod !== this.pod) { this.pod = pod; this.view(this.mode); }
     const want = new Map<string, { sig: string; make: () => THREE.Group }>();
-    for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board, q.at, q.via, isSource(q.def) && size]), make: () => makePart(q, this.mode, true, size) });
-    for (const j of p.jumpers) want.set(j.uuid, { sig: JSON.stringify(j), make: () => makeJumper(j) });
+    for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board, q.at, q.via, (isSource(q.def) || defOf(q.def).remote) && size]), make: () => makePart(q, this.mode, true, size) });
+    // სადენი კორპუსსა და სხვა სადენს ზემოდან უვლის, ამიტომ მისი ფორმა მეზობლებზეც არის დამოკიდებული
+    const around = JSON.stringify([this.mode, p.parts.map((q) => [q.def, q.params, q.board]), p.jumpers]); let clear: Clearance | undefined;
+    for (const j of p.jumpers) want.set(j.uuid, { sig: `${j.uuid}${around}`, make: () => makeJumper(j, (clear ??= new Clearance(p.parts.flatMap((q) => this.built.get(q.uuid)?.obj ?? [])))) });
     for (const [id, b] of this.built) if (want.get(id)?.sig !== b.sig) { b.obj.removeFromParent(); dispose(b.obj); this.built.delete(id); }
     for (const [id, w] of want) if (!this.built.has(id)) { const obj = w.make(); this.items.add(obj); this.built.set(id, { sig: w.sig, obj }); }
     for (const q of p.parts) { const c = defOf(q.def).control; if (c) this.built.get(q.uuid)!.obj.userData.control?.(q.control ?? c.default); }
@@ -133,6 +136,8 @@ export class BoardScene {
   glow(uuid: string, x: number) { this.built.get(uuid)?.obj.userData.glow?.(x); }
   /** მიკროკონტროლერის დაფის შუქდიოდები: L, PWR, RX, TX. */
   lamps(uuid: string, x: number[]) { this.built.get(uuid)?.obj.userData.lamps?.(x); }
+  /** OLED ეკრანი: 128 × 64 ბიტი. */
+  screen(uuid: string, bits: Uint8Array, glare: number) { this.built.get(uuid)?.obj.userData.screen?.(bits, glare); }
   segments(uuid: string, x: number[]) { this.built.get(uuid)?.obj.userData.segments?.(x); }
   burn(uuid: string) { const b = this.built.get(uuid); if (b && !b.sig.startsWith('!')) { b.obj.userData.glow?.(0); char(b.obj); b.sig = `!${b.sig}`; } }
 
@@ -223,11 +228,11 @@ export class BoardScene {
   }
   itemAt(clientX: number, clientY: number): string | undefined { return this.hitAt(clientX, clientY)?.id; }
   /** pin ივსება, როცა მოწყობილობის სადენს მოვხვდით და არა კორპუსს; key დაფის ღილაკია, pad კი მიკროკონტროლერის დაფის ფეხი კურსორთან. */
-  hitAt(clientX: number, clientY: number): { id: string; pin?: string; key?: string; pad?: string } | undefined {
+  hitAt(clientX: number, clientY: number): { id: string; pin?: string; key?: string; pad?: string; body?: boolean } | undefined {
     this.aim(clientX, clientY);
-    const first = this.ray.intersectObjects(this.items.children, true)[0]; let o: THREE.Object3D | null = first?.object ?? null; const pin = o?.userData.pin as string | undefined, key = o?.userData.key as string | undefined;
+    const first = this.ray.intersectObjects(this.items.children, true)[0]; let o: THREE.Object3D | null = first?.object ?? null; const pin = o?.userData.pin as string | undefined, key = o?.userData.key as string | undefined, body = !!o?.userData.body;
     while (o && !o.userData.uuid) o = o.parent;
-    return o ? { id: o.userData.uuid, pin, key, pad: o.userData.padAt?.(first.point) } : undefined;
+    return o ? { id: o.userData.uuid, pin, key, body, pad: o.userData.padAt?.(first.point) } : undefined;
   }
   private resize() {
     const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return;
@@ -258,13 +263,13 @@ export function thumbnails(): Record<string, string> {
       // ლოგიკურ მიკროსქემებს პანელში სია აქვს და არა სურათები
       const nano = d.id === 'nano'; if (d.box && !nano) continue;
       r.setSize(nano ? 340 : 168, nano ? 170 : 120); cam.aspect = nano ? 2 : 1.4; cam.updateProjectionMatrix();
-      const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), ...(nano ? { control: 0 } : {}), board: nano ? placeAt(d, holeOf('d8'), 0)! : d.place.kind === 'leads' ? {} : boards[d.id] ?? (d.place.kind === 'rigid' ? placeAt(d, holeOf('b13'), 0) : undefined) ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
+      const g = makePart({ uuid: d.id, ref: '', def: d.id, params: defaults(d), ...(nano ? { control: 0 } : {}), board: nano ? placeAt(d, holeOf('d8'), 0)! : d.place.kind === 'leads' || d.remote ? {} : boards[d.id] ?? (d.place.kind === 'rigid' ? placeAt(d, holeOf('b13'), 0) ?? placeAt(d, holeOf('e13'), 0) : undefined) ?? { 1: ['c13'], 2: ['c17'] } }, 'angle', false);
       scene.add(g);
       const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
       cam.position.copy(c).add(new THREE.Vector3(-0.35, d.id === 'supply' || d.id === 'generator' ? 0.3 : nano ? 1.5 : d.id === 'relay' || isSource(d.id) ? 1.1 : 0.75, 1).normalize().multiplyScalar(s * (nano ? 1.3 : isSource(d.id) ? 1.9 : 2.05))); cam.lookAt(c);
       r.render(scene, cam); out[d.id] = r.domElement.toDataURL(); g.removeFromParent(); dispose(g);
     }
     r.dispose(); r.forceContextLoss();
-  } catch { /* WebGL-ის გარეშე პანელი ტექსტით რჩება */ }
+  } catch (e) { console.error(String((e as Error).stack)); /* WebGL-ის გარეშე პანელი ტექსტით რჩება */ }
   return (cache = out);
 }

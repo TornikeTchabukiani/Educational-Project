@@ -3585,4 +3585,373 @@ void loop() {
   delay(1000);                // ინდიკატორი ამ დროსაც ანათებს
 }
 ` },
+  soilraw: { title: 'ნიადაგის სენსორის პირდაპირი ჩვენება', view: 'plot', code: `void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int n = analogRead(A0);
+  Serial.print("ჩვენება:");
+  Serial.println(n);
+  delay(200);
+}
+` },
+  soilmap: { title: 'ტენიანობა პროცენტებში', code: `const int SENSORI = A0, LED = 3;
+const int MSHRALI = 573;      // ჩვენება მშრალ მიწაში
+const int SVELI = 245;        // ჩვენება წყლით სავსე მიწაში
+
+int tenianoba() {
+  long jami = 0;
+  for (int i = 0; i < 10; i++) jami += analogRead(SENSORI);
+  int n = jami / 10;
+  return constrain(map(n, MSHRALI, SVELI, 0, 100), 0, 100);
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int t = tenianoba();
+  if (t < 30) digitalWrite(LED, HIGH);      // მცენარეს წყალი სჭირდება
+  if (t > 45) digitalWrite(LED, LOW);
+  Serial.print(t);
+  Serial.println(" %");
+  delay(300);
+}
+` },
+  floatread: { title: 'ავზში წყალია?', view: 'none', code: `const int TIVTIVA = 2, LED = 3;
+
+void setup() {
+  pinMode(TIVTIVA, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  bool wyali = digitalRead(TIVTIVA) == LOW;      // კონტაქტი შეკრულია
+  digitalWrite(LED, !wyali);                     // შუქდიოდი ცარიელ ავზზე გვაფრთხილებს
+}
+` },
+  floatcalm: { title: 'ტალღა აღარ გვატყუებს', code: `const int TIVTIVA = 2, LED = 3;
+const unsigned long LODINI = 1000;      // ამდენ ხანს უნდა გრძელდებოდეს ცვლილება
+
+bool wyali = true;
+unsigned long bolo = 0;                 // როდის ემთხვეოდა ბოლოს ჩვენება დამახსოვრებულს
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TIVTIVA, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  bool axla = digitalRead(TIVTIVA) == LOW;
+  if (axla == wyali) bolo = millis();
+  if (millis() - bolo >= LODINI) {
+    wyali = axla;
+    bolo = millis();
+    Serial.println(wyali ? "წყალი საკმარისია" : "ავზი დაცარიელდა");
+  }
+  digitalWrite(LED, !wyali);
+}
+` },
+  pumptest: { title: 'ტუმბო ირთვება და ითიშება', view: 'none', code: `const int TUMBO = 3;
+
+void setup() {
+  pinMode(TUMBO, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(TUMBO, HIGH);
+  delay(3000);
+  digitalWrite(TUMBO, LOW);
+  delay(2000);
+}
+` },
+  pumpsoft: { title: 'ტუმბო ნელ-ნელა ირთვება', view: 'none', code: `const int TUMBO = 3;
+
+void setup() {
+  pinMode(TUMBO, OUTPUT);
+}
+
+void loop() {
+  for (int i = 80; i <= 255; i += 5) {      // ერთ წამში სრულ ძალამდე
+    analogWrite(TUMBO, i);
+    delay(30);
+  }
+  delay(2000);
+  digitalWrite(TUMBO, LOW);
+  delay(2000);
+}
+` },
+  pumpdose: { title: 'ზუსტად 100 მილილიტრი', code: `const int TUMBO = 3;
+const float XARJI = 14.0;      // მილილიტრი წამში, გაზომე შენს ტუმბოზე
+
+void dausxi(int ml) {
+  unsigned long dro = ml / XARJI * 1000;      // მილიწამები
+  Serial.print(ml);
+  Serial.print(" მლ, ");
+  Serial.print(dro);
+  Serial.println(" მწმ");
+  digitalWrite(TUMBO, HIGH);
+  delay(dro);
+  digitalWrite(TUMBO, LOW);
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TUMBO, OUTPUT);
+  dausxi(30);
+  delay(1000);
+  dausxi(60);
+}
+
+void loop() {
+}
+` },
+  oledhello: { title: 'პირველი ტექსტი ეკრანზე', view: 'none', code: `#include "Ekrani.h"
+
+Ekrani ekrani;
+
+void setup() {
+  ekrani.begin();
+  ekrani.println("გამარჯობა!");
+  ekrani.setTextSize(2);
+  ekrani.print("გონიერი");
+  ekrani.display();
+}
+
+void loop() {
+}
+` },
+  oledshapes: { title: 'წერტილი, ხაზი, წრე და მართკუთხედი', view: 'none', code: `#include "Ekrani.h"
+
+Ekrani ekrani;
+
+void setup() {
+  ekrani.begin();
+  ekrani.drawRect(0, 0, 128, 64);            // ჩარჩო
+  ekrani.drawLine(0, 63, 40, 20);
+  ekrani.drawLine(40, 20, 80, 63);           // სახურავი
+  ekrani.fillCircle(104, 16, 9);             // მზე
+  ekrani.fillRect(32, 44, 16, 19);           // კარი
+  for (int x = 0; x < 128; x += 4) ekrani.drawPixel(x, 58);
+  ekrani.display();
+}
+
+void loop() {
+}
+` },
+  oledlive: { title: 'წამზომი და ავზის დონე', view: 'none', code: `#include "Ekrani.h"
+
+Ekrani ekrani;
+
+void setup() {
+  ekrani.begin();
+}
+
+void loop() {
+  int wami = millis() / 1000;
+  int done = 50 + 45 * sin(millis() / 2000.0);      // ავზის დონე, %
+
+  ekrani.clearDisplay();
+  ekrani.print("დრო: ");
+  ekrani.print(wami);
+  ekrani.println(" წამი");
+  ekrani.print("წყალი: ");
+  ekrani.print(done);
+  ekrani.print(" %");
+  ekrani.drawRect(0, 40, 128, 20);
+  ekrani.fillRect(2, 42, done * 124 / 100, 16);
+  ekrani.display();
+}
+` },
+  irscreen: { title: 'ნაბიჯი 1: ეკრანი', view: 'none', code: `#include "Ekrani.h"
+
+Ekrani ekrani;
+
+void setup() {
+  ekrani.begin();
+  ekrani.println("სარწყავი");
+  ekrani.println("სისტემა მზადაა");
+  ekrani.display();
+}
+
+void loop() {
+}
+` },
+  irsoil: { title: 'ნაბიჯი 2: სენსორი', code: `#include "Ekrani.h"
+
+const int SENSORI = A0;
+const int MSHRALI = 573;      // ჩვენება მშრალ მიწაში
+const int SVELI = 245;        // ჩვენება სველ მიწაში
+
+Ekrani ekrani;
+
+int tenianoba() {
+  long jami = 0;
+  for (int i = 0; i < 10; i++) jami += analogRead(SENSORI);
+  return constrain(map(jami / 10, MSHRALI, SVELI, 0, 100), 0, 100);
+}
+
+void setup() {
+  Serial.begin(9600);
+  ekrani.begin();
+}
+
+void loop() {
+  int t = tenianoba();
+  Serial.println(t);
+  ekrani.clearDisplay();
+  ekrani.print("მიწა: ");
+  ekrani.print(t);
+  ekrani.print(" %");
+  ekrani.display();
+  delay(300);
+}
+` },
+  irfloat: { title: 'ნაბიჯი 3: ტივტივა', view: 'none', code: `#include "Ekrani.h"
+
+const int TIVTIVA = 2;
+
+Ekrani ekrani;
+
+void setup() {
+  pinMode(TIVTIVA, INPUT_PULLUP);
+  ekrani.begin();
+}
+
+void loop() {
+  bool wyali = digitalRead(TIVTIVA) == LOW;
+  ekrani.clearDisplay();
+  ekrani.println(wyali ? "წყალი არის" : "ავზი შეავსე");
+  ekrani.display();
+  delay(200);
+}
+` },
+  irpump: { title: 'ნაბიჯი 4: ტუმბო', view: 'none', code: `const int TUMBO = 3;
+
+void setup() {
+  pinMode(TUMBO, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(TUMBO, HIGH);
+  delay(1000);
+  digitalWrite(TUMBO, LOW);
+  delay(3000);
+}
+` },
+  irrigation: { title: 'სარწყავი სისტემა', view: 'plot', code: `#include "Ekrani.h"
+
+const int SENSORI = A0, TIVTIVA = 2, TUMBO = 3;
+const int MSHRALI = 573, SVELI = 245;      // შენი სენსორის ორი რიცხვი
+const int DABALI = 35, MAGALI = 60;        // მორწყვის ზღვრები, %
+const unsigned long MORWYVA = 3000;        // ერთი დოზა, მწმ
+const unsigned long SHEWOVA = 6000;        // რამდენ ხანს ველოდებით შეწოვას, მწმ
+const int MAQS = 8;                        // დოზების უდიდესი რაოდენობა
+
+enum Mdgomareoba { LODINI, RWYAVS, SHEIWOVS, CARIELI, SHECDOMA };
+const char *SAXELI[] = {"ველოდები", "ვრწყავ", "იწოვება", "ავზი შეავსე", "ნახე სენსორი"};
+
+Ekrani ekrani;
+Mdgomareoba axla = LODINI;
+unsigned long dawyeba = 0, bolo = 0;       // მდგომარეობის დასაწყისი და ეკრანის ბოლო განახლება
+int doza = 0;
+
+int tenianoba() {
+  long jami = 0;
+  for (int i = 0; i < 10; i++) jami += analogRead(SENSORI);
+  return constrain(map(jami / 10, MSHRALI, SVELI, 0, 100), 0, 100);
+}
+
+void gadadi(Mdgomareoba shemdegi) {
+  axla = shemdegi;
+  dawyeba = millis();
+  digitalWrite(TUMBO, axla == RWYAVS);     // ტუმბო მხოლოდ ერთ მდგომარეობაში მუშაობს
+}
+
+void achvene(int t) {
+  ekrani.clearDisplay();
+  ekrani.print("მიწა: ");
+  ekrani.print(t);
+  ekrani.println(" %");
+  ekrani.drawRect(0, 20, 128, 12);
+  ekrani.fillRect(2, 22, t * 124L / 100, 8);
+  ekrani.setCursor(0, 40);
+  ekrani.print(SAXELI[axla]);
+  ekrani.display();
+  Serial.print("ტენიანობა:");
+  Serial.print(t);
+  Serial.print(",ტუმბო:");
+  Serial.println(axla == RWYAVS ? 20 : 0);
+}
+
+void setup() {
+  pinMode(TUMBO, OUTPUT);
+  pinMode(TIVTIVA, INPUT_PULLUP);
+  Serial.begin(9600);
+  ekrani.begin();
+}
+
+void loop() {
+  int t = tenianoba();
+  bool wyali = digitalRead(TIVTIVA) == LOW;
+  unsigned long gavida = millis() - dawyeba;
+
+  if (!wyali && axla != CARIELI) gadadi(CARIELI);
+  switch (axla) {
+    case LODINI:
+      if (t < DABALI) { doza = 1; gadadi(RWYAVS); }
+      break;
+    case RWYAVS:
+      if (gavida >= MORWYVA) gadadi(SHEIWOVS);
+      break;
+    case SHEIWOVS:
+      if (gavida < SHEWOVA) break;
+      if (t >= MAGALI) gadadi(LODINI);
+      else if (doza >= MAQS) gadadi(SHECDOMA);
+      else { doza++; gadadi(RWYAVS); }
+      break;
+    case CARIELI:
+      if (!wyali) dawyeba = millis();      // სამი წამი ითვლება მხოლოდ მაშინ, როცა წყალი არის
+      else if (gavida >= 3000) gadadi(LODINI);
+      break;
+    case SHECDOMA:                         // მხოლოდ გადატვირთვა აბრუნებს სამუშაო რეჟიმში
+      break;
+  }
+
+  if (millis() - bolo >= 500) {
+    bolo = millis();
+    achvene(t);
+  }
+}
+` },
+  oledball: { title: 'ბურთი ეკრანზე', code: `#include "Ekrani.h"
+
+Ekrani ekrani;
+int x = 20, y = 20, dx = 3, dy = 2;
+unsigned long bolo = 0;
+
+void setup() {
+  Serial.begin(9600);
+  ekrani.begin();
+}
+
+void loop() {
+  x += dx;
+  y += dy;
+  if (x < 6 || x > 121) dx = -dx;      // კედელთან მიმართულება იცვლება
+  if (y < 6 || y > 57) dy = -dy;
+
+  ekrani.clearDisplay();
+  ekrani.drawRect(0, 0, 128, 64);
+  ekrani.fillCircle(x, y, 5);
+  ekrani.display();
+
+  Serial.println(millis() - bolo);     // რამდენი მილიწამი დასჭირდა კადრს
+  bolo = millis();
+}
+` },
 };

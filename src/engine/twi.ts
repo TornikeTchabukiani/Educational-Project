@@ -1,4 +1,5 @@
 import type { CPU } from 'avr8js';
+import type { Bus } from './i2c';
 
 /** TWI კვანძის რეგისტრები და ბიტები (ATmega328P). */
 const TWBR = 0xb8, TWSR = 0xb9, TWAR = 0xba, TWDR = 0xbb, TWCR = 0xbc, TWAMR = 0xbd;
@@ -25,7 +26,7 @@ export class Twi {
   private irq = { address: 0x30, flagRegister: TWCR, flagMask: INT, enableRegister: TWCR, enableMask: IE };
 
   /** changed: ხაზი უნდა შეიცვალოს; late: რამდენი ტაქტით ჩამორჩება პროცესორის დრო წრედისას. */
-  constructor(private cpu: CPU, private changed: () => void, private late: () => number) {
+  constructor(private cpu: CPU, private changed: () => void, private late: () => number, /** სწრაფი გზა მოწყობილობებამდე, თუ მაგისტრალს ხელსაწყო არ უყურებს. */ private quick: () => Bus | undefined = () => undefined) {
     cpu.data[TWSR] = IDLE; cpu.data[TWAR] = 0xfe; cpu.data[TWDR] = 0xff;
     cpu.writeHooks[TWSR] = (v) => { cpu.data[TWSR] = (cpu.data[TWSR] & 0xf8) | (v & 3); return true; };
     cpu.writeHooks[TWCR] = (v, old) => {
@@ -38,7 +39,8 @@ export class Twi {
   private get half() { return Math.max(HOLD + 4, 8 + this.cpu.data[TWBR] * 4 ** (this.cpu.data[TWSR] & 3)); }
   private put(sda = this.sda, scl = this.scl) { if (sda === this.sda && scl === this.scl) return; this.sda = sda; this.scl = scl; this.changed(); }
   private tell(status: number) { this.cpu.data[TWSR] = (this.cpu.data[TWSR] & 3) | status; this.cpu.setInterruptFlag(this.irq); }
-  private stop() { this.token++; this.steps = undefined; this.wait = undefined; this.master = false; this.mode = 'none'; }
+  private stop() { this.token++; this.steps = undefined; this.wait = undefined; this.master = false; this.mode = 'none'; this.fast = undefined; }
+  private fast?: Bus;
 
   /** პროგრამამ TWINT ბიტი გაასუფთავა: კვანძი შემდეგ ნაბიჯს იწყებს. */
   private act(v: number) {
@@ -64,11 +66,14 @@ export class Twi {
   }
 
   private *begin(again: boolean): Steps {
+    const q = again ? this.fast : this.at.sda && this.at.scl && this.sda && this.scl ? this.quick() : undefined; this.fast = q;
+    if (q) { this.master = true; this.mode = 'none'; yield this.half * 2; q.start(); this.cpu.data[TWCR] &= ~STA; this.tell(again ? 0x10 : 0x08); return; }
     if (again) { yield HOLD; this.put(true); yield this.half; this.put(true, true); yield 'high'; yield this.half + this.late(); }
     else { do yield 'free'; while (this.busy); this.master = true; this.mode = 'none'; }
     this.put(false); yield this.half; this.put(false, false); yield HOLD; this.cpu.data[TWCR] &= ~STA; this.tell(again ? 0x10 : 0x08);
   }
   private *finish(more: boolean): Steps {
+    const q = this.fast; if (q) { yield this.half * 2; q.stop(); this.fast = undefined; this.master = false; this.cpu.data[TWCR] &= ~STO; this.cpu.data[TWSR] = (this.cpu.data[TWSR] & 3) | IDLE; if (more) { yield this.half; yield* this.begin(false); } return; }
     yield HOLD; this.put(false); yield this.half; this.put(false, true); yield 'high'; yield this.half + this.late(); this.put(true); this.master = false;
     this.cpu.data[TWCR] &= ~STO; this.cpu.data[TWSR] = (this.cpu.data[TWSR] & 3) | IDLE; if (more) { yield this.half; yield* this.begin(false); }
   }
@@ -77,10 +82,12 @@ export class Twi {
     this.put(x); yield this.half - HOLD; this.put(x, true); yield 'high'; const seen = this.at.sda; yield this.half + this.late(); this.put(x, false); yield HOLD; return seen;
   }
   private *write(byte: number, address: boolean): Steps {
+    const q = this.fast; if (q) { yield this.half * 18; const ok = address ? q.call(byte) : q.send(byte); this.tell(!address ? (ok ? 0x28 : 0x30) : byte & 1 ? (ok ? 0x40 : 0x48) : ok ? 0x18 : 0x20); return; }
     for (let i = 7; i >= 0; i--) { const x = !!((byte >> i) & 1); if (!(yield* this.bit(x)) && x) { this.master = false; this.put(true, true); this.tell(LOST); return; } }
     const ack = !(yield* this.bit(true)); this.tell(!address ? (ack ? 0x28 : 0x30) : byte & 1 ? (ack ? 0x40 : 0x48) : ack ? 0x18 : 0x20);
   }
   private *read(ack: boolean): Steps {
+    const q = this.fast; if (q) { yield this.half * 18; this.cpu.data[TWDR] = q.recv(); this.tell(ack ? 0x50 : 0x58); return; }
     let byte = 0; for (let i = 0; i < 8; i++) byte = (byte << 1) | +(yield* this.bit(true));
     yield* this.bit(!ack); this.cpu.data[TWDR] = byte; this.tell(ack ? 0x50 : 0x58);
   }

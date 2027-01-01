@@ -6,20 +6,21 @@ import { experiments, open } from '../lab/experiments';
 import { labItems } from '../lab/items';
 import { lab } from '../lab/store';
 import { defOf } from '../model/library';
+import { ready } from '../projects/names';
 import { find, ownerOf, type Hit, type Kind } from '../search/find';
 import { usePhone } from './device';
 import { visit } from './Learn';
 import { store } from './store';
 
-const names: Record<Kind, string> = { article: 'სტატიები', circuit: 'მზა წრედები', part: 'სახელოსნოს კომპონენტები', lab: 'ცდები', tool: 'ლაბორატორიის ხელსაწყოები' };
+const names: Record<Kind, string> = { project: 'პროექტები', article: 'სტატიები', circuit: 'მზა წრედები', part: 'სახელოსნოს კომპონენტები', lab: 'ცდები', tool: 'ლაბორატორიის ხელსაწყოები' };
 /** რა იხსნება დაჭერისას: ეს კურსორის მიტანისას იწერება. */
-const opens: Record<Kind, string> = { article: 'სტატიის გახსნა', circuit: 'წრედის სახელოსნოში გახსნა', part: 'სახელოსნოში პოვნა', lab: 'ცდის ლაბორატორიაში გახსნა', tool: 'ლაბორატორიაში პოვნა' };
+const opens: Record<Kind, string> = { project: 'პროექტის გახსნა', article: 'სტატიის გახსნა', circuit: 'წრედის სახელოსნოში გახსნა', part: 'სახელოსნოში პოვნა', lab: 'ცდის ლაბორატორიაში გახსნა', tool: 'ლაბორატორიაში პოვნა' };
 const FEW = 5;
 
 /** მზა წრედი სახელოსნოში იხსნება; წინა წრედი ღილაკით „უკან“ ბრუნდება. */
 export function openCircuit(id: string) {
   const c = circuits[id as CircuitId], owner = ownerOf(id), drawing = drawings[id];
-  store.open(drawing ? withSheet(c, drawing) : c, { id: owner, title: pageOf(owner)?.title ?? c.title });
+  const own = ready.find((q) => q.id === id); store.open(drawing ? withSheet(c, drawing) : c, own ? { id, title: own.title, page: 'projects' } : { id: owner, title: pageOf(owner)?.title ?? c.title });
 }
 function go(h: Hit) {
   if (h.kind === 'circuit') { openCircuit(h.id); location.hash = 'workshop'; }
@@ -45,15 +46,15 @@ export function Results({ q, kinds, take, busy, title, none }: { q: string; kind
     <div className="hits">{title && <p className="hitshead">{title}</p>}
       {kinds.filter((k) => found.has(k)).map((k) => { const list = found.get(k)!, all = more.includes(k); return (
         <section key={k} aria-label={names[k]}><h3>{names[k]}</h3><ul>
-          {(all ? list : list.slice(0, FEW)).map((h) => <li key={h.id}>{k === 'article'
-            ? <a className="hit" href={`#reference/${h.id}`} onClick={leave}><b>{h.title}</b><small>{h.note}</small></a>
+          {(all ? list : list.slice(0, FEW)).map((h) => <li key={h.id}>{k === 'article' || k === 'project'
+            ? <a className="hit" href={`#${k === 'project' ? 'projects' : 'reference'}/${h.id}`} onClick={leave}><b>{h.title}</b><small>{h.note}</small></a>
             : <button className="hit" title={opens[k]} disabled={busy && k === 'circuit'} onClick={() => { if (!take?.(h)) go(h); }}><b>{h.title}</b><small>{h.note}</small></button>}</li>)}
         </ul>{list.length > FEW && <button className="morehits" aria-expanded={all} onClick={() => setMore(all ? more.filter((x) => x !== k) : [...more, k])}>{all ? 'ნაკლების ჩვენება' : `კიდევ ${list.length - FEW}`}</button>}</section>); })}
     </div>
   );
 }
 
-const ALL: Kind[] = ['article', 'circuit', 'lab', 'part', 'tool'], READ: Kind[] = ['article'];
+const ALL: Kind[] = ['project', 'article', 'circuit', 'lab', 'part', 'tool'], READ: Kind[] = ['project', 'article'];
 /** ცნობარის ძებნა. სტატიის გვერდზე (`drop`) შედეგები ველის ქვეშ იშლება. */
 export function Finder({ drop, example, onQuery }: { drop?: boolean; /** მაგალითი იმ თემიდან, რომელიც ახლა გახსნილია. */ example: string; onQuery?: (on: boolean) => void }) {
   const [q, put] = useState(''), box = useRef<HTMLDivElement>(null), phone = usePhone(), set = (v: string) => { put(v); onQuery?.(v.trim().length > 1); };

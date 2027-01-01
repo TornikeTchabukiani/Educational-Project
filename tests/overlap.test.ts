@@ -29,7 +29,7 @@ function depth(a: P[], b: P[]) {
 function body(g: THREE.Object3D) {
   const pts: THREE.Vector3[] = []; g.updateMatrixWorld(true);
   g.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || o.userData.mark || o.geometry.type === 'TubeGeometry') return; const a = o.geometry.attributes.position as THREE.BufferAttribute, s = new THREE.Box3().setFromBufferAttribute(a).getSize(new THREE.Vector3());
+    if (!(o instanceof THREE.Mesh) || o.userData.mark || /* დაფის უკან მდგომი ნივთი */ o.userData.body || o.geometry.type === 'TubeGeometry') return; const a = o.geometry.attributes.position as THREE.BufferAttribute, s = new THREE.Box3().setFromBufferAttribute(a).getSize(new THREE.Vector3());
     if ([s.x, s.y, s.z].sort((x, y) => x - y)[1] >= 1.2) for (let i = 0; i < a.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld));
   });
   return { shape: hull(pts.map((v) => [v.x, v.z])), low: Math.min(...pts.map((v) => v.y)), high: Math.max(...pts.map((v) => v.y)) };

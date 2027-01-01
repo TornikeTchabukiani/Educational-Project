@@ -12,5 +12,6 @@ describe('ლაბორატორიის ოთახი', () => {
   });
   it('მაგიდა ღამითაც კარგად არის განათებული', () => { for (let h = 0; h <= 24; h += 0.25) expect(tones(h).light).toBeGreaterThanOrEqual(1.5); });
   it('ნახატი კედელზე მკრთალია', () => { const lum = (c: string) => rgb(c).reduce((s, v, i) => s + v * [0.3, 0.59, 0.11][i], 0); for (let h = 0; h <= 24; h += 0.5) { const t = tones(h); expect(Math.abs(lum(t.line) - lum(t.wallLow))).toBeLessThan(75); } });
-  it('თემას საკუთარი ნახატები აქვს', () => { expect(themes.electromagnetism.length).toBeGreaterThan(8); });
+  it('თემას საკუთარი ნახატები აქვს', () => { expect(themes.electromagnetism.length).toBeGreaterThan(8); expect(themes.projects.length).toBeGreaterThan(8); });
+  it('პროექტების ოთახის ოთხივე კედელს საკუთარი დიდი ნახატი აქვს', () => { expect(new Set(themes.projects.posters!.map((p) => p.wall))).toEqual(new Set([0, 1, 2, 3])); const all = themes.projects.posters!; for (const a of all) for (const b of all) if (a !== b && a.wall === b.wall) expect(a.x + a.w <= b.x || b.x + b.w <= a.x).toBe(true); });
 });

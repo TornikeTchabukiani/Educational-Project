@@ -38,7 +38,7 @@ function Reading({ page, route }: { page: Page; route?: Route }) {
   const keep = (e: MouseEvent) => { if ((e.target as Element).closest('a[href^="#"]')) history.replaceState({ y: scrollY }, ''); };
   return <div className="reading" onClickCapture={keep}><Contents id={page.id} /><div className="page">
     <Finder drop example={track.example} />
-    {(visit.back || visit.from === 'lab') && <p className="return"><a className="button" href={visit.from === 'lab' ? '#lab' : '#workshop'}>← {visit.from === 'lab' ? 'ლაბორატორიაში' : 'სახელოსნოში'} დაბრუნება</a></p>}
+    {(visit.back || visit.from === 'lab' || visit.from === 'projects') && <p className="return"><a className="button" href={`#${visit.from ?? 'workshop'}`}>← {visit.from === 'lab' ? 'ლაბორატორიაში' : visit.from === 'projects' ? 'პროექტების ოთახში' : 'სახელოსნოში'} დაბრუნება</a></p>}
     {route && <p className="wayline"><a href={`#reference/${route.id}`}>სასწავლო გზა: {route.name}</a><span>{n + 1} / {all.length}</span></p>}
     <p className="back"><a href={trackHref(division, track)}>← {division.name}{track.name !== chapter.title && `: ${track.name}`}</a><span>თავი: {chapter.title}</span>
       {!!page.needs?.length && <span>ეყრდნობა: {page.needs.map((x, i) => { const other = placeOf(x)!.division; return <span key={x}>{i > 0 && ', '}<a href={`#reference/${x}`}>{pageOf(x)!.title}</a>{other !== division && ` (${other.name.toLowerCase()})`}</span>; })}</span>}</p>

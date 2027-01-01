@@ -36,7 +36,7 @@ describe('ძებნა', () => {
     expect(ids('კონდესატორი')[0]).toBe('capacitor'); expect(ids('omis kanoni')[0]).toBe('ohm'); expect(ids('კონდ')[0]).toBe('capacitor'); expect(ids('led')[0]).toBe('led'); expect(ids('ჩიპი')[0]).toBe('microchip'); expect(ids('წილადი')[0]).toBe('fraction');
   });
   it('მარკით კომპონენტი იძებნება', () => { expect(ids('595', 'part')).toEqual(['hc595']); expect(ids('npn', 'part')).toEqual(['npn']); expect(ids('კომპასი', 'tool')).toContain('compass'); });
-  it('ძებნიდან ყოველი მზა წრედი იხსნება და უკან დაბრუნება წინა წრედს აღადგენს', () => { for (const id of Object.keys(circuits)) { const was = store.get().project; openCircuit(id); expect(store.get().project.parts.length, id).toBeGreaterThan(0); expect(store.get().origin?.id, id).toBe(ownerOf(id)); store.undo(); expect(store.get().project, id).toBe(was); expect(store.get().origin, id).toBeUndefined(); } });
+  it('ძებნიდან ყოველი მზა წრედი იხსნება და უკან დაბრუნება წინა წრედს აღადგენს', () => { for (const id of Object.keys(circuits)) { const was = store.get().project; openCircuit(id); expect(store.get().project.parts.length, id).toBeGreaterThan(0); expect(store.get().origin?.id, id).toBe(id === 'irrigation' ? id : ownerOf(id)); store.undo(); expect(store.get().project, id).toBe(was); expect(store.get().origin, id).toBeUndefined(); } });
   it('უაზრო ან ერთასოიან ტექსტზე შედეგი არ არის', () => { for (const q of ['', ' ', 'რ', 'xyzq', 'ჟჟჟჟჟჟ']) expect(find(q, KINDS).size, q).toBe(0); });
   it('მოთხოვნილი სახეობების გარდა არაფერი ჩანს', () => { expect([...find('დიოდი', ['article']).keys()]).toEqual(['article']); });
   it('პანელის ფილტრი', () => { expect(meetsAll('შუქდიოდს', 'შუქდიოდი LED Red')).toBe(true); expect(meetsAll('კომპასი', 'კომპარატორი')).toBe(false); });

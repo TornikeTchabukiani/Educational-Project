@@ -2,7 +2,7 @@ import { newId } from '../model/uuid';
 import { strToU8, zipSync } from 'fflate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toKicad } from '../kicad/export';
-import { misfit, alignBend, bendIndex, boards, defaultLeads, fits, freeSpot, HOME, LEFT, lostOn, resize, rightOf, holeOf, nearestHole, newJumper, occupied, middle, placeAt, rotate, seat, shift, turnOf, twoRow, wireColors, type Hole } from '../model/board';
+import { misfit, alignBend, bendIndex, boards, defaultLeads, fits, freeSpot, HOME, LEFT, lostOn, resize, rightOf, holeOf, nearestHole, newJumper, occupied, middle, remoteFree, remoteSpot, placeAt, rotate, seat, shift, turnOf, twoRow, wireColors, type Hole } from '../model/board';
 import { defaults, defOf, eng, isSource, offered, polesOf } from '../model/library';
 import { silk } from '../model/mcu';
 import { CodeError, compile, warm } from '../code/compiler';
@@ -59,7 +59,7 @@ const levels: Record<Level, [name: string, text: string]> = {
   pro: ['მაღალი', 'დამატებით: მოდელის პარამეტრები (β, ESR, γ და სხვა), მათი წყარო და შეზღუდვები, LC მეტრი, სპექტრისა და ლოგიკური ანალიზატორი.'],
 };
 const remember = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* არ არის აუცილებელი */ } return null; };
-const groups = ['წყაროები', 'მიკროკონტროლერები', 'პასიური', 'ნახევარგამტარი', 'მიკროსქემები', ...chipGroups, 'ბგერა', 'მართვა'];
+const groups = ['წყაროები', 'მიკროკონტროლერები', 'პასიური', 'ნახევარგამტარი', 'მოდულები', 'მიკროსქემები', ...chipGroups, 'ბგერა', 'მართვა'];
 const speeds: [number, string][] = [[1, 'რეალური დრო'], [0.1, '10-ჯერ ნელა'], [0.01, '100-ჯერ ნელა'], [0.001, '1000-ჯერ ნელა'], [0.0001, '10 000-ჯერ ნელა']];
 
 function save(name: string, data: BlobPart, type: string) {
@@ -215,9 +215,10 @@ export function Workshop() {
       if (isSource(t.def)) { addSource.current(t.def, t.id, t.like); return true; }
       const c = candidate(t.def, S()?.holeAt(x, y, 4), S()?.pointAt(x, y), t.rot);
       if (!c?.ok) { refuse({ holes: c?.bad?.holes ?? [], text: `${t.id ? live.current.project.parts.find((q) => q.uuid === t.id)?.ref : defOf(t.def).name} აქ არ ეტევა. ${c?.bad?.text ?? 'ფეხები დაფის კიდეს სცდება.'}` }); return false; }
-      const p = store.get().project, d = defOf(t.def), uuid = t.id ?? newId();
-      if (t.id) store.edit({ ...p, parts: p.parts.map((q) => (q.uuid === t.id ? { ...q, board: c.board } : q)) });
-      else store.edit({ ...p, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), ...t.like, board: c.board }] });
+      const p = store.get().project, d = defOf(t.def), uuid = t.id ?? newId(), at = d.remote ? remoteFree(p, c.board, t.id) : undefined, spotted = at ? { at } : {};
+      if (t.id) store.edit({ ...p, parts: p.parts.map((q) => (q.uuid === t.id ? { ...q, board: c.board, ...spotted } : q)) });
+      else store.edit({ ...p, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), ...t.like, board: c.board, ...spotted }] });
+      if (d.remote) { S()?.setProject(store.get().project); S()?.view(viewRef.current); }
       setSelected(uuid); setTool({ k: 'select' }); setMessage(''); return true;
     };
     const wireColor = (from: string, to: string) => {
@@ -302,6 +303,7 @@ export function Workshop() {
       }
       const j = p.jumpers.find((z) => z.uuid === id);
       if (q && isSource(q.def) && !hit!.pin) { const at = s.pointAt(e.clientX, e.clientY); if (at) drag.current = { k: 'device', id, from: at, at: q.at ?? HOME, x: e.clientX, y: e.clientY, moved: false }; return; }
+      if (q && hit!.body && defOf(q.def).remote) { const at = s.pointAt(e.clientX, e.clientY); if (at) drag.current = { k: 'device', id, from: at, at: remoteSpot(q, p.size), x: e.clientX, y: e.clientY, moved: false }; return; }
       if (j || hit!.pin) {
         const pin = hit!.pin, at = s.pointAt(e.clientX, e.clientY), a = j ? flat(j.from) : s.post(id, pin!), b = flat(j ? j.to : q!.board[pin!][0]);
         if (at && a) drag.current = { k: 'bend', id, pin, index: bendIndex(a, viaOf(p, id, pin), b, at), fresh: true, x: e.clientX, y: e.clientY, moved: false };
@@ -536,7 +538,7 @@ export function Workshop() {
         <button className="edge r" aria-label={right ? 'მარჯვენა პანელის აკეცვა' : 'მარჯვენა პანელის გაშლა'} title={right ? 'მარჯვენა პანელის აკეცვა' : 'მარჯვენა პანელის გაშლა'} onClick={() => setRight(!right)}>{right ? '›' : '‹'}</button>
         {docked && part && part.def !== 'nano' && <div className="quick"><b>{part.ref}</b><Control part={part} set={(control) => setPart(part.uuid, { control }, false)} /><button onClick={() => setCoding(false)}>თვისებები</button></div>}
         <div className="float">
-          {origin && <a className="button" href={`#reference/${origin.id}`} title={origin.title}>← სტატიაში: {origin.title}</a>}
+          {origin && <a className="button" href={`#${origin.page ?? 'reference'}/${origin.id}`} title={origin.title}>← {origin.page ? 'პროექტში' : 'სტატიაში'}: {origin.title}</a>}
           {running && speed === 1 && project.parts.some((q) => q.def === 'speaker') && <SoundButton ref={ring} />}
           {running && <select aria-label="სიმულაციის სიჩქარე" value={speed} onChange={(e) => setSpeed(+e.target.value)}>{speeds.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
           {tool.k === 'wire' && <span className="colors" role="group" aria-label="სადენის ფერი"><button aria-pressed={!color} onClick={() => setColor(undefined)}>ავტო</button>{wireColors.map((c) => <button key={c} aria-label={`ფერი ${c}`} aria-pressed={color === c} style={{ background: c }} onClick={() => setColor(c)} />)}</span>}

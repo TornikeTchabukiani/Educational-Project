@@ -1,6 +1,7 @@
 /** ლაბორატორიის ოთახი: ოთხი დახატული კედელი, ჭერი, იატაკი და მაგიდის ფეხები. ფერები საათს მიჰყვება, გაფორმება კი ლაბორატორიის თემას. */
 import * as THREE from 'three';
 import { box, mesh, std } from './kit';
+import { projects } from './wallart';
 
 type C = CanvasRenderingContext2D;
 const S = 8, W = 440, L = 320, TOP = 165, BOT = -74, X = (x: number) => (x + W / 2) * S, Y = (y: number) => (TOP - y) * S;
@@ -26,6 +27,9 @@ export function tones(hour: number): Tones {
   return out;
 }
 
+/** ყოველ ოთახს კედლის საკუთარი ელფერი აქვს. */
+const tinted = (t: Tones, c?: string): Tones => (c ? { ...t, wallTop: hex(mix(t.wallTop, c, 0.3 * (1 - 0.6 * t.lamp))), wallLow: hex(mix(t.wallLow, c, 0.42 * (1 - 0.6 * t.lamp))), line: hex(mix(t.line, '#8d6b3a', 0.7 * (1 - t.lamp))) } : t);
+const hex = (v: string) => `#${v.match(/\d+/g)!.slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join('')}`;
 /** რბილი ხმაური ღრუბლებისთვის. */
 const hash = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
 const noise = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; };
@@ -57,7 +61,7 @@ function plant(c: C, t: Tones, x: number, y: number, h: number) {
   c.fillStyle = t.frame; c.beginPath(); c.moveTo(X(x - 4), Y(y + 7)); c.lineTo(X(x + 4), Y(y + 7)); c.lineTo(X(x + 3), Y(y)); c.lineTo(X(x - 3), Y(y)); c.fill();
 }
 
-type Pen = { c: C; line: (...p: number[]) => void; curve: (f: (u: number) => [number, number], n?: number) => void; dot: (x: number, y: number, r: number, full?: boolean) => void; arrow: (x: number, y: number, u: number, v: number) => void; say: (text: string, x: number, y: number, size?: number) => void };
+export type Pen = { c: C; line: (...p: number[]) => void; curve: (f: (u: number) => [number, number], n?: number) => void; dot: (x: number, y: number, r: number, full?: boolean) => void; arrow: (x: number, y: number, u: number, v: number) => void; say: (text: string, x: number, y: number, size?: number) => void };
 /** ხელით ნახატივით ხაზები სანტიმეტრებში. „F⃗“-ში ისარს ასოს თავზე ვხატავთ. */
 function pen(c: C): Pen {
   const line = (...p: number[]) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) c[i ? 'lineTo' : 'moveTo'](p[i], -p[i + 1]); c.stroke(); };
@@ -65,8 +69,8 @@ function pen(c: C): Pen {
     arrow: (x, y, u, v) => { const a = Math.atan2(v - y, u - x); line(x, y, u, v); line(u - 1.1 * Math.cos(a - 0.45), v - 1.1 * Math.sin(a - 0.45), u, v, u - 1.1 * Math.cos(a + 0.45), v - 1.1 * Math.sin(a + 0.45)); },
     say: (text, x, y, size = 3.6) => { c.font = `italic ${size}px Georgia, "Times New Roman", serif`; const parts = text.split('\u20d7'), all = parts.join(''); c.fillText(all, x, -y); let s = ''; for (const q of parts.slice(0, -1)) { s += q; const b = x + c.measureText(s).width, a = b - c.measureText(s.slice(-1)).width, h = y + size * 0.8; line(a + 0.1, h, b + 0.2, h); line(b - 0.45, h + 0.4, b + 0.2, h, b - 0.45, h - 0.4); } } };
 }
-const TAU = 2 * Math.PI;
-const axes = (p: Pen, w: number, h: number, x: string, y: string) => { p.arrow(0, 0, w, 0); p.arrow(0, 0, 0, h); p.say(x, w - 1.5, -3.4, 2.8); p.say(y, -3.6, h - 2, 2.8); };
+export const TAU = 2 * Math.PI;
+export const axes = (p: Pen, w: number, h: number, x: string, y: string) => { p.arrow(0, 0, w, 0); p.arrow(0, 0, 0, h); p.say(x, w - 1.5, -3.4, 2.8); p.say(y, -3.6, h - 2, 2.8); };
 /** შპალერის ნახატები. თითოეული დაახლოებით 34 × 20 სმ ადგილს იკავებს. */
 const sketches: ((p: Pen) => void)[] = [
   (p) => { axes(p, 30, 17, 't', 'U'); p.curve((u) => [u * 27, 13 * (1 - Math.exp(-4.2 * u))]); p.c.setLineDash([0.9, 0.9]); p.line(0, 13, 28, 13); p.c.setLineDash([]); p.say('U = ℰ(1 − e⁻ᵗ/ᴿᶜ)', 8, 4.5, 2.9); },
@@ -83,16 +87,20 @@ const sketches: ((p: Pen) => void)[] = [
   (p) => { p.say('∮ B⃗ · dl⃗ = μ₀ I', 0, 10, 4.2); p.dot(8, 2.5, 0.6, true); p.dot(8, 2.5, 2.4); p.dot(8, 2.5, 4.3); },
 ];
 /** თემა შპალერს ხატავს. ახალ ლაბორატორიას აქ მხოლოდ საკუთარი ნახატები დაემატება. */
-export const themes = { electromagnetism: sketches };
-export type Theme = typeof sketches;
+export type Sketch = (p: Pen) => void;
+/** დიდი ნახატი ერთ კედელზე. wall: 0 მაგიდის უკან, 1 კართან, 2 მარჯვნივ, 3 მოპირდაპირე. (x, y) მარცხენა ქვედა კუთხეა. */
+export interface Poster { wall: number; x: number; y: number; w: number; h: number; k?: number; draw: Sketch }
+export type Theme = Sketch[] & { /** ჩარჩოებში ჩასმული ნახატები. */ frames?: [number, number, number]; posters?: Poster[]; /** კედლის ფერის ელფერი. */ tint?: string };
+export const themes: Record<'electromagnetism' | 'projects', Theme> = { electromagnetism: sketches, projects };
 type Box = [number, number, number, number];
 /** ხელისშემშლელი ნივთის ადგილას (busy) ნახატი არ იხატება, რომ ფორმულა შუაზე არ გადაიჭრას. */
-function paper(c: C, t: Tones, list: Theme, half: number, busy: Box[], cols: number[], first: number) {
-  c.save(); c.strokeStyle = c.fillStyle = t.line; c.lineCap = c.lineJoin = 'round'; let n = first;
+function paper(c: C, t: Tones, list: Theme, half: number, busy: Box[], cols: number[], first: number, wall: number) {
+  const own = (list.posters ?? []).filter((q) => q.wall === wall); busy = [...busy, ...own.map((q): Box => [q.x - 3, q.y - 2, q.x + q.w + 3, q.y + q.h + 2])]; c.save(); c.strokeStyle = c.fillStyle = t.line; c.lineCap = c.lineJoin = 'round'; let n = first;
   [5, 30, 55, 80, 105, 130, -20, -45].forEach((row, j) => { n = first + j * 5; cols.forEach((col, i) => {
     const x = col + 2.5 * hash(i + first, j), y = row + 1.5 * hash(j, i + 4); if (x < 3 - half || x + 36 > half || busy.some(([a, b, p, q]) => x < p && x + 34 > a && y < q && y + 19 > b)) return;
     c.save(); c.translate(X(x), Y(y)); c.scale(S, S); c.rotate((hash(i + 3 + first, j) - 0.5) * 0.13); c.lineWidth = 0.26; c.globalAlpha = 0.5; list[n++ % list.length](pen(c)); c.restore();
   }); });
+  for (const q of own) { c.save(); c.translate(X(q.x), Y(q.y)); c.scale(S * (q.k ?? 1), S * (q.k ?? 1)); c.lineWidth = 0.32; c.globalAlpha = 0.72; q.draw(pen(c)); c.restore(); }
   c.restore();
 }
 const row = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i * 43);
@@ -115,24 +123,25 @@ const SHELF = 1.5;
 /** კედლები მათი სიგანით. x კედლის შუიდან ითვლება, y კი მაგიდის ზედაპირიდან. */
 const walls = (zw: number): Side[] => [
   { w: W, at: [0, zw], turn: 0, scale: 0.85, draw: (c, t, list) => {
-    paper(c, t, list, W / 2, [[-66, 3, 24, 96], [11, -7, 53, 26]], [-103, 58, 101, -146, -60, -16, 144, -189, 187], 0);
+    paper(c, t, list, W / 2, [[-66, 3, 24, 96], [11, -7, 53, 26]], [-103, 58, 101, -146, -60, -16, 144, -189, 187], 0, 0);
     if (t.lamp < 0.9) glow(c, -28, 40, 130, '#ffffff', 0.4 * (1 - t.lamp)); if (t.lamp) { glow(c, 62, 14, 100, '#ffdfae', 0.3 * t.lamp); glow(c, -100, 14, 60, '#ffdfae', 0.22 * t.lamp); }
     view(c, t, -56, 12, 70, 74); plant(c, t, 27, SHELF, 15); ledge(c, t, 15, SHELF, 34);
   } },
   { w: L, at: [-W / 2, zw + L / 2], turn: Math.PI / 2, scale: 0.6, draw: (c, t, list) => {
-    paper(c, t, list, L / 2, [[22, BOT, 126, 131]], row(-150, 7), 4); if (t.lamp) glow(c, -60, 30, 110, '#ffdfae', 0.26 * t.lamp); door(c, t, 30);
+    paper(c, t, list, L / 2, [[22, BOT, 126, 131]], row(-150, 7), 4, 1); if (t.lamp) glow(c, -60, 30, 110, '#ffdfae', 0.26 * t.lamp); door(c, t, 30);
   } },
   { w: L, at: [W / 2, zw + L / 2], turn: -Math.PI / 2, scale: 0.6, draw: (c, t, list) => {
-    paper(c, t, list, L / 2, [[-62, 0, 62, 96], [70, -16, 122, 26]], [-105, 69, 112, -148, -62, -19, 24], 7); if (t.lamp < 0.9) glow(c, 0, 50, 140, '#ffffff', 0.4 * (1 - t.lamp)); if (t.lamp) glow(c, 80, 20, 100, '#ffdfae', 0.28 * t.lamp); view(c, t, -52, 12, 104, 74, 21.3); plant(c, t, 96, -8, 20); ledge(c, t, 76, -8, 40);
+    paper(c, t, list, L / 2, [[-62, 0, 62, 96], [70, -16, 122, 26]], [-105, 69, 112, -148, -62, -19, 24], 7, 2); if (t.lamp < 0.9) glow(c, 0, 50, 140, '#ffffff', 0.4 * (1 - t.lamp)); if (t.lamp) glow(c, 80, 20, 100, '#ffdfae', 0.28 * t.lamp); view(c, t, -52, 12, 104, 74, 21.3); plant(c, t, 96, -8, 20); ledge(c, t, 76, -8, 40);
   } },
   { w: W, at: [0, zw + L], turn: Math.PI, scale: 0.6, draw: (c, t, list) => {
-    paper(c, t, list, W / 2, [[-112, 6, 112, 72], [-150, -24, -108, 26]], [-189, -146, -103, -60, -17, 26, 69, 114, 157], 2); if (t.lamp) glow(c, 0, 45, 150, '#ffdfae', 0.3 * t.lamp); framed(c, t, list, 2, -107, 14); framed(c, t, list, 4, -31, 14); framed(c, t, list, 7, 45, 14);
+    paper(c, t, list, W / 2, [[-112, 6, 112, 72], [-150, -24, -108, 26]], [-189, -146, -103, -60, -17, 26, 69, 114, 157], 2, 3); if (t.lamp) glow(c, 0, 45, 150, '#ffdfae', 0.3 * t.lamp); const [f0, f1, f2] = list.frames ?? [2, 4, 7]; framed(c, t, list, f0, -107, 14); framed(c, t, list, f1, -31, 14); framed(c, t, list, f2, 45, 14);
   } },
 ];
 
 export class Room {
   private box = new THREE.Group(); private ground = canvas(1536, 1024); private legs = std('#94663f', 0.6); private hour = -1; private sun?: THREE.DirectionalLight; private sides: (Side & { c: C; t: THREE.CanvasTexture })[] = []; private todo: (() => void)[] = []; private roof = new THREE.MeshBasicMaterial({ toneMapped: false }); private lamp = new THREE.MeshBasicMaterial({ toneMapped: false });
-  constructor(private scene: THREE.Scene, half: number, private theme?: Theme) {
+  /** scale: პროექტების ოთახი მილიმეტრებში იხატება. */
+  constructor(private scene: THREE.Scene, half: number, private theme?: Theme, scale = 1) {
     const zw = -half - 13; this.sun = scene.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight) as THREE.DirectionalLight;
     if (theme) {
       // კედლებს მხოლოდ შიდა მხარე აქვს: კამერა ოთახს გარედანაც რომ უყურებდეს, მაგიდა არ დაიფარება
@@ -140,13 +149,13 @@ export class Room {
       const top = new THREE.Mesh(new THREE.PlaneGeometry(W, L).rotateX(Math.PI / 2), this.roof), ring = new THREE.Mesh(new THREE.CircleGeometry(34, 48).rotateX(Math.PI / 2), this.lamp); top.position.set(0, TOP, zw + L / 2); ring.position.set(0, TOP - 1, zw + L / 2); this.box.add(top, ring);
       for (const x of [-1, 1]) for (const z of [-1, 1]) this.box.add(mesh(box(5, 70, 5), this.legs, x * 55, -38, z * (half - 5)));
     }
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(theme ? W : 900, theme ? L : 700).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.ground.t, toneMapped: false })); f.position.set(0, theme ? BOT : -30, theme ? zw + L / 2 : 0); this.box.add(f); scene.add(this.box);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(theme ? W : 900, theme ? L : 700).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.ground.t, toneMapped: false })); f.position.set(0, theme ? BOT : -30, theme ? zw + L / 2 : 0); this.box.add(f); this.box.scale.setScalar(scale); scene.add(this.box);
   }
   /** თითო კადრში თითო კედელი იხატება, რომ ცდა არ შეყოვნდეს. */
   step() { this.todo.shift()?.(); }
   /** ფერებს მხოლოდ მაშინ ვხატავთ თავიდან, როცა დრო საგრძნობლად შეიცვალა. */
   set(hour: number) {
-    if (Math.abs(hour - this.hour) < 0.15) return; const fresh = this.hour < 0; this.hour = hour; const { theme } = this, t = theme ? tones(hour) : tones(12), g = this.ground.c;
+    if (Math.abs(hour - this.hour) < 0.15) return; const fresh = this.hour < 0; this.hour = hour; const { theme } = this, t = theme ? tinted(tones(hour), theme.tint) : tones(12), g = this.ground.c;
     if (!theme) { this.scene.background = new THREE.Color('#e9e4d8'); const q = g.createRadialGradient(768, 512, 40, 768, 512, 760); q.addColorStop(0, '#d4ccbb'); q.addColorStop(0.24, '#ddd6c7'); q.addColorStop(0.5, '#e9e4d8'); q.addColorStop(1, '#e9e4d8'); g.fillStyle = q; g.fillRect(0, 0, 1536, 1024); this.ground.t.needsUpdate = true; return; }
     const rest = () => {
       this.scene.background = new THREE.Color(t.wallLow); this.legs.color.set(t.shelf); this.roof.color.set(mix(t.wallTop, '#ffffff', 0.35 * (1 - t.lamp))); this.lamp.color.set(mix(mix(t.wallTop, '#ffffff', 0.7), '#ffe9c4', t.lamp)); if (this.sun) { this.sun.color.set(t.sun); this.sun.intensity = t.light; }

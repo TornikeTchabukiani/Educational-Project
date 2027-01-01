@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { usePhone } from './device';
-import { LabDoor, WorkshopDoor } from './Doors';
+import { LabDoor, ProjectsDoor, WorkshopDoor } from './Doors';
 
 /** სახელოსნოს ოთახი, რომელიც კარს მიღმა ჩანს: მაგიდა სამაკეტო დაფით, ოსცილოსკოპი და ნათურა. */
 const WorkshopRoom = () => (
@@ -31,6 +31,7 @@ const welcome = 'აქ წრედს თავად ააწყობთ, �
 const hints = {
   workshop: 'წრედი სამაკეტო დაფაზე ააწყვეთ, ჩართეთ და ხელსაწყოებით გაზომეთ.',
   lab: 'ვირტუალურ მაგიდაზე ის ცდები ჩაატარეთ, რომლებიც ფიზიკის კანონებს გვიჩვენებს.',
+  projects: 'სარწყავი სისტემა და სხვა სრული მოწყობილობები ნაბიჯ-ნაბიჯ ააწყვეთ.',
   reference: 'ფიზიკის, ელექტრონიკისა და მათემატიკის სტატიები მარტივიდან რთულისკენ წაიკითხეთ.',
   map: 'აირჩიეთ, რისი გაკეთება გინდათ, და რუკა შესაბამის გზას გაჩვენებთ.',
 };
@@ -49,14 +50,16 @@ function Door({ to, side, badge, tell, room, leaf, enter, open }: { to: keyof ty
     </a>
   );
 }
+/** კარს მიღმა სათბურია. */
+const GardenRoom = () => (<svg viewBox="0 0 250 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="250" height="400" fill="#dcefe0" /><path d="M125 0L10 210H240z" fill="#fbfff2" opacity=".85" /><rect y="318" width="250" height="82" fill="#a88256" /><path d="M0 120H250M125 0V318M60 0V120M190 0V120" stroke="#fff" strokeWidth="5" opacity=".8" /><rect x="8" y="250" width="234" height="13" fill="#c48f5e" /><path d="M24 263v112M226 263v112" stroke="#8a5f3c" strokeWidth="11" /><path d="M30 210h120l-8 40H38z" fill="#b5653a" />{[58, 92, 124].map((x) => <g key={x} stroke="#2f7a3c" strokeWidth="4" strokeLinecap="round"><path d={`M${x} 210v-44`} /><path d={`M${x} 186q-18-2-20-18q18 0 20 18zM${x} 176q4-18 20-18q0 18-20 18z`} fill="#6db85a" strokeWidth="2" /></g>)}<rect x="168" y="196" width="60" height="54" rx="4" fill="#bfe3f5" stroke="#6aa5c4" strokeWidth="3" /><rect x="171" y="214" width="54" height="33" fill="#5aa7dc" /></svg>);
 const lines = [86, 94, 70, 90, 78, 94, 60];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** საწყისი გვერდი დერეფანია: ორი კარი, მაგიდაზე დადებული წიგნი და კედელზე ჩამოკიდებული რუკა. */
+/** საწყისი გვერდი დერეფანია: სამი კარი, მაგიდაზე დადებული წიგნი და კედელზე ჩამოკიდებული რუკა. */
 export function Home() {
   const phone = usePhone(), hall = useRef<HTMLDivElement>(null), [going, setGoing] = useState(''), [hint, setHint] = useState<keyof typeof hints>(), timer = useRef(0); useEffect(() => () => clearTimeout(timer.current), []);
   const enter = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
-    if (going) { e.preventDefault(); return; } if (e.metaKey || e.ctrlKey || e.shiftKey || reduced() || (phone && to !== 'reference')) return; e.preventDefault();
+    if (going) { e.preventDefault(); return; } if (e.metaKey || e.ctrlKey || e.shiftKey || reduced() || (phone && to !== 'reference' && to !== 'projects')) return; e.preventDefault();
     const h = hall.current!, a = h.getBoundingClientRect(), b = (e.currentTarget.querySelector('.portal,.book') ?? e.currentTarget).getBoundingClientRect(); h.style.transformOrigin = `${b.left + b.width / 2 - a.left}px ${b.top + b.height * 0.55 - a.top}px`;
     setGoing(to); timer.current = window.setTimeout(() => { location.hash = to; }, 1050);
   };
@@ -65,11 +68,14 @@ export function Home() {
   const big = <em>ლეპტოპზე ან ტაბლეტზე</em>;
   return (
     <div className="hallbox">
-      <div className="hall" ref={hall} data-going={going || undefined}>
+      <div className="hall three" ref={hall} data-going={going || undefined}>
         <div className="halltop"><h1>გონიერი</h1><p key={hint} data-hint={hint}>{hint ? hints[hint] : welcome}</p></div>
         <Door to="workshop" side="left"  badge={phone && big} tell={tell} room={<WorkshopRoom />} leaf={<WorkshopDoor />} enter={enter} open={going === 'workshop'} />
         <div className="middle">
           <a className="wallmap" href="#map" {...tell('map')}><svg viewBox="0 0 220 140" aria-hidden="true"><path d="M4 10l53-6 53 8 53-8 53 6v122l-53-6-53 8-53-8-53 6z" fill="#f6ebcf" stroke="#c9b27c" strokeWidth="2" /><path d="M57 4v122M110 12v122M163 4v122" stroke="#dcc894" strokeWidth="2" /><path d="M30 112C40 70 66 96 82 66S130 40 142 74s34 22 46-32" fill="none" stroke="#b3231f" strokeWidth="4" strokeDasharray="9 8" strokeLinecap="round" /><circle cx="30" cy="113" r="7" fill="#0b6b4f" /><path d="M181 32l14 14M195 32l-14 14" stroke="#b3231f" strokeWidth="5" strokeLinecap="round" /><path d="M66 38l10-16 10 16z" fill="#7fa58f" /><circle cx="132" cy="106" r="11" fill="none" stroke="#8a6d3b" strokeWidth="2.5" /><path d="M132 97l4 9-4 9-4-9z" fill="#8a6d3b" /></svg><b>საიტის რუკა</b><span>საიდან დავიწყოთ?</span></a>
+        </div>
+        <Door to="projects" side="left" tell={tell} room={<GardenRoom />} leaf={<ProjectsDoor />} enter={enter} open={going === 'projects'} />
+        <div className="middle">
           <a className="lectern" href="#reference" data-open={going === 'reference' || undefined} onClick={(e) => enter(e, 'reference')} {...tell('reference')}>
             <span className="book" aria-hidden="true"><i className="back" /><i className="sheets"><span className="page">{lines.map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}<svg viewBox="0 0 100 44"><path d="M4 22h20l4-9 7 18 7-18 7 18 7-18 4 9h36" fill="none" stroke="#17231f" strokeWidth="2.5" strokeLinejoin="round" /></svg></span></i><i className="cover"><span>ცნობარი</span><svg viewBox="0 0 100 100"><g fill="none" stroke="#f1d58a" strokeWidth="3.5"><circle cx="50" cy="50" r="7" fill="#f1d58a" /><ellipse cx="50" cy="50" rx="42" ry="16" /><ellipse cx="50" cy="50" rx="42" ry="16" transform="rotate(60 50 50)" /><ellipse cx="50" cy="50" rx="42" ry="16" transform="rotate(-60 50 50)" /></g></svg><small>გონიერი</small></i></span>
             <span className="desk" aria-hidden="true" />

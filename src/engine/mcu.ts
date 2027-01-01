@@ -3,6 +3,7 @@ import { ASLEEP, AWAKE, DOZING, LEAK, nanoAt, nanoIO, OPEN, OUT, PULL, TIED, WAT
 import type { Circuit, Placed } from './circuit';
 import { blink } from './blink';
 import { Dog, SpiLines } from './dog';
+import type { Bus } from './i2c';
 import { Twi } from './twi';
 
 /** ტაქტის სიხშირე, Hz. */
@@ -91,6 +92,8 @@ export class Nano {
   private chip?: Resistor; private dog!: Dog; private bus4!: SpiLines;
   /** EEPROM მეხსიერება: არც გადატვირთვა შლის, არც კვების გამორთვა და არც ახალი პროგრამა. romAt ყოველ ჩაწერაზე იზრდება. */
   rom = new Uint8Array(1024).fill(0xff); romAt = 0;
+  /** I²C მოწყობილობები, რომლებსაც ბიტების დახატვის გარეშე ველაპარაკებით. */
+  quick?: Bus;
   private twi!: Twi; private uart!: AVRUSART; private line = true; private hearing = false; private queue: number[] = [];
   private pins: Pin[] = nanoIO.map((id) => { const [port, bit] = portOf(id); return { id, port, bit, state: PinState.Input, flips: 0, high: 0, since: 0, fast: false, share: 0, ru: LEAK, rd: OPEN }; });
 
@@ -122,7 +125,7 @@ export class Nano {
     cpu.writeHooks[0x53] = (v) => { this.drowsy = !!(v & 1); }; this.dog = new Dog(cpu, () => this.time);
     this.ports = { B: new AVRIOPort(cpu, portBConfig), C: new AVRIOPort(cpu, portCConfig), D: new AVRIOPort(cpu, portDConfig) };
     for (const c of [timer0Config, timer1Config, timer2Config]) new Timer(cpu, c);
-    const miso = this.pins[nanoIO.indexOf('D12')], spi = new AVRSPI(cpu, spiConfig, CLOCK); this.bus4 = new SpiLines(cpu, spi, () => this.wired.has('D11') || this.wired.has('D12') || this.wired.has('D13'), () => !!miso.level, () => { this.dirty = true; }); this.twi = new Twi(cpu, () => { this.dirty = true; }, () => Math.max(0, (this.host.circuit.time - this.time) * CLOCK));
+    const miso = this.pins[nanoIO.indexOf('D12')], spi = new AVRSPI(cpu, spiConfig, CLOCK); this.bus4 = new SpiLines(cpu, spi, () => this.wired.has('D11') || this.wired.has('D12') || this.wired.has('D13'), () => !!miso.level, () => { this.dirty = true; }); this.twi = new Twi(cpu, () => { this.dirty = true; }, () => Math.max(0, (this.host.circuit.time - this.time) * CLOCK), () => this.quick);
     new AVREEPROM(cpu, { readMemory: (a) => this.rom[a % 1024], writeMemory: (a, v) => { this.rom[a % 1024] &= v; this.romAt++; }, eraseMemory: (a) => { this.rom[a % 1024] = 0xff; this.romAt++; } }, { ...eepromConfig, eraseCycles: 27200, writeCycles: 27200 });
     const uart = (this.uart = new AVRUSART(cpu, usart0Config, CLOCK)); this.line = true; this.hearing = false; this.queue = []; let unread = false;
     uart.onByteTransmit = (b) => { this.seen.tx = this.time; if (this.usb) { this.sent.push(b); this.total++; if (b === 10) this.ends.push(this.time); if (this.sent.length > 40000) { this.sent.splice(0, 20000); this.ends = this.ends.slice(-20000); } } if (this.wired.has('TX')) this.frame(b); };

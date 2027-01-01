@@ -59,7 +59,7 @@ export function parseProject(text: string): Project {
     const loose = !p.board || !Object.keys(p.board).length, board = loose ? {} : Object.fromEntries(d.pins.map((pin) => { const h = p.board?.[pin.id]; if (!Array.isArray(h) || !h.length || h.length > 2) throw bad('კომპონენტების ადგილები დაზიანებულია.'); return [pin.id, h.map(hole)]; }));
     const control = d.control && typeof p.control === 'number' ? Math.min(d.control.max, Math.max(d.control.min, p.control)) : undefined;
     const cords = isSource(d.id) ? Object.fromEntries(d.pins.map((pin) => [pin.id, bends(p.via?.[pin.id])] as const).filter(([, v]) => v.length)) : {};
-    return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }), ...(isSource(d.id) && point(p.at) && p.at.join() !== HOME.join() ? { at: p.at } : {}), ...(Object.keys(cords).length ? { via: cords } : {}), ...(placed(p.sch) ? { sch: placed(p.sch) } : {}), ...(typeof p.model === 'string' && /^[A-Za-z][\w-]{0,40}$/.test(p.model) ? { model: p.model } : {}), ...(d.id === 'nano' && readProgram(p.program) ? { program: readProgram(p.program) } : {}), ...(d.id === 'nano' && readLabels(p.plot) ? { plot: readLabels(p.plot) } : {}) };
+    return { uuid: id(p.uuid), ref: String(p.ref).slice(0, 12), def: d.id, params, board, ...(control === undefined ? {} : { control }), ...((d.remote || (isSource(d.id) && p.at?.join() !== HOME.join())) && point(p.at) ? { at: p.at } : {}), ...(Object.keys(cords).length ? { via: cords } : {}), ...(placed(p.sch) ? { sch: placed(p.sch) } : {}), ...(typeof p.model === 'string' && /^[A-Za-z][\w-]{0,40}$/.test(p.model) ? { model: p.model } : {}), ...(d.id === 'nano' && readProgram(p.program) ? { program: readProgram(p.program) } : {}), ...(d.id === 'nano' && readLabels(p.plot) ? { plot: readLabels(p.plot) } : {}) };
   }).filter((p) => p.sch || Object.keys(p.board).length);
   const jumpers = j.jumpers.map((w) => ({ uuid: id(w.uuid), from: hole(w.from), to: hole(w.to), color: /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : '#22262b', ...(bends(w.via).length ? { via: bends(w.via) } : {}) }));
   const spot = (v: unknown) => (typeof v === 'string' && isHole(v) ? v : undefined), own = new Set(parts.map((p) => p.uuid));
@@ -102,7 +102,7 @@ function setup(v: any): SpiceSetup | undefined {
 function initial(): Project { const s = read(KEY); try { return s ? parseProject(s) : emptyProject(); } catch { return emptyProject(); } }
 
 /** სტატია, საიდანაც წრედი სახელოსნოში გაიხსნა. */
-export interface Origin { id: string; title: string }
+export interface Origin { id: string; title: string; /** გვერდი, სადაც დაბრუნება უნდა: სტატია ცნობარშია, პროექტი კი თავის განყოფილებაში. */ page?: 'projects' }
 function origin(): Origin | undefined { try { const o = JSON.parse(read(ORIGIN) ?? 'null'); return typeof o?.id === 'string' && typeof o.title === 'string' ? o : undefined; } catch { return undefined; } }
 
 interface State { origin?: Origin; project: Project; past: Project[]; future: Project[]; level: Level }

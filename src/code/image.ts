@@ -1,3 +1,4 @@
+import { local } from './libs';
 import type { Lang } from '../model/types';
 
 /** მზა პროგრამა: image მეხსიერების შიგთავსია (base64), flash და ram დაკავებული ადგილი ბაიტებში. */
@@ -9,4 +10,9 @@ export const pack = (hex: string) => {
   let s = ''; for (let i = 0; i < end; i++) s += String.fromCharCode(m[i]); return btoa(s);
 };
 /** რა ფაილებად გადაეცემა კოდი კომპილატორს. */
-export const filesOf = (lang: Lang, code: string) => ({ main: 'sketch.ino', files: lang === 'c' ? [{ name: 'sketch.ino', content: '' }, { name: 'main.c', content: code }] : [{ name: 'sketch.ino', content: code }] });
+/** პროგრამის ფაილები კომპილატორისთვის. ჩვენი ბიბლიოთეკა მაშინ ემატება, როცა პროგრამა მას #include ხაზით ითხოვს. */
+export const filesOf = (lang: Lang, code: string) => {
+  if (lang === 'c') return { main: 'sketch.ino', files: [{ name: 'sketch.ino', content: '' }, { name: 'main.c', content: code }] };
+  const extra = Object.entries(local).filter(([name]) => new RegExp(`^\\s*#\\s*include\\s*["<]${name.replace('.', '\\.')}[">]`, 'm').test(code)); for (const [name] of extra) code = code.replaceAll(`<${name}>`, `"${name}"`);
+  return { main: 'sketch.ino', files: [{ name: 'sketch.ino', content: code }, ...extra.map(([name, content]) => ({ name, content }))] };
+};

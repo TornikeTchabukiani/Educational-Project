@@ -11,10 +11,10 @@ import { Voice } from './voice';
 export interface Snapshot extends Omit<Report, 'strip' | 'volts' | 'serial' | 'rom'> { trace: Trace }
 
 /** წრედს რეალურ დროში უშვებს და შედეგს 3D სცენასა და ინტერფეისს აწვდის. */
-export function useSimulation(project: Project, running: boolean, speed: number, scene: React.RefObject<BoardScene | undefined>, focus?: string, /** ბგერის ნიშანი. */ ring?: React.RefObject<Ring | null>) {
-  const sim = useRef<Runner>(undefined), latest = useRef({ project, speed, focus });
+export function useSimulation(project: Project, running: boolean, speed: number, scene: React.RefObject<BoardScene | undefined>, focus?: string, /** ბგერის ნიშანი. */ ring?: React.RefObject<Ring | null>, /** ეკრანზე არ ჩანს: გამოთვლა ჩერდება, მაგრამ დრო, გრაფიკი და პროგრამის მდგომარეობა რჩება. */ paused = false) {
+  const sim = useRef<Runner>(undefined), latest = useRef({ project, speed, focus, paused });
   const [snap, setSnap] = useState<Snapshot>();
-  latest.current = { project, speed, focus };
+  latest.current = { project, speed, focus, paused };
   /** სერიალური კავშირის ჩანაწერები დაფების მიხედვით; წრედის გაჩერების შემდეგაც რჩება. */
   const logs = useRef(new Map<string, SerialLog>()), logOf = useCallback((uuid: string) => { let l = logs.current.get(uuid); if (!l) logs.current.set(uuid, (l = new SerialLog())); return l; }, []);
   useEffect(() => { if (sim.current) sim.current.update(project); }, [project]);
@@ -30,7 +30,7 @@ export function useSimulation(project: Project, running: boolean, speed: number,
       for (const [q, x] of f.hum) { let v = voices.get(q); if (!v) voices.set(q, (v = new Voice())); v.hear(x); view?.sound(q, v.level, v.pitch); if (v.level > loud) { loud = v.level; pitch = v.pitch; } }
       if (voices.size) { ring?.current?.(f.hum.length ? loud : 0, pitch); if (!f.hum.length) for (const q of voices.keys()) view?.sound(q, 0, 0); }
       if (view) {
-        for (const q of f.burnt) view.burn(q); for (const [q, x] of f.glow) view.glow(q, x); for (const [q, x] of f.faces) view.segments(q, x); for (const [q, x] of f.relays) view.control(q, x); for (const [q, x] of f.lamps) view.lamps(q, x);
+        for (const q of f.burnt) view.burn(q); for (const [q, x] of f.glow) view.glow(q, x); for (const [q, x] of f.faces) view.segments(q, x); for (const [q, x, k] of f.screens) view.screen(q, x, k); for (const [q, x] of f.relays) view.control(q, x); for (const [q, x] of f.lamps) view.lamps(q, x);
         if (report) for (const p of parts) {
           const r = report.readings.get(p.uuid);
           if (p.def === 'generator') view.display(p.uuid, { v: 0, i: 0, on: true, limiting: false });
@@ -43,7 +43,7 @@ export function useSimulation(project: Project, running: boolean, speed: number,
         setSnap({ ...rest, trace: s.trace.now }); }
     };
     const s: Runner = new Runner(latest.current.project, show); sim.current = s;
-    const loop = () => { s.tick(latest.current.speed, latest.current.focus); id = requestAnimationFrame(loop); };
+    let still = false; const loop = () => { id = requestAnimationFrame(loop); if (latest.current.paused) { if (!still) { still = true; ring?.current?.(0, 0); for (const [q, v] of voices) { v.hear(new Float32Array(0)); scene.current?.sound(q, 0, 0); } } return; } still = false; s.tick(latest.current.speed, latest.current.focus); };
     id = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(id); s.stop(); sim.current = undefined; setSnap(undefined);

@@ -1,4 +1,6 @@
 import { Ear } from './ear';
+import { Bus, Slave } from './i2c';
+import { Ssd1306 } from './oled';
 import { digitCurrents, DIGITS, SEGMENTS, segmentCurrents } from '../model/segments';
 import type { Channel, Instrument, Meter, Part, Project, Reading } from '../model/types';
 import type { Connections } from '../model/connect';
@@ -48,6 +50,9 @@ class Mean {
 /** მონიშნული კომპონენტის გასაშუალოებული მდგომარეობა; uac და iac მხოლოდ ორფეხიანისთვისაა. */
 export interface Detail { uuid: string; reading: Reading; uac: number; iac: number }
 
+/** ციფრული მოწყობილობა წრედში: მიკროსქემა, მისი I²C ხაზი და კვების წინაღობა. */
+interface Gadget { chip: Ssd1306; slave: Slave; node: Record<string, string>; pull?: Placed & { k: 'R' }; feed?: Placed & { k: 'R' }; drawn: number; quick: boolean }
+const OPEN = 1e9;
 /** გაშვებული წრედი: დრო, მართვა, გაზომვა და დაზიანება. */
 export class Simulation {
   readonly circuit: Circuit;
@@ -125,6 +130,12 @@ export class Simulation {
       if (!b) { this.boards.set(q.uuid, (b = want === undefined ? new Nano(q.uuid, this) : new Nano(q.uuid, this, want ? readImage(want) : idle()))); this.loaded.set(q.uuid, want); const kept = this.rom?.get(q.uuid); if (kept) b.rom.set(kept); }
       b.bind(els); b.usb = q.control !== 0; b.noisy = !!this.project.conditions?.noise; if (this.loaded.get(q.uuid) !== want) { this.loaded.set(q.uuid, want); b.load(want ? readImage(want) : idle()); }
     }
+    for (const id of this.gadgets.keys()) if (!this.project.parts.some((q) => q.uuid === id && q.def === 'oled')) this.gadgets.delete(id);
+    for (const q of this.project.parts) if (q.def === 'oled') {
+      let g = this.gadgets.get(q.uuid); if (!g) { const chip = new Ssd1306(q.params.address); this.gadgets.set(q.uuid, (g = { chip, slave: new Slave(chip), node: {}, drawn: -1, quick: false })); }
+      const R = (i: number) => els.find((e) => e.key === `${q.uuid}:${i}`) as Gadget['pull']; g.feed = R(0); g.pull = R(3); if (g.pull) g.pull.r = g.slave.low ? 30 : OPEN; g.drawn = -1; for (const id of ['VCC', 'GND', 'SCL', 'SDA']) g.node[id] = nodeName(con.netOfPin(q.uuid, id));
+    }
+    for (const q of this.project.parts) if (q.def === 'pump') { let m = this.motors.get(q.uuid); if (!m) this.motors.set(q.uuid, (m = { emf: 0, mean: new Mean() })); m.el = els.find((e) => e.key === `${q.uuid}:1`) as Placed & { k: 'V' } | undefined; if (m.el) m.el.v = m.emf; }
     if (this.boards.size) this.wire();
     this.smooth = els.some((e) => e.k === 'C' || e.k === 'L');
   }
@@ -142,6 +153,19 @@ export class Simulation {
   /** წრედის ყოველი კვანძის ძაბვა, მიუერთებელი ფეხებისაც. */
   volts() { const v = this.circuit.volts(); for (const [node, [b, pin]] of this.free) v.set(node, this.boards.get(b)?.spare(pin) ?? 0); return v; }
   private loaded = new Map<string, string | undefined>();
+  private gadgets = new Map<string, Gadget>(); private motors = new Map<string, { emf: number; el?: Placed & { k: 'V' }; mean: Mean }>();
+  /** ტუმბოს ბრუნვა: 1 შეესაბამება 5 V-ს. */
+  spin(uuid: string) { const m = this.motors.get(uuid); if (!m?.mean.count) return undefined; const x = m.mean.mean / 5; m.mean = new Mean(); return x; }
+  screen(uuid: string) { return this.gadgets.get(uuid)?.chip; }
+  /** მოწყობილობები ახალ ძაბვებს უყურებს. პასუხი true, თუ რომელიმემ წრედი შეცვალა. */
+  private respond(): boolean {
+    let moved = false; for (const [id, g] of this.gadgets) {
+      const v = (n: string) => this.circuit.voltage(g.node[n]) - this.circuit.voltage(g.node.GND), vcc = this.broken.has(id) ? 0 : v('VCC'); g.chip.power(g.chip.ready ? vcc > 2.4 : vcc > 2.8);
+      if (!g.quick && g.pull && g.slave.level(v('SDA') > vcc * 0.5, v('SCL') > vcc * 0.5)) { g.pull.r = g.slave.low ? 30 : OPEN; moved = true; }
+      if (g.feed && g.drawn !== g.chip.version && !(g.chip.version && g.slave.low)) { g.drawn = g.chip.version; const r = Math.min(OPEN, 3.3 / Math.max(1e-9, g.chip.current())); if (Math.abs(r / g.feed.r - 1) > 0.1) { g.feed.r = r; moved = true; } }
+    }
+    if (moved) this.kick(); return moved;
+  }
   /** რომელ ფეხს რა უერთდება: ამაზეა დამოკიდებული, რამდენად წვრილად უნდა ითვლებოდეს სიგნალი. */
   private wire() {
     const parts = new Map(this.project.parts.map((q) => [q.ref, q])), plain = (n: string) => n.replace(/~.*/, ''), probed = new Set(this.project.instruments.flatMap((q) => (q.kind === 'scope' || q.kind === 'logic' ? q.channels.map((c) => c.red) : [])).flatMap((h) => (h ? [plain(this.con.netOfHole(h))] : [])));
@@ -149,6 +173,9 @@ export class Simulation {
     for (const [id, b] of this.boards) {
       const me = this.project.parts.find((q) => q.uuid === id)!, near = new Set<string>(), wired = new Set<string>();
       for (const net of this.con.nets) { const mine = net.pins.filter((q) => q.part === me.ref); if (!mine.length) continue; const others = net.pins.length > mine.length || mine.length > 1, digital = probed.has(plain(net.name)) || net.pins.some((q) => q.part !== me.ref && defOf(parts.get(q.part)!.def).box) || mine.length > 1; for (const q of mine) { if (others || digital) wired.add(q.pin); if (digital) near.add(q.pin); } }
+      const bus = (['A4', 'A5'] as const).map((pin) => this.con.nets.find((n) => n.pins.some((q) => q.part === me.ref && q.pin === pin))), plainBus = bus.every((n) => n && !probed.has(plain(n.name)) && n.pins.every((q) => q.part === me.ref || ['oled', 'resistor'].includes(parts.get(q.part)!.def)));
+      const mine = this.project.parts.filter((q) => q.def === 'oled' && ([['SDA', 0], ['SCL', 1]] as const).every(([pin, k]) => bus[k]?.pins.some((x) => x.part === q.ref && x.pin === pin))), quick = plainBus && mine.length > 0;
+      for (const q of mine) this.gadgets.get(q.uuid)!.quick = quick; b.quick = quick ? new Bus(() => mine.flatMap((q) => { const g = this.gadgets.get(q.uuid); return g ? [g.chip] : []; })) : undefined; if (!quick && mine.length) for (const pin of ['A4', 'A5']) { near.add(pin); wired.add(pin); }
       b.near = near; b.wired = wired;
     }
   }
@@ -205,12 +232,13 @@ export class Simulation {
     if (t - this.circuit.time > 1e-9) this.move(t - this.circuit.time);
   }
   kick() { this.circuit.kick(); this.jolt = true; }
-  settle() { for (let n = 0; n < 4 && !this.stuck; n++) { for (const b of this.boards.values()) b.answered = false; this.move(1e-6); if (![...this.boards.values()].some((b) => b.answered)) return; } }
+  settle() { for (let n = 0; n < 4 && !this.stuck; n++) { for (const b of this.boards.values()) b.answered = false; this.replied = false; this.move(1e-6); if (!this.replied && ![...this.boards.values()].some((b) => b.answered)) return; } }
+  private replied = false;
   /** წრედში კონდენსატორი ან კოჭაა. */
   private smooth = false;
   private move(h: number): boolean {
     if (!this.circuit.step(h)) { this.stuck = true; return false; }
-    this.observe(h); for (const b of this.boards.values()) b.watch(); return true;
+    this.observe(h); if (this.gadgets.size && this.respond()) this.replied = true; for (const b of this.boards.values()) b.watch(); return true;
   }
   /** ნაბიჯი მიკროკონტროლერებთან ერთად: წრედს პროგრამის დრო მიჰყავს. */
   private lead(h: number) {
@@ -224,7 +252,7 @@ export class Simulation {
     // გადართვის შემდეგ კოჭის ძაბვა მიკროწამებში იცვლება, ამიტომ ნაბიჯი 1 µs-დან იზრდება
     if (this.jolt) { this.jolt = false; let done = 0; for (let k = 1e-6; done + k < h * 0.5; k *= 2) { if (!this.circuit.step(k)) { this.stuck = true; return; } done += k; this.record(); } h -= done; }
     if (!this.circuit.step(h)) { this.stuck = true; return; }
-    this.observe(h);
+    this.observe(h); if (this.gadgets.size) this.respond();
   }
   /** ნაბიჯის შემდეგ: ხელსაწყოები, დაზიანება, რელე და მუხტი. */
   private observe(h: number) {
@@ -239,6 +267,10 @@ export class Simulation {
       if (part.def === 'speaker') { let e = this.ears.get(part.uuid); if (!e) this.ears.set(part.uuid, (e = new Ear())); e.add(broken ? 0 : r.i['1'] ?? 0, h); }
       if (part.def === 'sevenseg') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = SEGMENTS.map(() => new Mean()))); segmentCurrents(r, !!part.params.type).forEach((i, k) => l[k].add(broken ? 0 : i, this.weight)); }
       if (part.def === 'digit4') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = DIGITS.flatMap(() => SEGMENTS.map(() => new Mean())))); digitCurrents(r, !!part.params.type, ledColors[part.params.color].n * 0.02585).forEach((i, k) => l[k].add(broken ? 0 : i, this.weight)); }
+      if (part.def === 'pump') {
+        // ბრუნვა საპირისპირო ემძ-ს ქმნის: დაძვრისას ის ნულია და დენი სამჯერ მეტია
+        const e = this.motors.get(part.uuid), v = Math.abs(r.v['+'] - r.v['-']), w = broken ? 0 : v > 0.7 ? 0.74 * (r.v['+'] - r.v['-']) : 0; if (e) { e.emf += (w - e.emf) * (1 - Math.exp(-h / 0.06)); if (e.el) e.el.v = e.emf; e.mean.add(Math.max(0, e.emf) / 0.74, this.weight); }
+      }
       if (part.def === 'lamp') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.heat(`${part.uuid}:0`), this.weight); }
       if (this.drain && 'capacity' in part.params && !broken) changed = this.discharge(part, r, h) || changed;
       if (part.def === 'relay' && !broken) changed = this.armature(part, r, h) || changed;

@@ -49,6 +49,10 @@ const batteryArt: Prim[] = [
 const volt = (r: Reading, a: string, b: string) => r.v[a] - r.v[b];
 
 /** ფერი, ტიპური ძაბვა 20 mA-ზე, მიმდევრობითი წინაღობა, ეკრანის ფერი. */
+/** წყლის დონე, რომელზეც ტივტივა კონტაქტს კრავს. */
+export const FLOATS = 0.42;
+/** სენსორის პასუხი ტენიანობაზე: მშრალ ნიადაგში მრუდი ციცაბოა, სველში კი დამრეცი. */
+export const moistCurve = (x: number) => (1 - Math.exp(-2.2 * Math.min(1, Math.max(0, x)))) / (1 - Math.exp(-2.2));
 export const ledColors = [
   { label: 'წითელი', latin: 'Red', vf: 2.0, n: 1.9, rs: 2, css: '#ff2413' },
   { label: 'ყვითელი', latin: 'Yellow', vf: 2.1, n: 1.9, rs: 2, css: '#ffc400' },
@@ -371,6 +375,66 @@ const defs: ComponentDef[] = [
     ],
     valueText: (p) => (p.type ? '3461BS' : '3461AS'),
     elements: (p) => { const c = ledColors[p.color], an = !!p.type; return SEGMENTS.flatMap((s): El[] => [{ k: 'R', a: an ? `_${s}` : s, b: an ? s : `_${s}`, r: c.rs }, ...DIGITS.map((d): El => ({ k: 'D', a: an ? d : `_${s}`, b: an ? `_${s}` : d, is: ledIs(c), n: c.n, eg: c.vf + 0.5 }))]); },
+  },
+  {
+    id: 'soil', article: 'soilsense', name: 'ნიადაგის ტენიანობის სენსორი', refPrefix: 'B', group: 'მოდულები', named: true, remote: true,
+    description: {
+      child: 'სენსორი მიწაში ირჭობა და ტენიანობას ძაბვით გვატყობინებს.',
+      hobby: 'ტევადური სენსორი: რაც უფრო სველია ნიადაგი, მით ნაკლებია ძაბვა AOUT ფეხზე. მშრალ ჰაერზე დაახლოებით 2,8 V-ია, წყალში კი 1,2 V.',
+      pro: 'Capacitive Soil Moisture Sensor v2.0: 555 ტაიმერის გენერატორი, RC ფილტრი და პიკური დეტექტორი. გამოსავალი წინაღობა დაახლოებით 10 kΩ-ია. გამოსავალი ძაბვა აქ კვების პროპორციულია.',
+    },
+    params: [P('dry', 'ძაბვა მშრალ ნიადაგში', 'V', 2.8, 1.5, 4, 'hobby'), P('wet', 'ძაბვა წყალში', 'V', 1.2, 0.2, 2, 'hobby')],
+    pins: [{ id: 'AOUT', number: '3', label: 'გამოსავალი', x: -5 * G, y: 0, dir: 0, length: G }, { id: 'VCC', number: '2', label: 'კვება', x: 0, y: 4 * G, dir: 270, length: G }, { id: 'GND', number: '1', label: 'მიწა', x: 0, y: -4 * G, dir: 90, length: G }],
+    graphics: [{ t: 'rect', a: [-4 * G, 3 * G], b: [4 * G, -3 * G] }, { t: 'poly', pts: [[-0.6, 3.4], [7.2, 3.4], [7.2, 1.1], [0.9, 1.1], [-0.6, 2.25], [-0.6, 3.4]] }, { t: 'poly', pts: [[1.6, 2.7], [6.2, 2.7]] }, { t: 'poly', pts: [[1.6, 1.8], [6.2, 1.8]] }, { t: 'poly', pts: [[3.4, -1.2], [2.3, -3.1], [2.5, -4.2], [3.4, -4.7], [4.3, -4.2], [4.5, -3.1], [3.4, -1.2]] }],
+    footprint: 'Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical', trust: 'typical', source: 'v2.0 მოდულის ტიპური ძაბვები',
+    place: { kind: 'rigid', pins: { GND: [[0, 0]], VCC: [[G, 0]], AOUT: [[2 * G, 0]] } },
+    control: { kind: 'slider', label: 'ნიადაგის ტენიანობა', min: 0, max: 1, default: 0.35, text: (v) => `${Math.round(v * 100)} %` },
+    limits: [{ label: 'კვების ძაბვა', unit: 'V', value: (r) => { const v = volt(r, 'VCC', 'GND'); return v < 0 ? -8 * v : v; }, max: () => 5.5, breakAt: 1.3, tau: 0.3, fix: 'VCC ფეხს 3,3 ან 5 V მიაწოდეთ, GND კი მინუსს შეუერთეთ.' }],
+    valueText: () => 'Soil v2.0', elements: (p, x) => { const k = (p.dry + (p.wet - p.dry) * moistCurve(x)) / 5, R = 4e4; return [{ k: 'R', a: 'VCC', b: 'GND', r: 1000 }, { k: 'R', a: 'VCC', b: 'AOUT', r: R * (1 - k) }, { k: 'R', a: 'AOUT', b: 'GND', r: R * k }]; },
+  },
+  {
+    id: 'float', article: 'floatswitch', name: 'ტივტივა, წყლის დონის ჩამრთველი', refPrefix: 'S', group: 'მოდულები', remote: true,
+    description: {
+      child: 'ტივტივა წყალს აჰყვება და ზევით ასული წრედს კრავს.',
+      hobby: 'ღეროში გერკონია, ტივტივაში კი მაგნიტი. როცა წყალი ტივტივას მაღლა წევს, კონტაქტი იკვრება. ის დიდ დენს ვერ უძლებს, ამიტომ დაფის ფეხს უერთდება.',
+      pro: 'ვერტიკალური ტივტივა გერკონით, 10 W, 0,5 A მაქსიმუმ. კონტაქტის წინაღობა 0,1 Ω-ია. ჩართვის და გამორთვის დონეს შორის 5 მმ განსხვავებაა.',
+    },
+    params: [P('iMax', 'მაქსიმალური დენი', 'A', 0.5, 0.05, 2, 'pro')],
+    pins: two(['1', '1'], ['2', '2'], 3.81),
+    graphics: [{ t: 'circle', c: [-1.9, 0], r: 0.35 }, { t: 'circle', c: [1.9, 0], r: 0.35 }, { t: 'poly', pts: [[-1.55, 0.12], [1.5, 1.35]] }, { t: 'poly', pts: [[0, 0.75], [0, 2.1]] }, { t: 'circle', c: [0, 2.75], r: 0.65 }],
+    footprint: HEADER, trust: 'typical', source: 'ტიპური პლასტმასის ტივტივა', place: { kind: 'rigid', pins: { 1: [[0, 0]], 2: [[G, 0]] } },
+    control: { kind: 'slider', label: 'წყლის დონე', min: 0, max: 1, default: 0.8, text: (v) => `${Math.round(v * 100)} %, ${v >= FLOATS ? 'ჩართულია' : 'გამორთულია'}` },
+    limits: [{ label: 'დენი', unit: 'A', value: (r) => Math.abs(r.i['1']), max: (p) => p.iMax, breakAt: 3, tau: 0.5, fix: 'ტივტივა მხოლოდ სიგნალისთვისაა. ტუმბო ტრანზისტორით ჩართეთ.' }],
+    valueText: () => 'Float', elements: (_, x) => [{ k: 'R', a: '1', b: '2', r: x >= FLOATS ? 0.1 : 1e9 }],
+  },
+  {
+    id: 'pump', article: 'pumpdrive', name: 'წყლის ტუმბო', refPrefix: 'M', group: 'მოდულები', remote: true,
+    description: {
+      child: 'ტუმბო წყალში დევს და წყალს მილში აწვება.',
+      hobby: 'მუდმივი დენის პატარა ძრავა ფრთებით, 3–6 V. ის 0,2 A-მდე დენს იღებს, ჩართვის წამს კი სამჯერ მეტს, ამიტომ ტრანზისტორი და დამცავი დიოდი სჭირდება.',
+      pro: 'კოჭის წინაღობა და ინდუქტივობა, ბრუნვისას კი საპირისპირო ელექტრომამოძრავებელი ძალა. წყლის ხარჯი 6 V-ზე დაახლოებით 100 ლიტრი საათშია.',
+    },
+    params: [P('resistance', 'გრაგნილის წინაღობა', 'Ω', 5, 1, 50, 'pro'), P('inductance', 'გრაგნილის ინდუქტივობა', 'H', 3e-3, 1e-5, 0.1, 'pro'), P('vMax', 'მაქსიმალური ძაბვა', 'V', 6, 3, 24, 'hobby')],
+    pins: two(['+', '1', 'წითელი'], ['-', '2', 'შავი'], 3.81),
+    graphics: [{ t: 'circle', c: [0, 0], r: 2.1 }, { t: 'poly', pts: [[-0.95, -0.9], [-0.95, 0.95], [0, -0.35], [0.95, 0.95], [0.95, -0.9]] }, { t: 'poly', pts: [[-2.1, 0], [-2.54, 0]] }, { t: 'poly', pts: [[2.1, 0], [2.54, 0]] }],
+    footprint: HEADER, trust: 'typical', source: 'ტიპური 3–6 V ჩასაძირი ტუმბო', place: { kind: 'rigid', pins: { '+': [[0, 0]], '-': [[G, 0]] } },
+    limits: [{ label: 'ძაბვა', unit: 'V', value: (r) => Math.abs(volt(r, '+', '-')), max: (p) => p.vMax, breakAt: 2, tau: 3, fix: 'ტუმბოს 3–6 V მიაწოდეთ.' }],
+    valueText: () => 'Pump 3-6V', elements: (p) => [{ k: 'L', a: '+', b: '_e', l: p.inductance, dcr: p.resistance }, { k: 'V', a: '_e', b: '-', v: 0, r: 0.3 }],
+  },
+  {
+    id: 'oled', article: 'oled', name: 'OLED ეკრანი', refPrefix: 'DS', group: 'მოდულები', named: true,
+    description: {
+      child: 'ეკრანზე 8192 პატარა წერტილია. პროგრამა მათგან ტექსტსა და სურათს ხატავს.',
+      hobby: '0,96 დიუმიანი ეკრანი, 128 × 64 წერტილი. დაფას I²C კავშირით, ორი სადენით უერთდება, მისამართია 0x3C. კვება 3,3 ან 5 V-ია.',
+      pro: 'SSD1306 მიკროსქემა I²C რეჟიმში. მოდულზე ხაზების 4,7 kΩ ამწევი რეზისტორები და 3,3 V სტაბილიზატორია. დენი ანთებული წერტილების რაოდენობაზეა დამოკიდებული.',
+    },
+    params: [{ ...P('address', 'მისამართი', '', 60, 60, 61, 'hobby'), options: [{ value: 60, label: '0x3C' }, { value: 61, label: '0x3D' }] }, { ...P('color', 'წერტილების ფერი', '', 0, 0, 2, 'child'), options: [{ value: 0, label: 'თეთრი' }, { value: 1, label: 'ცისფერი' }, { value: 2, label: 'ყვითელი და ცისფერი' }] }],
+    pins: [['GND', '1', -3, 'მიწა'], ['VCC', '2', 3, 'კვება'], ['SCL', '3', 1, 'ტაქტი'], ['SDA', '4', -1, 'მონაცემი']].map(([id, number, y, label]): PinDef => ({ id: id as string, number: number as string, label: label as string, x: -6 * G, y: (y as number) * G, dir: 0, length: G })),
+    graphics: [{ t: 'rect', a: [-5 * G, 4 * G], b: [5 * G, -4 * G] }, { t: 'poly', pts: [[-5.5, 6.2], [11, 6.2], [11, -6.2], [-5.5, -6.2], [-5.5, 6.2]] }],
+    footprint: 'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', trust: 'typical', source: 'SSD1306 აღწერა და ტიპური 0,96 დიუმიანი მოდული',
+    place: { kind: 'rigid', pins: { GND: [[0, 0]], VCC: [[G, 0]], SCL: [[2 * G, 0]], SDA: [[3 * G, 0]] } },
+    limits: [{ label: 'კვების ძაბვა', unit: 'V', value: (r) => { const v = volt(r, 'VCC', 'GND'); return v < 0 ? -8 * v : v; }, max: () => 5.5, breakAt: 1.3, tau: 0.3, fix: 'VCC ფეხს 3,3 ან 5 V მიაწოდეთ, GND კი მინუსს შეუერთეთ.' }],
+    valueText: () => 'SSD1306', elements: () => [{ k: 'R', a: 'VCC', b: 'GND', r: 1e5 }, { k: 'R', a: 'VCC', b: 'SCL', r: 4700 }, { k: 'R', a: 'VCC', b: 'SDA', r: 4700 }, { k: 'R', a: 'SDA', b: 'GND', r: 1e9 }],
   },
   {
     id: 'diode', article: 'diode', name: 'დიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',

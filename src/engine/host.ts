@@ -28,7 +28,7 @@ export interface Report {
 }
 /** ერთი კადრი 3D სცენისთვის. */
 export interface Frame {
-  burnt: string[]; glow: [uuid: string, x: number][]; faces: [uuid: string, x: number[]][]; relays: [uuid: string, on: number][];
+  burnt: string[]; glow: [uuid: string, x: number][]; faces: [uuid: string, x: number[]][]; /** OLED ეკრანის გამოსახულება (128 × 64 ბიტი) და სიკაშკაშე. */ screens: [uuid: string, bits: Uint8Array, glare: number][]; relays: [uuid: string, on: number][];
   /** მიკროკონტროლერის დაფის შუქდიოდები: L, PWR, RX, TX. */
   lamps: [uuid: string, x: number[]][];
   /** დინამიკების დენი წინა კადრის შემდეგ; მხოლოდ რეალურ დროში. */
@@ -57,7 +57,7 @@ export class Engine {
 
   private frame(s: Simulation, now: number): Frame {
     const see = 1 - Math.exp(-Math.max(0, s.circuit.time - this.seen) / SEE); this.seen = s.circuit.time;
-    const f: Frame = { burnt: [], glow: [], faces: [], relays: [], lamps: [], hum: [] };
+    const f: Frame = { burnt: [], glow: [], faces: [], screens: [], relays: [], lamps: [], hum: [] };
     for (const p of this.project.parts) {
       if (p.def === 'speaker') { const x = s.hear(p.uuid); if (x) f.hum.push([p.uuid, x]); }
       if (s.isBroken(p.uuid)) { f.burnt.push(p.uuid); if (p.def === 'nano') f.lamps.push([p.uuid, [0, 0, 0, 0]]); }
@@ -67,6 +67,8 @@ export class Engine {
       else if (p.def === 'sevenseg') { const l = s.segments(p.uuid); if (l) f.faces.push([p.uuid, l.map((i) => shine(i, p.params.iMax))]); }
       // ციფრების გადართვას თვალი კადრზე ოდნავ დიდხანს აერთიანებს; სეგმენტი 3 mA-ზე უკვე კაშკაშაა
       else if (p.def === 'digit4') { const l = s.segments(p.uuid); if (l) { const e = this.eyes.get(p.uuid) ?? l; l.forEach((i, k) => { e[k] += (i - e[k]) * see; }); this.eyes.set(p.uuid, e); f.faces.push([p.uuid, e.map((i) => shine(i, 1.5e-3))]); } }
+      else if (p.def === 'pump') { const x = s.spin(p.uuid); if (x !== undefined) f.glow.push([p.uuid, x]); }
+      else if (p.def === 'oled') { const c = s.screen(p.uuid); if (c && (c.version !== this.drawn.get(p.uuid) || now - this.shown > PAUSE)) { this.drawn.set(p.uuid, c.version); f.screens.push([p.uuid, c.picture(), c.glare]); } }
       else if (p.def === 'relay') f.relays.push([p.uuid, s.relay(p.uuid)]);
       else if (p.def === 'nano') { const l = s.lamps(p.uuid); if (l) f.lamps.push([p.uuid, l]); }
     }
@@ -79,7 +81,7 @@ export class Engine {
       charge: new Map(this.project.parts.flatMap((p) => { const v = s.left(p.uuid); return v === undefined ? [] : [[p.uuid, v] as const]; })),
     };
   }
-  private eyes = new Map<string, number[]>(); private seen = 0;
+  private drawn = new Map<string, number>(); private eyes = new Map<string, number[]>(); private seen = 0;
   private kept = new Map<string, number>();
   private rom(s: Simulation): Report['rom'] { return this.project.parts.flatMap((p): Report['rom'] => { const b = s.board(p.uuid); if (!b || b.romAt === (this.kept.get(p.uuid) ?? 0)) return []; this.kept.set(p.uuid, b.romAt); return [[p.uuid, b.rom.slice()]]; }); }
   private told = new Map<string, number>();

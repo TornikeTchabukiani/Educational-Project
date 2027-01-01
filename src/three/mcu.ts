@@ -52,7 +52,7 @@ function cable(way: 'out' | 'up', back: number) {
   let path: number[][];
   if (way === 'up') { const plug = new THREE.Mesh(slab(5, 8.6, 9, 1.4, 0.7), black); plug.position.set(3.6, -1.6, 0); g.add(plug); for (let i = 0; i < 3; i++) rib(2.3 - i * 0.18, 3.6, 7.8 + i * 1.4, 0); path = [[3.6, 8, 0], [3.6, 13, 0], [3.6, 16.5, back * 5], [3.6, 16, back * 14], [3.6, 8, back * 30], [3.6, -6, back * 40], [4, -10.4, back * 52], [6, -10.4, back * 80], [10, -10.4, back * 120]]; }
   else { const plug = new THREE.Mesh(slab(11, 9.6, 7, 1.4, 0.7), black); plug.position.set(9.6, -1.6, 0); g.add(plug); for (let i = 0; i < 4; i++) rib(2.7 - i * 0.18, 16 + i * 1.5, 1.9, 0, 'z');
-    path = [[14, 1.9, 0], [24, 1.6, 0], [34, -4, back * 0.5], [44, -9.6, back * 2], [62, -10.4, back * 7], [90, -10.4, back * 16], [130, -10.4, back * 24]]; }
+    path = [[14, 1.9, 0], [24, 1.6, 0], [34, -4, back * 0.5], [44, -9.6, back * 2], [62, -10.4, back * 7], [90, -10.4, back * 16], [130, -10.4, back * 24], [240, -10.4, back * 40]]; }
   const c = new THREE.CatmullRomCurve3(path.map(([x, y, z]) => new THREE.Vector3(x, y, z))); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 90, 1.75, 12), black)); return g;
 }
 export function nano(p: Part, size: BoardSize = 'half'): THREE.Group {
