@@ -15,5 +15,12 @@ export function segmentShapes(w: number, h: number, t: number): { bars: Record<s
 }
 /** სეგმენტის დენი მისი მიმართულების მიუხედავად: საერთო ანოდის დროს დენი სეგმენტის ფეხიდან გამოდის. */
 export const segmentCurrents = (r: Reading, anode: boolean) => SEGMENTS.map((s) => Math.max(0, (anode ? -1 : 1) * (r.i[s] ?? 0)));
+/** ოთხციფრიანი ინდიკატორის ციფრების საერთო ფეხები მარცხნიდან მარჯვნივ. */
+export const DIGITS = ['D1', 'D2', 'D3', 'D4'] as const;
+/** ოთხციფრიანი ინდიკატორის 32 სეგმენტის დენი, ციფრ-ციფრ. სეგმენტის ფეხი ოთხივე ციფრისთვის საერთოა, ამიტომ მისი დენი ციფრებს ძაბვის მიხედვით ნაწილდება, როგორც პარალელურ დიოდებში. vt: დიოდის n·kT/q. */
+export function digitCurrents(r: Reading, anode: boolean, vt: number): number[] {
+  const k = anode ? -1 : 1, v = DIGITS.map((d) => k * (r.v[d] ?? 0)), low = Math.min(...v), w = v.map((x) => Math.exp((low - x) / vt)), sum = w.reduce((a, b) => a + b, 0);
+  return w.flatMap((x) => SEGMENTS.map((s) => (Math.max(0, k * (r.i[s] ?? 0)) * x) / sum));
+}
 /** თვალი სიკაშკაშეს არაწრფივად აღიქვამს, ამიტომ ფესვი. */
 export const shine = (i: number, max: number) => Math.min(1.3, Math.sqrt(Math.max(0, i) / max));

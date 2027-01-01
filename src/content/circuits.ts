@@ -6,7 +6,7 @@ import { ideal } from '../model/real';
 
 type Row = [ref: string, def: string, board: Record<string, string>, params?: Params, control?: number];
 const uid = (circuit: number, n: number) => `5e1f0000-0000-4000-8000-${String(circuit).padStart(4, '0')}${String(n).padStart(8, '0')}`;
-const RED = '#c62f2f', BLACK = '#22262b', BLUE = '#2463b5', GREEN = '#2f8f45', YELLOW = '#e0a11b', ORANGE = '#e8742a', VIOLET = '#7a3f98', WHITE = '#e9e6dc';
+const RED = '#c62f2f', BLACK = '#22262b', BLUE = '#2463b5', GREEN = '#2f8f45', YELLOW = '#e0a11b', ORANGE = '#e8742a', VIOLET = '#7a3f98', WHITE = '#e9e6dc', GREY = '#7d8783';
 
 /** მოღუნვის წერტილი: ხვრელის სახელი ან „სვეტი/რიგი“, სადაც a რიგი 0-ია. */
 const bend = (q: string): [number, number] => { const [c, r] = q.split('/').map(Number), { x, z } = holeOf(q.includes('/') ? 'a1' : q); return q.includes('/') ? [x + (c - 1) * PITCH, z - r * PITCH] : [x, z]; };
@@ -273,6 +273,12 @@ export const circuits = {
   spiloop: make(119, 'D11 და D12 ფეხები შეერთებულია', [NANO(9)], [['a22', 'a23', YELLOW]]),
   control: make(121, 'RC წრედი, რომელსაც პროგრამა მართავს', [NANO(15), ['RV1', 'potentiometer', { 1: 'h1', W: 'h2', 2: 'h3' }, {}, 0.6], ['R1', 'resistor', { 1: 'c20', 2: 'c10' }, { resistance: 10000 }], ['C1', 'capacitor-pol', { '+': 'b10', '-': 'b9' }, { capacitance: 1e-4 }], ['R2', 'resistor', { 1: 'g10', 2: 'g6' }, { resistance: 100000 }], ['C2', 'capacitor-pol', { '+': 'f6', '-': 'f5' }, { capacitance: 1e-5 }]],
     [['j28', 'BP23', RED], ['BN1', 'FN1', BLACK], ['a18', 'FN15', BLACK], ['BP3', 'j3', RED], ['BN2', 'j1', BLACK], flat('i25', 2, YELLOW), flat('j26', 6, GREEN), ['j5', 'BN4', BLACK], ['a9', 'FN8', BLACK], ['e10', 'f10', GREEN]]),
+  // ოთხციფრიანი ინდიკატორი: რვა სეგმენტის სადენი რეზისტორებით ზემოდან მიდის Nano-მდე, ოთხი ციფრისა კი ქვემოდან. სადენები ერთმანეთს არ კვეთს
+  multiplex: make(122, 'ოთხციფრიანი ინდიკატორი', [['A1', 'nano', Object.fromEntries(nanoPins.map((id, i) => [id, i < 15 ? `g${18 - i}` : `c${i - 11}`]))], ['DS1', 'digit4', { e: 'e50', d: 'e51', dp: 'e52', c: 'e53', g: 'e54', D4: 'e55', b: 'g55', D3: 'g54', D2: 'g53', f: 'g52', a: 'g51', D1: 'g50' }],
+    ['R1', 'resistor', { 1: 'i45', 2: 'i51' }, { resistance: 1500 }], ['R2', 'resistor', { 1: 'i37', 2: 'i43' }, { resistance: 1500 }], ...([['R3', 25], ['R4', 29], ['R5', 31]] as const).map(([r, c]): Row => [r, 'resistor', { 1: `g${c}`, 2: `e${c}` }, { resistance: 1500 }]), ['R6', 'resistor', { 1: 'j44', 2: 'j52' }, { resistance: 1500 }], ...([['R7', 23], ['R8', 27]] as const).map(([r, c]): Row => [r, 'resistor', { 1: `g${c}`, 2: `e${c}` }, { resistance: 1500 }])],
+    [flat('h23', 14, WHITE), ['h25', 'h13', YELLOW, '25/9.6 13/9.6'], ['h27', 'h12', GREY, '27/10.2 12/10.2'], ['h29', 'h11', GREEN, '29/10.8 11/10.8'], ['h31', 'h10', BLUE, '31/11.4 10/11.4'], ['g45', 'h9', RED, '35/8 35/12 9/12'], ['h44', 'h8', VIOLET, '35.7/9 35.7/12.6 8/12.6'], ['j37', 'h7', ORANGE, '37/13.2 7/13.2'], ['j55', 'j43', ORANGE, '55/12 43/12'],
+      ['d54', 'd23', WHITE, '54/0.6 23/0.6'], ['d53', 'd25', YELLOW, '53/1.2 25/1.2'], ['d52', 'd27', GREY, '52/1.8 27/1.8'], ['d51', 'd29', GREEN, '51/2.4 29/2.4'], flat('d50', 31, BLUE),
+      ['h50', 'b10', BLACK, '46/9 46/5.5 21/5.5 21/1'], ['d55', 'b9', BLACK, '55/0 9/0'], ['h53', 'b8', BLACK, '59.4/9 59.4/-0.6 8/-0.6'], ['i54', 'b7', BLACK, '60/10 60/-1.2 7/-1.2']], [], 'full'),
   tacho: make(110, 'იმპულსების მთვლელი D2 ფეხზე', [NANO(15), clock('FP1', 'FN1', 250)], [['FP17', 'a19', YELLOW], ['a18', 'FN15', BLACK]]),
 } satisfies Record<string, Project>;
 circuits.buttonscan.instruments.push({ kind: 'logic', uuid: uid(99, 200), channels: ['a3', ...Array(7).fill(undefined)].map((red: string | undefined, i) => ({ id: uid(99, 201 + i), ...(red ? { red, name: 'D2' } : {}) })), black: 'FN6', span: 0.02, trigger: 0, edge: 'down', level: 2.5, base: 10 });

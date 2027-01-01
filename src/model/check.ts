@@ -1,4 +1,4 @@
-import { SEGMENTS } from './segments';
+import { DIGITS, SEGMENTS } from './segments';
 import { floating } from './chips';
 import { type Hole, holesOn, occupied } from './board';
 import { boardView, connections, isGround, meterPins, onBoard, sheetView } from './connect';
@@ -121,6 +121,7 @@ export function inspect(p: Project, ground = true): Finding[] {
     else if (q.def === 'potentiometer') { if (open.length > 1 || open.some((x) => x.id === 'W')) add('warn', `${q.ref}: ${open.some((x) => x.id === 'W') ? 'მცოცი კონტაქტი მიუერთებელია, სახელურის ტრიალი არაფერს შეცვლის' : 'მხოლოდ ერთი ფეხია მიერთებული'}.`, [q]); }
     else if (defOf(q.def).box) for (const id of floating(q.def, open.map((x) => x.id))) add('warn', `${q.ref} (${id}): ${id === 'VCC' || id === 'GND' ? 'კვების ფეხი მიუერთებელია, მიკროსქემა ვერ იმუშავებს' : 'შესავალი თავისუფალია. ის პლიუსს ან მინუსს უნდა შევუერთოთ, რადგან თავისუფალი შესავალი შემთხვევით მნიშვნელობას იღებს'}.`, [q]);
     else if (q.def === 'sevenseg') { if (open.some((x) => x.id === 'COM')) add('warn', `${q.ref}: საერთო ფეხი (COM) მიუერთებელია, ამიტომ არც ერთი სეგმენტი არ აინთება.`, [q]); }
+    else if (q.def === 'digit4') { const off = open.filter((x) => x.id[0] === 'D'); if (off.length) add('warn', `${q.ref}: ${off.map((x) => x.id).join(', ')} ციფრის საერთო ფეხი მიუერთებელია, ამიტომ ეს ციფრი არ აინთება.`, [q]); }
     else for (const x of open) add('warn', SYMMETRIC.has(q.def) ? `${q.ref}: ერთი ფეხი მიუერთებელია.` : `${pinName(q, x.id)}: ფეხი მიუერთებელია.`, [q]);
     if (two && !isSource(q.def) && net(q, d.pins[0].id) === net(q, d.pins[1].id)) add('warn', `${q.ref}: ორივე ფეხი ერთ კვანძთან არის შეერთებული, ამიტომ კომპონენტში დენი არ გაივლის.`, [q]);
     if (q.def === 'led') { const a = net(q, 'A'), k = net(q, 'K'), s = a === k ? undefined : across(a, k); if (s) add('bad', plus(s) === a ? `${q.ref} წყაროზე პირდაპირ არის ჩართული და გადაიწვება. მიმდევრობით რეზისტორი დაამატეთ, მაგალითად 330 Ω.` : `${q.ref} უკუღმაა და წყაროზე პირდაპირ არის ჩართული. მოაბრუნეთ და მიმდევრობით რეზისტორი დაამატეთ.`, [q]);
@@ -128,6 +129,10 @@ export function inspect(p: Project, ground = true): Finding[] {
       else if (a !== k) for (const [x, y] of [[a, k], [k, a]]) { const m = v.parts.find((n) => n.def === 'nano' && nanoIO.some((id) => net(n, id) === x) && [net(n, 'GND'), net(n, 'GND2'), net(n, '5V'), ...nanoIO.map((id) => net(n, id))].includes(y)); if (m && !sources.some((n) => plus(n) === x || minus(n) === x)) { add('bad', `${q.ref} ${m.ref}-ის ფეხზე რეზისტორის გარეშეა ჩართული: ფეხიც გადაიტვირთება და შუქდიოდიც. მიმდევრობით რეზისტორი დაამატეთ, მაგალითად 220 Ω.`, [q]); break; } }
     }
     if (q.def === 'sevenseg') { const bare = SEGMENTS.filter((s) => net(q, s) !== net(q, 'COM') && across(net(q, s), net(q, 'COM'))); if (bare.length) add('bad', `${q.ref}: ${bare.join(', ')} სეგმენტი წყაროზე რეზისტორის გარეშეა ჩართული და გადაიწვება. ყოველ სეგმენტს მიმდევრობით რეზისტორი დაუმატეთ, მაგალითად 330 Ω.`, [q]); }
+    if (q.def === 'digit4') {
+      const io = (n: string) => v.parts.some((m) => m.def === 'nano' && nanoIO.some((id) => net(m, id) === n)), ends = DIGITS.map((d) => net(q, d)), bare = SEGMENTS.filter((s) => { const n = net(q, s); return ends.some((e) => e !== n && (across(n, e) || (io(n) && (io(e) || v.parts.some((m) => m.def === 'nano' && ['GND', 'GND2', '5V'].some((id) => net(m, id) === e)))))); });
+      if (bare.length) add('bad', `${q.ref}: ${bare.join(', ')} სეგმენტი რეზისტორის გარეშეა ჩართული. ყოველ სეგმენტს მიმდევრობით რეზისტორი დაუმატეთ, მაგალითად 1,5 kΩ.`, [q]);
+    }
     if (q.def === 'capacitor-pol') { const s = across(net(q, '+'), net(q, '-')); if (s && s.def !== 'generator' && minus(s) === net(q, '+') && net(q, '+') !== net(q, '-')) add('bad', `${q.ref} უკუღმაა: მისი პლიუსი წყაროს მინუსს უერთდება. ასეთი კონდენსატორი ფუჭდება.`, [q]); }
   }
   meters.forEach((m, i) => {

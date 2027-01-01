@@ -210,7 +210,7 @@ export function Sheet(props: Props) {
             return <g key={q.uuid} className={`${picked.has(q.uuid) ? 'picked' : ''}${dead ? ' dead' : ''}`}>
               {picked.has(q.uuid) && <rect x={x0 * U} y={y0 * U} width={(x1 - x0) * U} height={(y1 - y0) * U} rx="5" className="halo" />}
               {glow > 0.02 && <circle cx={q.sch!.x * U} cy={q.sch!.y * U} r={U * (1.1 + glow)} className="glow" style={{ opacity: glow * 0.8 }} />}
-              <PartArt part={q} sch={q.sch!} on={on} lit={q.def === 'sevenseg' && r ? segmentCurrents(r, !!q.params.type).map((x) => shine(x, q.params.iMax)) : undefined} />{dead && <path d={`${path([[q.sch!.x - 1, q.sch!.y - 1], [q.sch!.x + 1, q.sch!.y + 1]])}${path([[q.sch!.x + 1, q.sch!.y - 1], [q.sch!.x - 1, q.sch!.y + 1]])}`} className="cross" />}
+              <PartArt part={q} sch={q.sch!} on={on} lit={q.def === 'sevenseg' && r ? segmentCurrents(r, !!q.params.type).map((x) => shine(x, q.params.iMax)) : q.def === 'digit4' && now?.faces.get(q.uuid) || undefined} />{dead && <path d={`${path([[q.sch!.x - 1, q.sch!.y - 1], [q.sch!.x + 1, q.sch!.y + 1]])}${path([[q.sch!.x + 1, q.sch!.y - 1], [q.sch!.x - 1, q.sch!.y + 1]])}`} className="cross" />}
             </g>;
           })}
           {meters.map((m, i) => { const [x0, y0, x1, y1] = boxOf({ sch: m.sch }); return <g key={m.uuid}>{picked.has(m.uuid) && <rect x={x0 * U} y={y0 * U} width={(x1 - x0) * U} height={(y1 - y0) * U} rx="5" className="halo" />}<MeterArt mode={m.mode} sch={m.sch!} no={meters.length > 1 ? i + 1 : undefined} reading={now || (m.mode === 'R' && !running) ? display(m, v, now) : undefined} /></g>; })}

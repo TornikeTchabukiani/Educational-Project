@@ -20,7 +20,7 @@ export const modelPins: Record<string, { letter: string; pins: string[]; kind: s
   zener: { letter: 'D', pins: ['A', 'K'], kind: 'D' }, njfet: { letter: 'J', pins: ['D', 'G', 'S'], kind: 'NJF' },
 };
 /** გადასასვლელების ტევადობა მხოლოდ SPICE-შია: მის გარეშე სწრაფი გადართვა უსასრულოდ მოკლე იქნებოდა და ngspice ჩერდება. ტიპური მნიშვნელობები. */
-const CAPS: Record<string, string> = { npn: ' CJE=8p CJC=4p TF=0.3n', pnp: ' CJE=8p CJC=6p TF=0.4n', diode: ' CJO=4p TT=5n', led: ' CJO=30p TT=10n', sevenseg: ' CJO=30p TT=10n', photodiode: ' CJO=70p', zener: ' CJO=80p', njfet: ' CGS=3p CGD=3p', nmos: ' CGSO=3e-7 CGDO=5e-8' };
+const CAPS: Record<string, string> = { npn: ' CJE=8p CJC=4p TF=0.3n', pnp: ' CJE=8p CJC=6p TF=0.4n', diode: ' CJO=4p TT=5n', led: ' CJO=30p TT=10n', sevenseg: ' CJO=30p TT=10n', digit4: ' CJO=30p TT=10n', photodiode: ' CJO=70p', zener: ' CJO=80p', njfet: ' CGS=3p CGD=3p', nmos: ' CGSO=3e-7 CGDO=5e-8' };
 const named = (letter: string, ref: string, j: number) => (j === 0 && ref[0].toUpperCase() === letter ? ref : `${letter}${ref}${j ? `_${j}` : ''}`);
 /** წყაროს ელემენტის სახელი .dc ანალიზისთვის. */
 export function sourceName(part: Part): string | undefined { const i = elementsOf(part.def, part.params, part.control).findIndex((e) => e.k === 'V'); return i < 0 ? undefined : named('V', part.ref, i); }

@@ -1,8 +1,8 @@
 import { Ear } from './ear';
-import { SEGMENTS, segmentCurrents } from '../model/segments';
+import { digitCurrents, DIGITS, SEGMENTS, segmentCurrents } from '../model/segments';
 import type { Channel, Instrument, Meter, Part, Project, Reading } from '../model/types';
 import type { Connections } from '../model/connect';
-import { defOf } from '../model/library';
+import { defOf, ledColors } from '../model/library';
 import { nanoAt, nanoIO } from '../model/mcu';
 import { fresh } from '../code/program';
 import { build, nodeName, planOf, readMeter, readPart, readPlan, readVoltage, type Plan } from './build';
@@ -166,7 +166,7 @@ export class Simulation {
   }
   isBroken(uuid: string) { return this.broken.has(uuid); }
   relay(uuid: string) { return this.relays.get(uuid) ?? 0; }
-  /** ინდიკატორის სეგმენტების საშუალო დენი წინა კადრის შემდეგ, a-დან dp-მდე. */
+  /** ინდიკატორის სეგმენტების საშუალო დენი წინა კადრის შემდეგ, a-დან dp-მდე; ოთხციფრიანს ასეთი რვეული ოთხი აქვს. */
   segments(uuid: string) { const l = this.faces.get(uuid); if (l) this.faces.delete(uuid); return l?.map((m) => m.mean); }
   private faces = new Map<string, Mean[]>();
   /** შუქდიოდის საშუალო დენი წინა კადრის შემდეგ: სწრაფ ციმციმს თვალი საშუალოდ აღიქვამს. */
@@ -238,6 +238,7 @@ export class Simulation {
       if (part.def === 'nano') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.current(`${part.uuid}:${nanoAt.led}`)[0] ?? 0, this.weight); }
       if (part.def === 'speaker') { let e = this.ears.get(part.uuid); if (!e) this.ears.set(part.uuid, (e = new Ear())); e.add(broken ? 0 : r.i['1'] ?? 0, h); }
       if (part.def === 'sevenseg') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = SEGMENTS.map(() => new Mean()))); segmentCurrents(r, !!part.params.type).forEach((i, k) => l[k].add(broken ? 0 : i, this.weight)); }
+      if (part.def === 'digit4') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = DIGITS.flatMap(() => SEGMENTS.map(() => new Mean())))); digitCurrents(r, !!part.params.type, ledColors[part.params.color].n * 0.02585).forEach((i, k) => l[k].add(broken ? 0 : i, this.weight)); }
       if (part.def === 'lamp') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(broken ? 0 : this.circuit.heat(`${part.uuid}:0`), this.weight); }
       if (this.drain && 'capacity' in part.params && !broken) changed = this.discharge(part, r, h) || changed;
       if (part.def === 'relay' && !broken) changed = this.armature(part, r, h) || changed;

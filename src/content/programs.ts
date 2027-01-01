@@ -3463,4 +3463,126 @@ void loop() {
   Serial.println(u / 51);             // 255 შეესაბამება 5-ს
 }
 ` },
+  digitone: { title: 'ერთი ციფრი 0-დან 9-მდე', view: 'none', code: `const byte SEGMENTI[] = {7, 9, 3, 5, 6, 8, 2, 4};   // a b c d e f g წერტილი
+const byte ADGILI[] = {A3, A1, A0, A2};             // ციფრების საერთო ფეხები
+const byte CIPRI[] = {
+  0b00111111, 0b00000110, 0b01011011, 0b01001111, 0b01100110,   // 0 1 2 3 4
+  0b01101101, 0b01111101, 0b00000111, 0b01111111, 0b01101111    // 5 6 7 8 9
+};
+
+void setup() {
+  for (byte s = 0; s < 8; s++) pinMode(SEGMENTI[s], OUTPUT);
+  for (byte k = 0; k < 4; k++) pinMode(ADGILI[k], OUTPUT);
+  for (byte k = 1; k < 4; k++) digitalWrite(ADGILI[k], HIGH);   // სამი ციფრი გამორთულია
+  digitalWrite(ADGILI[0], LOW);                                 // პირველი ჩართულია
+}
+
+void loop() {
+  for (byte n = 0; n < 10; n++) {
+    for (byte s = 0; s < 8; s++) digitalWrite(SEGMENTI[s], bitRead(CIPRI[n], s));
+    delay(700);
+  }
+}
+` },
+  muxslow: { title: 'ოთხი ციფრი რიგრიგობით', view: 'none', code: `const byte SEGMENTI[] = {7, 9, 3, 5, 6, 8, 2, 4};   // a b c d e f g წერტილი
+const byte ADGILI[] = {A3, A1, A0, A2};             // ციფრების საერთო ფეხები
+const byte CIPRI[] = {
+  0b00111111, 0b00000110, 0b01011011, 0b01001111, 0b01100110,   // 0 1 2 3 4
+  0b01101101, 0b01111101, 0b00000111, 0b01111111, 0b01101111    // 5 6 7 8 9
+};
+
+const int PAUZA = 300;      // რამდენი მილიწამი ანათებს ერთი ციფრი
+
+void achvene(byte k, byte xazebi) {
+  for (byte i = 0; i < 4; i++) digitalWrite(ADGILI[i], HIGH);             // ყველა ციფრი ითიშება
+  for (byte s = 0; s < 8; s++) digitalWrite(SEGMENTI[s], bitRead(xazebi, s));
+  digitalWrite(ADGILI[k], LOW);                                           // მხოლოდ ერთი ირთვება
+}
+
+void setup() {
+  for (byte s = 0; s < 8; s++) pinMode(SEGMENTI[s], OUTPUT);
+  for (byte k = 0; k < 4; k++) pinMode(ADGILI[k], OUTPUT);
+}
+
+void loop() {
+  int ricxvi = 2027;
+  for (int k = 3; k >= 0; k--) {
+    achvene(k, CIPRI[ricxvi % 10]);      // ბოლო ციფრი
+    ricxvi = ricxvi / 10;                // დანარჩენი ციფრები
+    delay(PAUZA);
+  }
+}
+` },
+  multiplex: { title: 'წამზომი ოთხციფრიან ინდიკატორზე', view: 'none', code: `const byte SEGMENTI[] = {7, 9, 3, 5, 6, 8, 2, 4};   // a b c d e f g წერტილი
+const byte ADGILI[] = {A3, A1, A0, A2};             // ციფრების საერთო ფეხები
+const byte CIPRI[] = {
+  0b00111111, 0b00000110, 0b01011011, 0b01001111, 0b01100110,   // 0 1 2 3 4
+  0b01101101, 0b01111101, 0b00000111, 0b01111111, 0b01101111    // 5 6 7 8 9
+};
+
+void achvene(byte k, byte xazebi) {
+  for (byte i = 0; i < 4; i++) digitalWrite(ADGILI[i], HIGH);             // ყველა ციფრი ითიშება
+  for (byte s = 0; s < 8; s++) digitalWrite(SEGMENTI[s], bitRead(xazebi, s));
+  digitalWrite(ADGILI[k], LOW);                                           // მხოლოდ ერთი ირთვება
+}
+
+void setup() {
+  for (byte s = 0; s < 8; s++) pinMode(SEGMENTI[s], OUTPUT);
+  for (byte k = 0; k < 4; k++) pinMode(ADGILI[k], OUTPUT);
+}
+
+void loop() {
+  int ricxvi = (millis() / 10) % 10000;      // წამის მეასედები
+  for (int k = 3; k >= 0; k--) {
+    byte xazebi = CIPRI[ricxvi % 10];
+    if (k == 1) bitSet(xazebi, 7);           // წერტილი მეორე ციფრის შემდეგ
+    achvene(k, xazebi);
+    ricxvi = ricxvi / 10;
+    delay(2);
+  }
+}
+` },
+  muxtimer: { title: 'ინდიკატორს წყვეტა მართავს', view: 'none', code: `const byte SEGMENTI[] = {7, 9, 3, 5, 6, 8, 2, 4};   // a b c d e f g წერტილი
+const byte ADGILI[] = {A3, A1, A0, A2};             // ციფრების საერთო ფეხები
+const byte CIPRI[] = {
+  0b00111111, 0b00000110, 0b01011011, 0b01001111, 0b01100110,   // 0 1 2 3 4
+  0b01101101, 0b01111101, 0b00000111, 0b01111111, 0b01101111    // 5 6 7 8 9
+};
+volatile byte ekrani[4];      // რა უნდა აჩვენოს თითოეულმა ციფრმა
+
+void achvene(byte k, byte xazebi) {
+  for (byte i = 0; i < 4; i++) digitalWrite(ADGILI[i], HIGH);             // ყველა ციფრი ითიშება
+  for (byte s = 0; s < 8; s++) digitalWrite(SEGMENTI[s], bitRead(xazebi, s));
+  digitalWrite(ADGILI[k], LOW);                                           // მხოლოდ ერთი ირთვება
+}
+
+ISR(TIMER2_COMPA_vect) {      // ყოველ 2 მილიწამში
+  static byte k = 0;
+  achvene(k, ekrani[k]);
+  k = (k + 1) % 4;
+}
+
+void dawere(int ricxvi) {
+  for (int k = 3; k >= 0; k--) {
+    ekrani[k] = CIPRI[ricxvi % 10];
+    ricxvi = ricxvi / 10;
+  }
+}
+
+void setup() {
+  for (byte s = 0; s < 8; s++) pinMode(SEGMENTI[s], OUTPUT);
+  for (byte k = 0; k < 4; k++) pinMode(ADGILI[k], OUTPUT);
+  TCCR2A = (1 << WGM21);                   // ნულდება, როცა OCR2A-ს მიაღწევს
+  TCCR2B = (1 << CS22) | (1 << CS21);      // 16 MHz / 256 = 62 500 Hz
+  OCR2A = 124;                             // 125 / 62 500 = 0,002 წამი
+  TIMSK2 = (1 << OCIE2A);
+}
+
+void loop() {
+  static int n = 0;
+  dawere(n);
+  n = n + 1;
+  delay(1000);                // ინდიკატორი ამ დროსაც ანათებს
+}
+` },
 };

@@ -1,6 +1,6 @@
 import { chipDefs } from './chips';
 import { mcuDefs } from './mcu';
-import { SEGMENTS, segmentShapes } from './segments';
+import { digitCurrents, DIGITS, SEGMENTS, segmentShapes } from './segments';
 import type { ComponentDef, El, Limit, ParamDef, Params, PinDef, Prim, Reading } from './types';
 
 export function eng(v: number, unit: string): string {
@@ -353,6 +353,24 @@ const defs: ComponentDef[] = [
     ],
     valueText: (p) => (p.type ? '5161BS' : '5161AS'),
     elements: (p) => { const c = ledColors[p.color]; return SEGMENTS.flatMap((s): El[] => [{ k: 'D', a: p.type ? 'COM' : s, b: `_${s}`, is: ledIs(c), n: c.n, eg: c.vf + 0.5 }, { k: 'R', a: `_${s}`, b: p.type ? s : 'COM', r: c.rs }]); },
+  },
+  {
+    id: 'digit4', article: 'multiplex', name: 'ოთხციფრიანი ინდიკატორი', refPrefix: 'DS', group: 'ნახევარგამტარი', named: true,
+    description: {
+      child: 'ინდიკატორი ოთხ ციფრს აჩვენებს, მაგალითად საათს ან ტემპერატურას.',
+      hobby: 'ერთნაირი სეგმენტები ოთხივე ციფრში ერთ ფეხთან არის შეერთებული, თითოეულ ციფრს კი საკუთარი საერთო ფეხი აქვს. ამიტომ ციფრებს სათითაოდ და ძალიან სწრაფად რთავენ. რვა სეგმენტს რვა რეზისტორი სჭირდება.',
+      pro: '3461AS (საერთო კათოდი) ან 3461BS (საერთო ანოდი), ციფრის სიმაღლე 9,14 მმ. 32 დიოდი შოკლის მოდელით, მიმდევრობითი წინაღობა ერთი სეგმენტის ოთხივე დიოდისთვის საერთოა.',
+    },
+    params: [{ ...P('type', 'საერთო ფეხი', '', 0, 0, 1, 'child'), options: [{ value: 0, label: 'კათოდი (−)' }, { value: 1, label: 'ანოდი (+)' }] }, { ...P('color', 'ფერი', '', 0, 0, ledColors.length - 1, 'child'), options: ledColors.map((c, value) => ({ value, label: c.label })) }, P('iMax', 'სეგმენტის მაქსიმალური დენი', 'A', 0.02, 1e-3, 1)],
+    pins: [...SEGMENTS.map((s, i): PinDef => ({ id: s, number: { a: '11', b: '7', c: '4', d: '2', e: '1', f: '10', g: '5', dp: '3' }[s], ...(s === 'dp' ? { label: 'წერტილი' } : { label: `${s} სეგმენტი` }), x: -6 * G, y: r3((3 - i) * G), dir: 0, length: G })), ...DIGITS.map((d, i): PinDef => ({ id: d, number: ['12', '9', '8', '6'][i], label: `${i + 1}-ლი ციფრი`.replace('2-ლი', 'მე-2').replace('3-ლი', 'მე-3').replace('4-ლი', 'მე-4').replace('1-ლი', 'პირველი'), x: r3((2 * i - 2) * G), y: -6 * G, dir: 90, length: G }))],
+    graphics: (() => { const { bars, dot } = segmentShapes(3, 3.2, 0.6); return [{ t: 'rect', a: [-5 * G, 4 * G], b: [6 * G, -5 * G] }, ...DIGITS.flatMap((_, i): Prim[] => { const put = ([x, y]: [number, number]): [number, number] => [r3(x + (2 * i - 2) * G), r3(y + G / 2)]; return [...SEGMENTS.slice(0, 7).map((s): Prim => ({ t: 'poly', pts: [...bars[s], bars[s][0]].map(put), fill: true })), { t: 'circle', c: put(dot), r: 0.35 }]; })] as Prim[]; })(),
+    footprint: 'Package_DIP:DIP-12_W10.16mm', trust: 'typical', source: 'შუქდიოდის მოდელი, კორპუსი 3461-ის ზომებით',
+    place: { kind: 'rigid', pins: { e: [[0, 0]], d: [[G, 0]], dp: [[2 * G, 0]], c: [[3 * G, 0]], g: [[4 * G, 0]], D4: [[5 * G, 0]], b: [[5 * G, -4 * G]], D3: [[4 * G, -4 * G]], D2: [[3 * G, -4 * G]], f: [[2 * G, -4 * G]], a: [[G, -4 * G]], D1: [[0, -4 * G]] } },
+    limits: [
+      { label: 'სეგმენტის დენი', unit: 'A', value: (r, p) => Math.max(...digitCurrents(r, !!p.type, ledColors[p.color].n * 0.02585)), max: (p) => p.iMax, breakAt: 3, tau: 0.15, fix: 'ყოველ სეგმენტთან მიმდევრობით რეზისტორი ჩართეთ, მაგალითად 1,5 kΩ.' },
+    ],
+    valueText: (p) => (p.type ? '3461BS' : '3461AS'),
+    elements: (p) => { const c = ledColors[p.color], an = !!p.type; return SEGMENTS.flatMap((s): El[] => [{ k: 'R', a: an ? `_${s}` : s, b: an ? s : `_${s}`, r: c.rs }, ...DIGITS.map((d): El => ({ k: 'D', a: an ? d : `_${s}`, b: an ? `_${s}` : d, is: ledIs(c), n: c.n, eg: c.vf + 0.5 }))]); },
   },
   {
     id: 'diode', article: 'diode', name: 'დიოდი', refPrefix: 'D', group: 'ნახევარგამტარი',

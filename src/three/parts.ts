@@ -1,4 +1,4 @@
-import { SEGMENTS, segmentShapes } from '../model/segments';
+import { DIGITS, SEGMENTS, segmentShapes } from '../model/segments';
 import * as THREE from 'three';
 import { waveAt } from '../engine/circuit';
 import { holeOf, HOME, LEFT, rightOf } from '../model/board';
@@ -140,6 +140,18 @@ function sevenseg(p: Part) {
   for (const l of Object.values(p.board)) for (const q of l) g.add(wire([under(at(q)), up(at(q), 1.2)], 0.3, lead()));
   const show = (x: number[]) => bright.forEach(({ m, glow }, i) => { const k = 1.4 * (x[i] ?? 0); m.emissiveIntensity = 1.15 * k; m.color.copy(dim).lerp(full, Math.min(1, k)); glow.opacity = Math.min(0.4, 0.32 * k); });
   g.userData.segments = show; g.userData.glow = (x: number) => show(SEGMENTS.map(() => x)); return g;
+}
+/** ოთხციფრიანი ინდიკატორი, 3461: 30 × 14 მმ. ფეხები კორპუსის ქვემოთ მთავრდება და ციფრებს არ კვეთს. */
+function digit4(p: Part) {
+  const { css } = ledColors[p.params.color], g = new THREE.Group(), body = new THREE.Group(), at0 = (k: string) => at(p.board[k][0]), e = at0('e'), along = at0('D4').sub(e).normalize(), across = at0('D1').sub(e).normalize(), mid = at0('e').lerp(at0('b'), 0.5), L = 30.1, W = 14, LOW = 1.1, H = 8.1;
+  const shell = mesh(box(L, H - LOW - 0.5, W), mat('#e4e6e3', 0.6)); shell.position.y = (H - 0.5 + LOW) / 2; const face = mesh(box(L, 0.5, W), mat('#1b1e20', 0.42)); face.position.y = H - 0.25; body.add(shell, face);
+  const { bars, dot } = segmentShapes(4.9, 4.25, 0.95), bright: { m: THREE.MeshStandardMaterial; glow: THREE.MeshBasicMaterial }[] = [], dim = new THREE.Color('#cfc6c0').lerp(new THREE.Color(css), 0.16).multiplyScalar(0.36), full = new THREE.Color(css).multiplyScalar(0.45); soft ??= halo(css).material.map!;
+  const put = (geometry: THREE.BufferGeometry, x: number) => { geometry.computeBoundingBox(); const m = new THREE.MeshStandardMaterial({ color: dim, emissive: css, emissiveIntensity: 0, roughness: 0.35 }), q = geometry.boundingBox!, glow = new THREE.MeshBasicMaterial({ map: soft!, color: css, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }), o = mesh(geometry, m), l = new THREE.Mesh(new THREE.PlaneGeometry(q.max.x - q.min.x + 2.6, q.max.z - q.min.z + 2.6).rotateX(-Math.PI / 2), glow); o.position.set(x, H, 0); l.position.set(x + (q.min.x + q.max.x) / 2, H + 0.2, (q.min.z + q.max.z) / 2); l.raycast = () => {}; l.userData.mark = true; body.add(o, l); bright.push({ m, glow }); };
+  DIGITS.forEach((_, i) => { const x = (i - 1.5) * 7.52 - 0.25; for (const s of SEGMENTS.slice(0, 7)) put(new THREE.ExtrudeGeometry(new THREE.Shape(bars[s].map(([u, v]) => new THREE.Vector2(u, v))), { depth: 0.08, bevelEnabled: false }).rotateX(-Math.PI / 2), x); put(cyl(0.5, 0.1).translate(dot[0], 0.04, -dot[1]), x); });
+  body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, Y.clone(), across.clone().negate())); body.position.copy(up(mid, 0)); g.add(body);
+  for (const l of Object.values(p.board)) for (const q of l) g.add(wire([under(at(q)), up(at(q), LOW + 0.2)], 0.26, lead()));
+  const show = (x: number[]) => bright.forEach(({ m, glow }, i) => { const k = 1.4 * (x[i] ?? 0); m.emissiveIntensity = 1.15 * k; m.color.copy(dim).lerp(full, Math.min(1, k)); glow.opacity = Math.min(0.34, 0.27 * k); });
+  g.userData.segments = show; g.userData.glow = (x: number) => show(bright.map(() => x)); return g;
 }
 function electrolytic(p: Part, a: V3, b: V3, pose: Pose) {
   const k = Math.min(1.7, Math.max(0.75, (p.params.capacitance / 1e-4) ** 0.22)), r = 3.15 * k, h = 11 * k, body = new THREE.Group();
@@ -406,6 +418,7 @@ const marks: Record<string, Record<string, [string, string]>> = {
   ...Object.fromEntries(['opamp', 'comparator'].map((k) => [k, { OUT: ['O', '#2f8f45'], 'IN-': ['−', '#2b4c7e'], 'IN+': ['+', '#7a4a12'], 'V-': ['V−', '#22262b'], 'V+': ['V+', '#c62f2f'] }])), diode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, photodiode: { A: ['+', '#c62f2f'], K: ['−', '#22262b'] }, microphone: { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] }, 'capacitor-pol': { '+': ['+', '#c62f2f'], '-': ['−', '#22262b'] },
   npn: { E: ['E', '#2b4c7e'], B: ['B', '#7a4a12'], C: ['C', '#2b4c7e'] }, pnp: { E: ['E', '#2b4c7e'], B: ['B', '#7a4a12'], C: ['C', '#2b4c7e'] }, nmos: { S: ['S', '#2b4c7e'], G: ['G', '#7a4a12'], D: ['D', '#2b4c7e'] },
   sevenseg: { ...Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((s) => [s, [s, '#2b4c7e']])), dp: ['.', '#2b4c7e'], COM: ['C', '#22262b'] } as Record<string, [string, string]>,
+  digit4: { ...Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((s) => [s, [s, '#2b4c7e']])), dp: ['.', '#2b4c7e'], ...Object.fromEntries(DIGITS.map((d, i) => [d, [String(i + 1), '#22262b']])) } as Record<string, [string, string]>,
   relay: { A1: ['', '#7a4a12'], A2: ['', '#7a4a12'], C1: ['C', '#2b4c7e'], C2: ['C', '#2b4c7e'], NO1: ['NO', '#2f8f45'], NO2: ['NO', '#2f8f45'], NC1: ['NC', '#7a3f98'], NC2: ['NC', '#7a3f98'] },
   potentiometer: { 1: ['1', '#2b4c7e'], W: ['W', '#7a4a12'], 2: ['2', '#2b4c7e'] },
 };
@@ -418,10 +431,12 @@ function markTexture(text: string, color: string) {
 function pinMarks(p: Part, pose: Pose) {
   const g = new THREE.Group();
   for (const [pin, list] of Object.entries(p.board)) for (const h of list) {
-    const [text, color] = (defOf(p.def).box ? { VCC: ['+', '#c62f2f'], GND: ['−', '#22262b'], [defOf(p.def).pins[0].id]: ['1', '#2b4c7e'] } as Record<string, [string, string]> : isSource(p.def) ? marks.supply : marks[p.def])?.[pin] ?? ['', '#6d7a75'], seg = p.def === 'sevenseg', r = seg ? 1.05 : text ? 1.35 : 0.75;
+    const [text, color] = (defOf(p.def).box ? { VCC: ['+', '#c62f2f'], GND: ['−', '#22262b'], [defOf(p.def).pins[0].id]: ['1', '#2b4c7e'] } as Record<string, [string, string]> : isSource(p.def) ? marks.supply : marks[p.def])?.[pin] ?? ['', '#6d7a75'], four = p.def === 'digit4', seg = p.def === 'sevenseg', r = seg || four ? 1.05 : text ? 1.35 : 0.75;
     const m = mesh(new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: markTexture(text, color), transparent: true, depthTest: pose === 'angle', toneMapped: false }), at(h, 0.09));
     // ინდიკატორის ნიშნები კორპუსის კიდისკენაა გაწეული, რომ ციფრი არ დაიფაროს
     if (seg) m.position.add(at(p.board.g[0]).sub(at(p.board.e[0])).setLength('gfab'.includes(pin) || h === p.board.COM[1] ? 0.95 : -0.95));
+    // ოთხციფრიანს ნიშნები კორპუსის გარეთ აქვს, ფეხის სვეტის პირველ თავისუფალ ხვრელთან
+    if (four) m.position.add(at(p.board.D1[0]).sub(at(p.board.e[0])).setLength(['D1', 'D2', 'D3', 'a', 'f', 'b'].includes(pin) ? 3.05 : -3.05));
     m.renderOrder = 4; m.userData.mark = true; g.add(m);
   }
   return g;
@@ -451,6 +466,7 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true, size?: Bo
       case 'inductor': return inductor(h('1'), h('2'));
       case 'led': return led(p, h('A'), h('K'), pose);
       case 'sevenseg': return sevenseg(p);
+      case 'digit4': return digit4(p);
       case 'diode': return diode(h('A'), h('K'));
       case 'zener': return diode(h('A'), h('K'), '#c9b9a0');
       case 'njfet': return to92(h('D'), h('S'), h('G'), '2N5457', pose);

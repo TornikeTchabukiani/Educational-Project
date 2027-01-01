@@ -5,6 +5,12 @@ import { stamp } from '../src/code/program';
 import { circuits } from '../src/content/circuits';
 import { buttonLevel, calm, crossing, guesses, kick, lampRow, lightCode, pwmOf, spread, rhythm, WEEK, ctc, frame, i2cBits, noticed, received, shifted } from '../src/content/FigMcu';
 import { bytesOf, DAYS, halving, ramUse } from '../src/content/FigCode';
+import { seen, TURNS } from '../src/content/FigDisplay';
+import { readDigit } from '../src/content/ComboLab';
+import { SEGMENTS } from '../src/model/segments';
+import { inspect } from '../src/model/check';
+import { drawings, withSheet } from '../src/content/schematics';
+import { addWire } from '../src/model/sheet';
 import { meanCurrent, respond, swapped } from '../src/content/FigAuto';
 import { filtered, groupOf, noteHz, pulseSpan, samples } from '../src/content/FigMeasure';
 import { programs } from '../src/content/programs';
@@ -52,7 +58,7 @@ describe('სტატიების პროგრამები', () => {
     expect(await heard('date', 0.2)).toEqual(['13727', '2', '31.12.2026']); expect(await heard('cycles', 0.2)).toEqual(['digitalWrite: 73', 'PORTB: 2']);
   });
   /** წრედი პროგრამით: act ყოველ მომენტში ცვლის პროექტს, seen კი შუქდიოდის საშუალო სიკაშკაშეა. */
-  const board = async (id: 'buttonin' | 'digout' | 'analogin' | 'pwmrc' | 'portcount' | 'running' | 'stepled' | 'crosswalk' | 'lightsense' | 'lightalarm' | 'tempmeter' | 'lampdrive' | 'relaydrive' | 'shiftleds' | 'tacho' | 'uart' | 'i2c' | 'commands' | 'melody' | 'pulsein' | 'lowvolt' | 'pcint' | 'spi' | 'spiloop' | 'sleepy' | 'control', code: string, lang: 'ino' | 'c' = 'ino') => {
+  const board = async (id: 'buttonin' | 'digout' | 'analogin' | 'pwmrc' | 'portcount' | 'running' | 'stepled' | 'crosswalk' | 'lightsense' | 'lightalarm' | 'tempmeter' | 'lampdrive' | 'relaydrive' | 'shiftleds' | 'tacho' | 'uart' | 'i2c' | 'commands' | 'melody' | 'pulsein' | 'lowvolt' | 'pcint' | 'spi' | 'spiloop' | 'sleepy' | 'control' | 'multiplex', code: string, lang: 'ino' | 'c' = 'ino') => {
     const r = await (await compiler())(filesOf(lang, code)); if (!('hex' in r)) throw new Error(id); const c = circuits[id] as Project, leds = c.parts.filter((q) => q.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)), nano = c.parts.find((q) => q.def === 'nano')!.uuid, led = c.parts.find((q) => q.def === 'led')?.uuid ?? '';
     let p: Project = { ...c, conditions: undefined, parts: c.parts.map((q) => (q.def === 'nano' ? { ...q, program: { lang, code, of: stamp(lang, code), image: pack(r.hex), flash: 1, ram: 1 } } : q)) }; const s = new Simulation(p);
     return { s, at: (ref: string, pin: string) => s.readings.get(p.parts.find((q) => q.ref === ref)!.uuid)!.i[pin], run: (sec: number) => { for (let t = 0; t < sec - 1e-9; t += 1e-3) s.tick(1e-3); }, press: (ref: string, v: number) => { p = { ...p, parts: p.parts.map((q) => (q.ref === ref ? { ...q, control: v } : q)) }; s.update(p); }, turn: (def: string, v: number) => { p = { ...p, parts: p.parts.map((q) => (q.def === def ? { ...q, control: v } : q)) }; s.update(p); }, lamp: () => s.lamps(led)[0], row: () => leds.map((q) => (s.lamps(q.uuid)[0] > 0.5 ? 1 : 0)).join(''), say: (t: string) => s.send(nano, new TextEncoder().encode(t)), text: () => new TextDecoder().decode(Uint8Array.from(s.board(nano)!.sent)).trim().split('\r\n') };
@@ -268,4 +274,18 @@ describe('სტატიების პროგრამები', () => {
     const b = await track(programs.prop.code, 12), K = (5 * 100) / 255; expect(Math.abs(late(b).at(-1)! - (K / (1 + K)) * goal(b))).toBeLessThan(0.04); const c = await track(programs.pid.code, 14); expect(Math.abs(late(c).at(-1)! - goal(c))).toBeLessThan(0.03); expect(Math.max(...c.map((x) => x[1]))).toBeLessThan(goal(c) * 1.1);
     const d = await track(programs.pid.code.replace('KI = 60, KD = 40', 'KI = 300, KD = 0'), 10); expect(Math.max(...d.map((x) => x[1]))).toBeGreaterThan(goal(d) * 1.25); const y = respond(100, 0, 0); expect(Math.abs(y.at(-1)! - (K / (1 + K)) * 2)).toBeLessThan(0.03); expect(Math.abs(respond(120, 60, 40).at(-1)! - 2)).toBeLessThan(0.03);
   }, 120000);
+  it('ოთხციფრიანი ინდიკატორი: რიგრიგობით ჩართვა, წამზომი და წყვეტა', async () => {
+    const set = async (id: string) => { const b = await board('multiplex', programs[id].code), d = (circuits.multiplex as Project).parts.find((q) => q.def === 'digit4')!.uuid; return { ...b, look: (sec: number) => { b.s.segments(d); b.run(sec); const l = b.s.segments(d)!, top = Math.max(...l); return [0, 1, 2, 3].map((k) => { const on = l.slice(8 * k, 8 * k + 8).map((x) => x > 0.15 * top), n = readDigit(SEGMENTS.filter((_, i) => i < 7 && on[i]).join('')); return `${n ?? '-'}${on[7] ? '.' : ''}`; }).join(''); }, top: (sec: number) => { b.s.segments(d); b.run(sec); return Math.max(...b.s.segments(d)!); } }; };
+    const one = await set('digitone'); one.run(0.1); for (let n = 0; n < 10; n++) { expect(one.look(0.1)).toBe(`${n}---`); one.run(0.6); } expect(one.at('A1', 'A3')).toBeGreaterThan(0);
+    const slow = await set('muxslow'); slow.run(0.1); for (const q of ['---7', '--2-', '-0--', '2---', '---7']) { expect(slow.look(0.1)).toBe(q); slow.run(0.2); } const bright = slow.top(0.05);
+    const watch = await set('multiplex'); watch.run(1.233); const q = watch.look(0.01); expect(q).toMatch(/^01\.2.$/); expect(bright / watch.top(0.2)).toBeGreaterThan(3.5); expect(watch.s.failures).toEqual([]); expect(watch.s.warnings).toEqual([]);
+    const timer = await set('muxtimer'); timer.run(0.1); expect(timer.look(0.1)).toBe('0000'); timer.run(1); expect(timer.look(0.1)).toBe('0001');
+    for (const w of TURNS) for (let t = 1000; t < 1400; t += 7) { const l = [0, 1, 2, 3].map((k) => seen(k, t, w)); expect(l.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6); if (w === 10) expect(Math.max(...l) - Math.min(...l)).toBeLessThan(1e-6); }
+  }, 120000);
+  it('ოთხციფრიანი ინდიკატორი: რეზისტორის გარეშე და მიუერთებელ ფეხზე რჩევა ჩნდება, საერთო ანოდი კი შებრუნებით მუშაობს', () => {
+    const p = circuits.multiplex as Project, v = withSheet(p, drawings.multiplex), bad = (q: Project) => inspect(q, false).filter((x) => x.text.includes('DS1')).map((x) => x.text).join(); expect(bad(v)).toBe('');
+    expect(bad(addWire(v, [[14, 0], [14, 1], [18, 1], [18, 0]]))).toContain('e სეგმენტი რეზისტორის გარეშეა'); expect(bad({ ...v, schematic: { ...v.schematic!, wires: v.schematic!.wires.filter((w) => w.from[0] !== 46 || w.to[0] !== 46) } })).toContain('DS1: D3 ციფრის საერთო ფეხი');
+    const d = p.parts.find((q) => q.def === 'digit4')!, solo = (type: number, plus: string, minus: string): Project => ({ ...p, size: 'full', jumpers: [], parts: [{ uuid: 'v', ref: 'V1', def: 'supply', params: { voltage: 5, current: 1 }, board: { '+': [plus], '-': [minus] } } as Part, { ...d, params: { ...d.params, type } }, { uuid: 'r', ref: 'R1', def: 'resistor', params: { resistance: 1500 }, board: { 1: ['a50'], 2: ['a40'] } } as Part] });
+    for (const [type, plus, minus, on] of [[0, 'b40', 'j53', true], [1, 'b40', 'j53', false], [1, 'j53', 'b40', true]] as const) { const s = new Simulation(solo(type, plus, minus)); for (let k = 0; k < 20; k++) s.tick(1e-3); const l = s.segments(d.uuid)!; expect(l[8 + 4] > 1e-3, `${type} ${plus}`).toBe(on); expect(l.filter((x) => x > 1e-4).length).toBe(on ? 1 : 0); }
+  });
 });

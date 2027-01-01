@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { DIGITS, SEGMENTS, segmentShapes } from '../model/segments';
 import { defOf } from '../model/library';
 import type { Analyzer, Lcr, LogicScan, Meter, Project } from '../model/types';
 import { BoardScene } from '../three/scene';
@@ -20,6 +21,12 @@ const names = { V: 'ვოლტმეტრი', A: 'ამპერმეტ�
 const dyes = ['#f0483a', '#f0b400', '#2fae5c', '#3b7de0', '#9fb6c8'];
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
+/** ოთხციფრიანი ინდიკატორი დაფის გარეშე: პროგრამის ქვეშ მხოლოდ მისი სახე ჩანს. */
+function FourDigits({ ink, ref }: { ink: string; ref: Ref<SVGSVGElement> }) {
+  const { bars, dot } = segmentShapes(4.9, 4.25, 0.95), pts = (l: [number, number][], x: number) => l.map(([a, b]) => `${(a + x).toFixed(2)},${(-b).toFixed(2)}`).join(' ');
+  return <svg ref={ref} className="fourdigits" viewBox="-15.05 -6 30.1 12" role="img" aria-label="ოთხციფრიანი ინდიკატორი"><rect x="-15.05" y="-6" width="30.1" height="12" rx="0.8" fill="#1f2427" />{DIGITS.map((d, k) => { const x = (k - 1.5) * 7.52 - 0.25; return <g key={d}>{[...SEGMENTS.slice(0, 7).map((s) => [s, (c: object) => <polygon points={pts(bars[s], x)} {...c} />] as const), ['dp', (c: object) => <circle cx={dot[0] + x} cy={-dot[1]} r="0.5" {...c} />] as const].map(([s, shape]) => <g key={s}>{shape({ fill: '#3b4043' })}{shape({ fill: ink, 'data-lit': '', style: { opacity: 0 } })}</g>)}</g>; })}</svg>;
+}
+
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
 export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, mate, bare, lit, still }: { /** მეორე Nano-ს პროგრამა, თუ წრედში ორი დაფაა. */ mate?: string;  /** დაფის გარეშე მართვის ელემენტები არ ჩანს. */ still?: boolean;  /** დაფის გარეშე წრედის შუქდიოდებიც ჩანს. */ lit?: boolean;  /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიალური კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
@@ -31,9 +38,9 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   const key = JSON.stringify(project), stable = useRef({ key, project });
   if (stable.current.key !== key) stable.current = { key, project };
   const current = stable.current.project, phone = usePhone();
-  const dots = useRef(new Map<string, HTMLElement>());
+  const dots = useRef(new Map<string, HTMLElement>()), faces = useRef(new Map<string, SVGSVGElement>());
   // დაფის გარეშე მხოლოდ შუქდიოდები ჩანს, ამიტომ სცენის ადგილას მათი ნიშნები დგას
-  const shade = useRef({ lamps: (id: string, x: number[]) => { const i = lamps.current.get(id); if (i) i.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow: (id: string, x: number) => { const i = dots.current.get(id); if (i) i.style.opacity = String(Math.min(1, x * 1.3)); }, segments() {}, control() {}, display() {}, sound() {} } as unknown as BoardScene);
+  const shade = useRef({ lamps: (id: string, x: number[]) => { const i = lamps.current.get(id); if (i) i.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow: (id: string, x: number) => { const i = dots.current.get(id); if (i) i.style.opacity = String(Math.min(1, x * 1.3)); if (!x) faces.current.get(id)?.querySelectorAll<SVGElement>('[data-lit]').forEach((e) => { e.style.opacity = '0'; }); }, segments: (id: string, x: number[]) => faces.current.get(id)?.querySelectorAll<SVGElement>('[data-lit]').forEach((e, i) => { e.style.opacity = String(Math.min(1, (x[i] ?? 0) * 1.5)); }), control() {}, display() {}, sound() {} } as unknown as BoardScene);
   const ring = useRef<Ring>(null), noisy = initial.parts.some((p) => p.def === 'speaker');
   const { snap, sim, logOf } = useSimulation(current, (bare || visible) && !failed && !off && (!pad || pad.on), 1, bare ? shade : scene, undefined, ring), log = mcu && logOf(mcu.uuid);
   const set = (id: string, v: number) => setControl((c) => ({ ...c, [id]: v }));
@@ -65,8 +72,8 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   };
   const written = pad && log && <CodePad key={turn} pad={pad} boards={two ? nanos.slice(0, 2).map((p, i) => ({ name: p.ref, bad: !!(i ? padB : padA).problems.length })) : undefined} board={turn} setBoard={setTurn} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamps={bare && !lit ? nanos.slice(0, two ? 2 : 1).map((p) => ({ name: two ? `${p.ref} L` : 'L', ref: (e: HTMLElement | null) => { if (e) lamps.current.set(p.uuid, e); else lamps.current.delete(p.uuid); } })) : undefined} onOpen={bare && !phone ? open : undefined} />;
   // დაფის გარეშე მუშაობისას ღილაკი და სახელური პროგრამის ქვეშ ჩანს
-  const loose = bare && !still ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)) : [];
-  if (bare) return <div className="liveboard">{written}{(loose.length + leds.length > 0 || noisy) && <div className="under">{noisy && <SoundButton ref={ring} />}<div className="knobs">{leds.length > 0 && <div className={leds.length > 5 ? 'marks many' : 'marks'}>{leds.map((p) => <span key={p.uuid} className="lampmark"><i style={{ '--lamp': dyes[p.params.color] ?? dyes[0] } as CSSProperties} ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
+  const loose = bare && !still ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)) : [], shows = lit ? current.parts.filter((p) => p.def === 'digit4') : [];
+  if (bare) return <div className="liveboard">{written}{(loose.length + leds.length + shows.length > 0 || noisy) && <div className="under">{noisy && <SoundButton ref={ring} />}<div className="knobs">{shows.map((p) => <FourDigits key={p.uuid} ink={dyes[p.params.color] ?? dyes[0]} ref={(e) => { if (e) faces.current.set(p.uuid, e); else faces.current.delete(p.uuid); }} />)}{leds.length > 0 && <div className={leds.length > 5 ? 'marks many' : 'marks'}>{leds.map((p) => <span key={p.uuid} className="lampmark"><i style={{ '--lamp': dyes[p.params.color] ?? dyes[0] } as CSSProperties} ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
   return (
     <div className="liveboard">
       <div className="stage" ref={host}>{failed && <p className="notice bad">ამ ბრაუზერში 3D გრაფიკის ჩართვა ვერ მოხერხდა.</p>}<div className="views">{noisy && <SoundButton ref={ring} />}<button onClick={() => { const v = view === 'top' ? 'angle' : 'top'; setView(v); scene.current?.view(v); }}>{view === 'top' ? '3D' : 'ზემოდან'}</button></div></div>
