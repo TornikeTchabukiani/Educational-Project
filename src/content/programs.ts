@@ -1298,6 +1298,333 @@ void loop() {
   }
 }
 ` },
+  shiftman: { title: 'რვა ბიტის გაგზავნა საკუთარი ფუნქციით', view: 'none', code: `const int LACHI = 10;       // RCLK
+const int MONACEMI = 11;    // SER
+const int TAQTI = 12;       // SRCLK
+
+void gagzavna(byte x) {
+  for (int i = 0; i < 8; i++) {             // ჯერ უმცროსი ბიტი
+    digitalWrite(MONACEMI, bitRead(x, i));
+    digitalWrite(TAQTI, HIGH);              // ბიტი რეგისტრში შედის
+    digitalWrite(TAQTI, LOW);
+  }
+}
+
+void setup() {
+  pinMode(LACHI, OUTPUT);
+  pinMode(MONACEMI, OUTPUT);
+  pinMode(TAQTI, OUTPUT);
+}
+
+void loop() {
+  for (int n = 0; n < 256; n++) {
+    digitalWrite(LACHI, LOW);
+    gagzavna(n);
+    digitalWrite(LACHI, HIGH);              // რვავე გამოსავალი იცვლება
+    delay(300);
+  }
+}
+` },
+  shiftrun: { title: 'მორბენალი შუქდიოდი shiftOut ბრძანებით', view: 'none', code: `const int LACHI = 10, MONACEMI = 11, TAQTI = 12;
+
+void achvene(byte x) {
+  digitalWrite(LACHI, LOW);
+  shiftOut(MONACEMI, TAQTI, LSBFIRST, x);
+  digitalWrite(LACHI, HIGH);
+}
+
+void setup() {
+  pinMode(LACHI, OUTPUT);
+  pinMode(MONACEMI, OUTPUT);
+  pinMode(TAQTI, OUTPUT);
+}
+
+void loop() {
+  for (int i = 0; i < 7; i++) {
+    achvene(1 << i);
+    delay(100);
+  }
+  for (int i = 7; i > 0; i--) {
+    achvene(1 << i);
+    delay(100);
+  }
+}
+` },
+  shiftanim: { title: 'კიდიდან ცენტრისკენ და უკან', view: 'none', code: `const int LACHI = 10, MONACEMI = 11, TAQTI = 12;
+
+void achvene(byte x) {
+  digitalWrite(LACHI, LOW);
+  shiftOut(MONACEMI, TAQTI, LSBFIRST, x);
+  digitalWrite(LACHI, HIGH);
+}
+
+void setup() {
+  pinMode(LACHI, OUTPUT);
+  pinMode(MONACEMI, OUTPUT);
+  pinMode(TAQTI, OUTPUT);
+}
+
+void loop() {
+  for (int i = 0; i < 3; i++) {             // კიდიდან ცენტრისკენ
+    achvene((1 << i) | (1 << (7 - i)));
+    delay(150);
+  }
+  for (int i = 3; i > 0; i--) {             // ცენტრიდან კიდისკენ
+    achvene((1 << i) | (1 << (7 - i)));
+    delay(150);
+  }
+}
+` },
+  shiftspeed: { title: 'რამდენი დრო სჭირდება რვა ბიტს?', code: `const int LACHI = 10, MONACEMI = 11, TAQTI = 12;
+
+// იგივე გაგზავნა PORTB რეგისტრით: D11 არის PB3, D12 კი PB4
+void swrapad(byte x) {
+  for (byte m = 1; m; m <<= 1) {
+    if (x & m) PORTB |= (1 << PB3); else PORTB &= ~(1 << PB3);
+    PORTB |= (1 << PB4);
+    PORTB &= ~(1 << PB4);
+  }
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LACHI, OUTPUT);
+  pinMode(MONACEMI, OUTPUT);
+  pinMode(TAQTI, OUTPUT);
+
+  unsigned long t0 = micros();
+  for (int i = 0; i < 100; i++) shiftOut(MONACEMI, TAQTI, LSBFIRST, i);
+  unsigned long t1 = micros();
+  for (int i = 0; i < 100; i++) swrapad(i);
+  unsigned long t2 = micros();
+
+  Serial.print("shiftOut: ");
+  Serial.print((t1 - t0) / 100.0);
+  Serial.println(" us");
+  Serial.print("PORTB: ");
+  Serial.print((t2 - t1) / 100.0);
+  Serial.println(" us");
+}
+
+void loop() {}
+` },
+  pollbtn: { title: 'ღილაკი მოწმდება წამში ერთხელ', code: `const int GILAKI = 2;
+int n = 0;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+}
+
+void loop() {
+  if (digitalRead(GILAKI) == LOW) {
+    n++;
+    Serial.println(n);
+  }
+  delay(1000);          // ხანგრძლივი საქმე
+}
+` },
+  intrbtn: { title: 'დაჭერას წყვეტა ამჩნევს', code: `const int GILAKI = 2;
+volatile int n = 0;     // ამ ცვლადს წყვეტის ფუნქცია ცვლის
+int dabechdili = 0;
+
+void dachera() {
+  n++;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(GILAKI), dachera, FALLING);
+}
+
+void loop() {
+  if (n != dabechdili) {
+    dabechdili = n;
+    Serial.println(dabechdili);
+  }
+  delay(1000);          // ხანგრძლივი საქმე
+}
+` },
+  novolatile: { title: 'რატომ არ გრძელდება პროგრამა?', code: `bool dacherilia = false;      // აქ volatile აკლია
+
+void dachera() {
+  dacherilia = true;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(2, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(2), dachera, FALLING);
+  Serial.println("დააჭირე ღილაკს");
+  while (!dacherilia) {}
+  Serial.println("დავიწყეთ!");
+}
+
+void loop() {}
+` },
+  intrclean: { title: 'წყვეტა რხევამაქრით', code: `const int GILAKI = 2;
+const int LED = 3;
+const unsigned long PAUZA = 50;      // ms
+
+volatile int n = 0;
+volatile unsigned long bolo = 0;     // ბოლო ფრონტის დრო
+
+void dachera() {
+  unsigned long axla = millis();
+  if (axla - bolo > PAUZA && digitalRead(GILAKI) == LOW) {
+    n++;
+    digitalWrite(LED, !digitalRead(LED));
+  }
+  bolo = axla;
+}
+
+int dabechdili = 0;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+  attachInterrupt(digitalPinToInterrupt(GILAKI), dachera, CHANGE);
+}
+
+void loop() {
+  if (n != dabechdili) {
+    dabechdili = n;
+    Serial.println(dabechdili);
+  }
+  delay(1000);                       // ხანგრძლივი საქმე
+}
+` },
+  intrc: { title: 'გარე წყვეტა სუფთა C ენაზე', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <avr/interrupt.h>
+
+ISR(INT0_vect) {                     // D2 ფეხის წყვეტა
+  if (PIND & (1 << PD2)) PORTD &= ~(1 << PD3);
+  else PORTD |= (1 << PD3);
+}
+
+int main(void) {
+  DDRD |= (1 << PD3);
+  PORTD |= (1 << PD2);               // ამწევი რეზისტორი
+  EICRA |= (1 << ISC00);             // დონის ყოველი ცვლილება
+  EIMSK |= (1 << INT0);              // INT0 წყვეტა ნებადართულია
+  sei();                             // წყვეტები საერთოდ ნებადართულია
+
+  while (1) {}
+}
+` },
+  tick: { title: 'შუქდიოდი ტაიმერის წყვეტით', code: `// ტაიმერი 1: წყვეტა წამში ორჯერ
+void taimeri() {
+  noInterrupts();
+  TCCR1A = 0;
+  TCCR1B = (1 << WGM12) | (1 << CS12);   // OCR1A-მდე თვლა, 16 MHz / 256
+  OCR1A = 31249;                         // 62 500 / 2 - 1
+  TCNT1 = 0;
+  TIMSK1 = (1 << OCIE1A);
+  interrupts();
+}
+
+ISR(TIMER1_COMPA_vect) {
+  digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED_BUILTIN, OUTPUT);
+  taimeri();
+}
+
+void loop() {
+  Serial.println("დიდი საქმე");
+  delay(3000);
+}
+` },
+  stopwatch: { title: 'წამზომი', code: `const int GILAKI = 2;
+const int LED = 3;
+
+volatile unsigned int meatedi = 0;   // წამის მეათედები
+volatile bool mushaobs = false;
+volatile unsigned long bolo = 0;
+
+// ტაიმერი 1: წყვეტა წამში ათჯერ
+ISR(TIMER1_COMPA_vect) {
+  if (mushaobs) meatedi++;
+}
+
+// ღილაკი: გაშვება და გაჩერება
+void dachera() {
+  unsigned long t = millis();
+  if (t - bolo > 50 && digitalRead(GILAKI) == LOW) {
+    if (!mushaobs) meatedi = 0;
+    mushaobs = !mushaobs;
+    digitalWrite(LED, mushaobs);
+  }
+  bolo = t;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+
+  TCCR1A = 0;
+  TCCR1B = (1 << WGM12) | (1 << CS11) | (1 << CS10);   // 16 MHz / 64
+  OCR1A = 24999;                                       // 250 000 / 10 - 1
+  TCNT1 = 0;
+  TIMSK1 = (1 << OCIE1A);
+  attachInterrupt(digitalPinToInterrupt(GILAKI), dachera, CHANGE);
+  Serial.println("დააჭირე ღილაკს");
+}
+
+unsigned int wina = 0;
+
+void loop() {
+  noInterrupts();
+  unsigned int axla = meatedi;       // ორივე ბაიტი ერთად იკითხება
+  interrupts();
+
+  if (axla != wina) {
+    wina = axla;
+    Serial.println(axla / 10.0, 1);
+  }
+}
+` },
+  freqmeter: { title: 'სიხშირის მთვლელი', code: `volatile unsigned int impulsi = 0;
+volatile unsigned int sixshire = 0;
+volatile bool mzadaa = false;
+
+void fronti() {
+  impulsi++;
+}
+
+ISR(TIMER1_COMPA_vect) {        // ზუსტად წამში ერთხელ
+  sixshire = impulsi;
+  impulsi = 0;
+  mzadaa = true;
+}
+
+void setup() {
+  Serial.begin(9600);
+  TCCR1A = 0;
+  TCCR1B = (1 << WGM12) | (1 << CS12);   // 16 MHz / 256
+  OCR1A = 62499;
+  TCNT1 = 0;
+  TIMSK1 = (1 << OCIE1A);
+  attachInterrupt(digitalPinToInterrupt(2), fronti, RISING);
+}
+
+void loop() {
+  if (mzadaa) {
+    mzadaa = false;
+    noInterrupts();
+    unsigned int f = sixshire;
+    interrupts();
+    Serial.print(f);
+    Serial.println(" Hz");
+  }
+}
+` },
   bits: { title: 'ბიტური ოპერაციების შედეგები', code: `// ბაიტს რვა ბიტად ბეჭდავს
 void bitebi(const char* saxeli, byte x) {
   Serial.print(saxeli);

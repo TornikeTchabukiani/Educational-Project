@@ -422,3 +422,45 @@ export const KickFig = () => <Figure h={318} label="რა ხდება კ�
     p.text('დენი კოჭაში', 74, 182, { size: 14, bold: true, align: 'left', color: ink.text }); for (const q of [0, 15, 30]) { p.line(74, I(q), 604, I(q), { color: ink.line, w: 1.4 }); p.text(q ? `${q} mA` : '0', 66, I(q), { size: 13, align: 'right' }); } p.curve(ts.map((t): P2 => [X(t), I(kick(t, on)[1])]), { color: ink.minus, w: 3.2 });
     p.line(X(0), 24, X(0), 288, { color: ink.grey, w: 1.6, dash: [4, 4] }); [0, 0.5, 1, 1.5, 2, 2.5].forEach((t) => p.text(t === 2.5 ? '2,5 ms' : t === 0 ? 'გამორთვა' : dec(t, 1), t === 2.5 ? 584 : X(t), 304, { size: 13 }));
   }} />;
+
+/* ---------- 26. ბაიტის გადაცემა წანაცვლების რეგისტრში ---------- */
+/** რეგისტრის შიგთავსი QA-დან QH-მდე k ბიტის შესვლის შემდეგ; უმცროსი ბიტი პირველი იგზავნება. */
+export const shifted = (byte: number, k: number, old = 0b11000011) => { let r = Array.from({ length: 8 }, (_, i) => (old >> (7 - i)) & 1); for (let i = 0; i < k; i++) r = [(byte >> i) & 1, ...r.slice(0, 7)]; return r; };
+export const ShiftFig = () => <Figure h={330} label="როგორ შედის ბაიტი წანაცვლების რეგისტრში" still knobs={[{ key: 'x', label: 'გასაგზავნი რიცხვი', min: 0, max: 255, def: 37, step: 1 }, { key: 's', label: 'ნაბიჯი', min: 0, max: 9, def: 0, step: 1 }]}
+  note={(v) => (v.s === 0 ? 'საწყისი მდგომარეობა: ორივე რეგისტრში წინა რიცხვი წერია და შუქდიოდები მას აჩვენებს. RCLK ფეხი 0-ზეა.' : v.s < 9 ? `${v.s}-ე იმპულსი SRCLK ფეხზე: ${v.s - 1}-ე ბიტი, ანუ ${(v.x >> (v.s - 1)) & 1}, QA-ს უჯრაში შევიდა, დანარჩენი ბიტები კი ერთი ადგილით მარჯვნივ გადაინაცვლა. შუქდიოდები ჯერ არ იცვლება.`.replace('1-ე იმპულსი', 'პირველი იმპულსი').replace('0-ე ბიტი', 'ნულოვანი ბიტი') : `RCLK ფეხი 1 გახდა: რვავე ბიტი ერთდროულად გადავიდა გამოსავლებზე. შუქდიოდები ახლა ${v.x}-ს აჩვენებს.`).replace(/: 1-ე ბიტი/, ': პირველი ბიტი')}
+  draw={(p, _, v) => {
+    const X = (i: number) => 190 + i * 54, k = Math.min(8, v.s), sh = shifted(v.x, k), st = v.s === 9 ? sh : shifted(0, 0), cell = (x: number, y: number, b: number, hot: boolean) => { p.rect(x - 24, y - 21, 48, 42, hot ? '#fff3c4' : b ? '#d9ebfa' : '#f4f6f5', hot ? ink.orange : ink.grey, 6, hot ? 3 : 1.6); mono(p, String(b), x, y + 1, { size: 21, bold: true, align: 'center' }); };
+    p.text('გასაგზავნი ბაიტი', 14, 30, { size: 14, align: 'left', bold: true, color: ink.text }); for (let i = 0; i < 8; i++) { const bit = 7 - i, sent = bit < k, now = bit === k - 1 && v.s < 9; p.rect(X(i) - 24, 9, 48, 40, now ? '#fff3c4' : sent ? '#eceeed' : '#fff', now ? ink.orange : ink.grey, 6, now ? 3 : 1.6); mono(p, String((v.x >> bit) & 1), X(i), 30, { size: 20, bold: true, align: 'center', color: sent && !now ? ink.grey : ink.text }); p.text(String(bit), X(i), 62, { size: 12 }); }
+    p.text('წანაცვლების', 14, 114, { size: 14, align: 'left', bold: true, color: ink.text }); p.text('რეგისტრი', 14, 133, { size: 14, align: 'left', bold: true, color: ink.text }); sh.forEach((b, i) => cell(X(i), 124, b, i === 0 && k > 0 && v.s < 9));
+    if (k && v.s < 9) { const q = X(8 - k); p.line(q, 70, q, 84, { color: ink.orange, w: 2.5 }); p.line(q, 84, 150, 84, { color: ink.orange, w: 2.5 }); p.line(150, 84, 150, 124, { color: ink.orange, w: 2.5 }); p.arrow(150, 124, 165, 124, { color: ink.orange, w: 2.5 }); }
+    if (v.s === 9) for (let i = 0; i < 8; i++) p.arrow(X(i), 148, X(i), 178, { color: ink.green, w: 3 });
+    p.text('შემნახველი', 14, 192, { size: 14, align: 'left', bold: true, color: ink.text }); p.text('რეგისტრი', 14, 211, { size: 14, align: 'left', bold: true, color: ink.text }); st.forEach((b, i) => cell(X(i), 202, b, false));
+    st.forEach((b, i) => { if (b) p.glow(X(i), 252, 30, '#ff3b2a', 0.8); p.ball(X(i), 252, 13, b ? '#e23b2a' : '#d5dcd9'); p.text(`Q${'ABCDEFGH'[i]}`, X(i), 281, { size: 13.5, bold: true }); });
+    p.text('შუქდიოდები', 14, 252, { size: 14, align: 'left', bold: true, color: ink.text }); p.text(`SRCLK იმპულსები: ${k}`, 250, 312, { size: 14.5, bold: true, color: ink.orange }); p.text(`RCLK: ${v.s === 9 ? 1 : 0}`, 470, 312, { size: 14.5, bold: true, color: ink.green });
+  }} />;
+
+/* ---------- 27. შემოწმება და წყვეტა ---------- */
+/** loop ღილაკს ყოველი საქმის შემდეგ ერთხელ ამოწმებს. პასუხი: როდის შეამჩნია დაჭერა, თუ შეამჩნია. */
+export const noticed = (press: number, held: number, job: number) => { const t = Math.ceil(press / job - 1e-9) * job; return t <= press + held + 1e-9 ? t : undefined; };
+export const IsrFig = () => <Figure h={318} label="როდის ამჩნევს პროგრამა ღილაკის დაჭერას" still knobs={[{ key: 't', label: 'დაჭერის მომენტი', min: 0.1, max: 4.5, def: 1.4, step: 0.05, show: (x) => `${dec(x, 2)} წმ` }, { key: 'h', label: 'რამდენ ხანს აჭერენ', min: 0.1, max: 1, def: 0.2, step: 0.1, show: (x) => `${dec(x, 1)} წმ` }, { key: 'j', label: 'ერთი საქმე', min: 0.2, max: 2, def: 1, step: 0.2, show: (x) => `${dec(x, 1)} წმ` }]}
+  note={(v) => { const q = noticed(v.t, v.h, v.j); return `${q === undefined ? 'შემოწმებით: ღილაკი ორ შემოწმებას შორის დაიჭირეს და აუშვეს, ამიტომ პროგრამამ დაჭერა ვერ შეამჩნია.' : `შემოწმებით: დაჭერა ${dec(Math.max(0, q - v.t), 2)} წამის დაგვიანებით შეამჩნია.`} წყვეტით: პასუხი მაშინვე მოდის და მთავარი პროგრამა იმავე ადგილიდან გრძელდება.`; }}
+  draw={(p, _, v) => {
+    const X = (t: number) => 30 + (t / 5.5) * 580, q = noticed(v.t, v.h, v.j), job = (y: number, a: number, b: number, n: number) => { p.rect(X(a) + 1, y, X(b) - X(a) - 2, 34, n % 2 ? '#dbe8f5' : '#e8eff7', ink.minus, 4, 1.2); };
+    p.text('ღილაკი', 30, 14, { size: 14, bold: true, align: 'left', color: ink.text }); p.curve([[X(0), 28], [X(v.t), 28], [X(v.t), 56], [X(v.t + v.h), 56], [X(v.t + v.h), 28], [X(5.5), 28]], { color: ink.text, w: 3 }); p.text('დაჭერილია', X(v.t + v.h / 2), 70, { size: 12.5 });
+    p.text('1. პროგრამა ღილაკს საქმეებს შორის ამოწმებს', 30, 96, { size: 14, bold: true, align: 'left', color: ink.text }); for (let k = 0; k * v.j < 5.5 - 1e-9; k++) { job(112, k * v.j, Math.min(5.5, (k + 1) * v.j), k); const hit = q !== undefined && Math.abs(q - k * v.j) < 1e-6; p.line(X(k * v.j), 106, X(k * v.j), 152, { color: hit ? ink.green : ink.grey, w: hit ? 5 : 2.5 }); }
+    p.text(q === undefined ? 'დაჭერა დაიკარგა' : 'შეამჩნია', q === undefined ? X(v.t) : X(q), 168, { size: 14, bold: true, color: q === undefined ? ink.plus : ink.green });
+    p.text('2. დაჭერას წყვეტა ამჩნევს', 30, 200, { size: 14, bold: true, align: 'left', color: ink.text }); let t = 0, n = 0; while (t < 5.5 - 1e-9) { const e = Math.min(5.5, t + v.j); job(216, t, e, n++); t = e; } p.rect(X(v.t) - 4, 208, 8, 50, ink.orange, undefined, 2); p.text('წყვეტის ფუნქცია', X(v.t), 270, { size: 14, bold: true, color: ink.orange });
+    p.line(X(0), 288, X(5.5), 288, { color: ink.grey, w: 1.8 }); for (let s = 0; s <= 5; s++) { p.line(X(s), 288, X(s), 294, { color: ink.grey, w: 1.8 }); p.text(s === 5 ? '5 წმ' : String(s), X(s), 307, { size: 13 }); }
+  }} />;
+
+/* ---------- 28. ტაიმერის წყვეტის სიხშირე ---------- */
+const DIVS = [1, 8, 64, 256, 1024];
+export const ctc = (div: number, top: number) => 16e6 / div / (top + 1);
+const trim = (x: number, n = 2) => dec(x, n).replace(/,?0+$/, ''), period = (s: number) => (s >= 1 ? `${trim(s)} წმ` : s >= 1e-3 ? `${trim(s * 1e3)} ms` : `${trim(s * 1e6, 4)} µs`), TOPS = [99, 999, 15624, 24999, 31249, 62499];
+export const CtcFig = () => <Figure h={290} label="რამდენ ხანში ერთხელ ხდება ტაიმერის წყვეტა" still knobs={[{ key: 'd', label: 'გამყოფი', min: 0, max: 4, def: 3, options: DIVS.map(String) }, { key: 'o', label: 'OCR1A', min: 0, max: 5, def: 4, options: TOPS.map(String) }]}
+  note={(v) => { const f = ctc(DIVS[v.d], TOPS[v.o]), step = DIVS[v.d] / 16e6; return `მთვლელი ყოველ ${period(step)}-ში ერთით იზრდება. ${TOPS[v.o]}-მდე მისულს ის ნულდება, ამიტომ სრული ციკლი ${TOPS[v.o] + 1} ბიჯია და ${period(1 / f)} გრძელდება. წყვეტა წამში ${f >= 100 ? Math.round(f).toLocaleString('ka-GE').replace(/[\s,.]/g, ' ') : trim(f)}-ჯერ ხდება.`; }}
+  draw={(p, _, v) => {
+    const top = TOPS[v.o], f = ctc(DIVS[v.d], top), T = 1 / f, X = (k: number) => 86 + k * 128, Y = (q: number) => 214 - (q / 65535) * 168; for (const q of [0, 65535]) { p.line(86, Y(q), 612, Y(q), { color: ink.line, w: 1.5 }); p.text(q ? '65 535' : '0', 78, Y(q), { size: 13, align: 'right' }); }
+    p.text('ტაიმერის მთვლელი', 86, 16, { size: 14, bold: true, align: 'left', color: ink.text }); const s: P2[] = []; for (let k = 0; k < 4; k++) s.push([X(k), Y(0)], [X(k + 1), Y(top)], [X(k + 1), Y(0)]); p.curve(s, { color: ink.minus, w: 3 }); p.line(86, Y(top), 612, Y(top), { color: ink.orange, w: 2.4, dash: [7, 5] }); p.text(`OCR1A = ${top}`, 606, Y(top) - 12, { size: 14, bold: true, align: 'right', color: ink.orange });
+    for (let k = 1; k <= 4; k++) { p.arrow(X(k), 250, X(k), 220, { color: ink.plus, w: 3.5 }); p.text(period(k * T), X(k) - (k === 4 ? 10 : 0), 264, { size: 13 }); } p.text('წყვეტა', 86, 242, { size: 13.5, bold: true, align: 'left', color: ink.plus });
+  }} />;
