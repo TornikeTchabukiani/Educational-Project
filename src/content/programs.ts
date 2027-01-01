@@ -1058,6 +1058,246 @@ int main(void) {
   }
 }
 ` },
+  photoread: { title: 'რას კითხულობს დაფა სინათლის სენსორიდან?', view: 'plot', code: `void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  Serial.println(analogRead(A0));
+  delay(100);
+}
+` },
+  nightlamp: { title: 'რაც უფრო ბნელა, მით უფრო კაშკაშაა', view: 'none', code: `const int SENSORI = A0;
+const int LED = 3;
+const int BNELI = 200;     // რას კითხულობს დაფა სიბნელეში
+const int NATELI = 800;    // რას კითხულობს კარგ განათებაზე
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int n = constrain(analogRead(SENSORI), BNELI, NATELI);
+  analogWrite(LED, map(n, BNELI, NATELI, 255, 0));
+}
+` },
+  onethr: { title: 'ღამის სანათი ერთი ზღვრით', code: `const int LED = 3;
+const int ZGVARI = 300;
+
+int wina = LOW;       // შუქდიოდის წინა მდგომარეობა
+int k = 0;            // რამდენჯერ გადაირთო
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int axla = analogRead(A0) < ZGVARI;   // ბნელა?
+  digitalWrite(LED, axla);
+
+  if (axla != wina) {
+    wina = axla;
+    k++;
+    Serial.println(k);
+  }
+  delay(20);
+}
+` },
+  twothr: { title: 'ღამის სანათი ორი ზღვრით', code: `const int LED = 3;
+const int CHARTVA = 300;     // ამაზე ნაკლები: შუქდიოდი ინთება
+const int GAMORTVA = 400;    // ამაზე მეტი: შუქდიოდი ქრება
+
+int wina = LOW;
+int k = 0;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  int n = analogRead(A0);
+  int axla = wina;                 // შუალედში არაფერი იცვლება
+  if (n < CHARTVA) axla = HIGH;
+  if (n > GAMORTVA) axla = LOW;
+  digitalWrite(LED, axla);
+
+  if (axla != wina) {
+    wina = axla;
+    k++;
+    Serial.println(k);
+  }
+  delay(20);
+}
+` },
+  lightalarm: { title: 'რაც უფრო ნათელია, მით უფრო ხშირია სიგნალი', view: 'none', code: `const int SENSORI = A0;
+const int DINAMIKI = 8;
+const int ZGVARI = 300;
+
+void setup() {
+  pinMode(DINAMIKI, OUTPUT);
+}
+
+void loop() {
+  int n = analogRead(SENSORI);
+  if (n > ZGVARI) {
+    tone(DINAMIKI, 1000, 60);                     // 1000 Hz, 60 ms
+    delay(map(n, ZGVARI, 1023, 700, 100));        // პაუზა სიგნალებს შორის
+  }
+}
+` },
+  luxmeter: { title: 'განათების გამოთვლა ლუქსებში', code: `const float R2 = 10000;      // წრედის რეზისტორი, Ω
+const float R10 = 10000;     // ფოტორეზისტორი 10 lx განათებაზე, Ω
+const float GAMMA = 0.7;
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int n = analogRead(A0);
+  float r = R2 * (1024.0 / n - 1);             // ფოტორეზისტორის წინაღობა
+  float lx = 10 * pow(r / R10, -1 / GAMMA);
+  Serial.print(r);
+  Serial.print(" Ohm, ");
+  Serial.print(lx);
+  Serial.println(" lx");
+  delay(500);
+}
+` },
+  thermo1: { title: 'ტემპერატურა ერთი გაზომვით', code: `const float R2 = 10000;      // წრედის რეზისტორი, Ω
+const float R25 = 10000;     // თერმისტორი 25 °C-ზე, Ω
+const float B = 3950;        // თერმისტორის მუდმივა, K
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int n = analogRead(A0);
+  float r = R2 * (1024.0 / n - 1);
+  float k = 1 / (log(r / R25) / B + 1 / 298.15);    // კელვინი
+  Serial.println(k - 273.15);                       // °C
+  delay(300);
+}
+` },
+  thermo: { title: 'თერმომეტრი სამი ერთეულითა და გაფრთხილებით', code: `const int LED = 3;
+const float R2 = 10000, R25 = 10000, B = 3950;
+const float SHESWOREBA = 0.0;      // დაკალიბრების შესწორება, °C
+const float CXELA = 30, GAGRILDA = 28;
+
+char erteuli = 'c';                // c, k ან f
+unsigned long bolo = 0;
+
+// 32 გაზომვის საშუალო
+float sashualo() {
+  long jami = 0;
+  for (int i = 0; i < 32; i++) jami += analogRead(A0);
+  return jami / 32.0;
+}
+
+// ტემპერატურა ცელსიუსებში
+float temperatura() {
+  float r = R2 * (1024.0 / sashualo() - 1);
+  return 1 / (log(r / R25) / B + 1 / 298.15) - 273.15 + SHESWOREBA;
+}
+
+void dabechdva(float c) {
+  switch (erteuli) {
+    case 'k': Serial.print(c + 273.15, 1);   Serial.println(" K");  break;
+    case 'f': Serial.print(c * 1.8 + 32, 1); Serial.println(" °F"); break;
+    default:  Serial.print(c, 1);            Serial.println(" °C");
+  }
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  if (Serial.available() > 0) {
+    char x = Serial.read();
+    if (x == 'c' || x == 'k' || x == 'f') erteuli = x;
+  }
+  if (millis() - bolo >= 500) {
+    bolo = millis();
+    float c = temperatura();
+    dabechdva(c);
+    if (c > CXELA) digitalWrite(LED, HIGH);
+    if (c < GAGRILDA) digitalWrite(LED, LOW);
+  }
+}
+` },
+  thermotab: { title: 'ფორმულა და ცხრილი: რომელია სწრაფი?', code: `// რას კითხულობს დაფა 0, 10, 20, … 60 °C-ზე
+const int T[7] = {235, 339, 454, 568, 669, 754, 820};
+
+// ტემპერატურა მეათედ გრადუსებში
+int cxrilit(int n) {
+  int i = 0;
+  while (i < 5 && n > T[i + 1]) i++;
+  return i * 100 + (long)(n - T[i]) * 100 / (T[i + 1] - T[i]);
+}
+
+float formulit(int n) {
+  return 1 / (log(1024.0 / n - 1) / 3950 + 1 / 298.15) - 273.15;
+}
+
+void setup() {
+  Serial.begin(9600);
+  int n = analogRead(A0);
+
+  unsigned long t0 = micros();
+  float f = formulit(n);
+  unsigned long t1 = micros();
+  int c = cxrilit(n);
+  unsigned long t2 = micros();
+
+  Serial.print(f);
+  Serial.print(" °C, ");
+  Serial.print(t1 - t0);
+  Serial.println(" us");
+  Serial.print(c / 10.0);
+  Serial.print(" °C, ");
+  Serial.print(t2 - t1);
+  Serial.println(" us");
+}
+
+void loop() {}
+` },
+  dimlamp: { title: 'ნათურის სიკაშკაშე სახელურით', view: 'none', code: `const int CHAMKETI = 3;     // ველის ტრანზისტორის ჩამკეტი
+
+void setup() {
+  pinMode(CHAMKETI, OUTPUT);
+}
+
+void loop() {
+  analogWrite(CHAMKETI, analogRead(A0) / 4);
+}
+` },
+  relaycmd: { title: 'ნათურის ჩართვა მონიტორიდან', code: `const int RELE = A1;       // რელეს ტრანზისტორი
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(RELE, OUTPUT);
+  Serial.println("1: ჩართვა, 0: გამორთვა");
+}
+
+void loop() {
+  if (Serial.available() == 0) return;
+  char c = Serial.read();
+
+  if (c == '1') {
+    digitalWrite(RELE, HIGH);
+    Serial.println("ჩართულია");
+  }
+  if (c == '0') {
+    digitalWrite(RELE, LOW);
+    Serial.println("გამორთულია");
+  }
+}
+` },
   bits: { title: 'ბიტური ოპერაციების შედეგები', code: `// ბაიტს რვა ბიტად ბეჭდავს
 void bitebi(const char* saxeli, byte x) {
   Serial.print(saxeli);

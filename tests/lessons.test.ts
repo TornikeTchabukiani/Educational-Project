@@ -3,7 +3,7 @@ import { everyProgram } from '../src/blocks/build';
 import { filesOf, pack } from '../src/code/image';
 import { stamp } from '../src/code/program';
 import { circuits } from '../src/content/circuits';
-import { buttonLevel, calm, crossing, guesses, pwmOf, rhythm, WEEK } from '../src/content/FigMcu';
+import { buttonLevel, calm, crossing, guesses, kick, lampRow, lightCode, pwmOf, spread, rhythm, WEEK } from '../src/content/FigMcu';
 import { programs } from '../src/content/programs';
 import { Simulation } from '../src/engine/simulation';
 import { nanoPins } from '../src/model/mcu';
@@ -49,10 +49,10 @@ describe('სტატიების პროგრამები', () => {
     expect(await heard('date', 0.2)).toEqual(['13727', '2', '31.12.2026']); expect(await heard('cycles', 0.2)).toEqual(['digitalWrite: 73', 'PORTB: 2']);
   });
   /** წრედი პროგრამით: act ყოველ მომენტში ცვლის პროექტს, seen კი შუქდიოდის საშუალო სიკაშკაშეა. */
-  const board = async (id: 'buttonin' | 'digout' | 'analogin' | 'pwmrc' | 'portcount' | 'running' | 'stepled' | 'crosswalk', code: string, lang: 'ino' | 'c' = 'ino') => {
+  const board = async (id: 'buttonin' | 'digout' | 'analogin' | 'pwmrc' | 'portcount' | 'running' | 'stepled' | 'crosswalk' | 'lightsense' | 'lightalarm' | 'tempmeter' | 'lampdrive' | 'relaydrive', code: string, lang: 'ino' | 'c' = 'ino') => {
     const r = await (await compiler())(filesOf(lang, code)); if (!('hex' in r)) throw new Error(id); const c = circuits[id] as Project, leds = c.parts.filter((q) => q.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)), nano = c.parts.find((q) => q.def === 'nano')!.uuid, led = c.parts.find((q) => q.def === 'led')?.uuid ?? '';
     let p: Project = { ...c, conditions: undefined, parts: c.parts.map((q) => (q.def === 'nano' ? { ...q, program: { lang, code, of: stamp(lang, code), image: pack(r.hex), flash: 1, ram: 1 } } : q)) }; const s = new Simulation(p);
-    return { s, run: (sec: number) => { for (let t = 0; t < sec - 1e-9; t += 1e-3) s.tick(1e-3); }, turn: (def: string, v: number) => { p = { ...p, parts: p.parts.map((q) => (q.def === def ? { ...q, control: v } : q)) }; s.update(p); }, lamp: () => s.lamps(led)[0], row: () => leds.map((q) => (s.lamps(q.uuid)[0] > 0.5 ? 1 : 0)).join(''), say: (t: string) => s.send(nano, new TextEncoder().encode(t)), text: () => new TextDecoder().decode(Uint8Array.from(s.board(nano)!.sent)).trim().split('\r\n') };
+    return { s, at: (ref: string, pin: string) => s.readings.get(p.parts.find((q) => q.ref === ref)!.uuid)!.i[pin], run: (sec: number) => { for (let t = 0; t < sec - 1e-9; t += 1e-3) s.tick(1e-3); }, turn: (def: string, v: number) => { p = { ...p, parts: p.parts.map((q) => (q.def === def ? { ...q, control: v } : q)) }; s.update(p); }, lamp: () => s.lamps(led)[0], row: () => leds.map((q) => (s.lamps(q.uuid)[0] > 0.5 ? 1 : 0)).join(''), say: (t: string) => s.send(nano, new TextEncoder().encode(t)), text: () => new TextDecoder().decode(Uint8Array.from(s.board(nano)!.sent)).trim().split('\r\n') };
   };
   it('ღილაკი: რხევის გამო ათი დაჭერა მეტად ითვლება, რხევამაქრით კი ზუსტად', async () => {
     const press = async (code: string) => { const b = await board('buttonin', code); b.run(0.1); for (let k = 0; k < 10; k++) for (const v of [1, 0]) { b.turn('button', v); b.run(0.06); } return +b.text().at(-1)!; };
@@ -98,6 +98,24 @@ describe('სტატიების პროგრამები', () => {
     const a = await board('crosswalk', programs.traffic.code), seen: string[] = []; for (const w of [1, 2.4, 2, 2.1]) { a.run(w); a.row(); a.run(0.02); seen.push(a.row().slice(0, 3)); } expect(seen).toEqual(['100', '010', '001', '010']);
     const c = await board('crosswalk', programs.crossc.code, 'c'); c.run(6); c.row(); c.run(0.02); expect(c.row()).toBe(lights[0]); c.turn('button', 1); c.run(0.1); c.turn('button', 0); c.run(1); c.row(); c.run(0.02); expect(c.row()).toBe(lights[1]); c.run(2); c.row(); c.run(0.02); expect(c.row()).toBe(lights[2]);
   }, 240000);
+  it('სინათლის სენსორი: ღამის სანათი, ორი ზღვარი და ხმა', async () => {
+    const last = (b: Awaited<ReturnType<typeof board>>) => +b.text().at(-1)!, a = await board('lightsense', programs.photoread.code); for (const e of [-1, 1, 2, 3]) { a.turn('photoresistor', e); a.run(0.3); expect(Math.abs(last(a) - lightCode(10 ** e, 10000)), String(e)).toBeLessThan(3); }
+    const n = await board('lightsense', programs.nightlamp.code), lit: number[] = []; for (const e of [0, 1.3, 3]) { n.turn('photoresistor', e); n.run(0.05); n.lamp(); n.run(0.05); lit.push(n.lamp()); } expect(lit[0]).toBeGreaterThan(0.9); expect(lit[2]).toBeLessThan(0.02);
+    const two = await board('lightsense', programs.twothr.code), on: boolean[] = []; for (const e of [2, 0.6, 0.2, 0.6, 1.5]) { two.turn('photoresistor', e); two.run(0.1); two.lamp(); two.run(0.05); on.push(two.lamp() > 0.5); } expect(on).toEqual([false, false, true, true, false]); expect(two.text()).toEqual(['1', '2']);
+    const t = await board('lightalarm', programs.lightalarm.code); t.run(0.2); let quiet = 0, loud = 0; for (let k = 0; k < 100; k++) { t.run(0.001); quiet = Math.max(quiet, Math.abs(t.at('LS1', '1'))); } t.turn('photoresistor', 3); for (let k = 0; k < 300; k++) { t.run(0.001); loud = Math.max(loud, Math.abs(t.at('LS1', '1'))); } expect(quiet).toBeLessThan(1e-4); expect(loud).toBeGreaterThan(0.015); expect(loud).toBeLessThan(0.0205);
+    expect(lampRow(0).flips).toBeGreaterThan(6); expect(lampRow(100).flips).toBe(2);
+  });
+  it('თერმომეტრი: ფორმულა, ერთეულები, ზღვრები და ცხრილი', async () => {
+    const a = await board('tempmeter', programs.thermo1.code); for (const c of [0, 25, 60]) { a.turn('thermistor', c); a.run(0.7); expect(Math.abs(+a.text().at(-1)! - c), String(c)).toBeLessThan(0.3); }
+    const b = await board('tempmeter', programs.thermo.code), on: boolean[] = []; for (const c of [25, 31, 29, 27]) { b.turn('thermistor', c); b.run(1); b.lamp(); b.run(0.1); on.push(b.lamp() > 0.5); } expect(on).toEqual([false, true, true, false]); expect(b.text().at(-1)).toMatch(/^(26\.9|27\.0|27\.1) °C$/); b.say('f'); b.run(1.1); expect(b.text().at(-1)).toMatch(/^80\.[5-7] °F$/); b.say('k'); b.run(1.1); expect(b.text().at(-1)).toMatch(/^300\.[1-2] K$/);
+    const c = await board('tempmeter', programs.thermotab.code); c.run(0.2); const [f, g] = c.text().map((l) => l.match(/[\d.]+/g)!.map(Number)); expect(Math.abs(f[0] - g[0])).toBeLessThan(0.7); expect(f[1]).toBeGreaterThan(230); expect(f[1]).toBeLessThan(310); expect(g[1]).toBeLessThan(65);
+    expect(spread(1) / spread(16)).toBeGreaterThan(3); expect(spread(1) / spread(16)).toBeLessThan(5);
+  });
+  it('დიდი დენი: ნათურა ტრანზისტორით და რელეთი', async () => {
+    const a = await board('lampdrive', programs.dimlamp.code), avg: number[] = []; for (const v of [0, 0.5, 1]) { a.turn('potentiometer', v); a.run(0.6); let sum = 0; for (let k = 0; k < 300; k++) { a.run(0.001); sum += Math.abs(a.at('LA1', '1')); } avg.push(sum / 300); } expect(avg[0]).toBeLessThan(1e-4); expect(avg[1]).toBeGreaterThan(0.06); expect(avg[2]).toBeGreaterThan(0.14); expect(Math.abs(a.at('A1', 'D3'))).toBeLessThan(0.001);
+    const b = await board('relaydrive', programs.relaycmd.code), i: number[] = []; b.run(0.2); for (const c of ['1', '0']) { b.say(c); b.run(0.5); i.push(Math.abs(b.at('LA1', '1'))); if (c === '1') { expect(Math.abs(b.at('A1', 'A1'))).toBeLessThan(0.005); expect(Math.abs(b.at('K1', 'A1'))).toBeGreaterThan(0.028); } } expect(i[0]).toBeGreaterThan(0.29); expect(i[1]).toBeLessThan(1e-6); expect(b.text().slice(1)).toEqual(['ჩართულია', 'გამორთულია']);
+    expect(kick(0.02, false)[0]).toBe(60); expect(kick(0.02, true)[0]).toBe(5.7);
+  });
   it('დაფა ბრძანებას ასრულებს', async () => {
     expect((await heard('echo', 0.6, [[0.3, 'a5\n']])).slice(1)).toEqual(['a\tკოდი: 97', '5\tკოდი: 53', '', '\tკოდი: 10']); expect(await heard('lampcmd', 0.8, [[0.2, '1\n'], [0.5, '0\n']])).toEqual(['დაწერე 1 ან 0', 'ჩაირთო', 'გამოირთო']);
     expect((await heard('tempo', 3, [[0.5, '200\n']])).at(-1)).toBe('დაყოვნება: 200');

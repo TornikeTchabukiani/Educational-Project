@@ -356,3 +356,69 @@ export const CrossFig = () => <Figure h={322} label="როგორ იცვ�
     p.line(X(0), 256, X(30), 256, { color: ink.grey, w: 1.8 }); for (let t = 0; t <= 30; t += 5) { p.line(X(t), 256, X(t), 262, { color: ink.grey, w: 1.8 }); p.text(t === 30 ? '30 წმ' : String(t), Math.min(608, X(t)), 306, { size: 13 }); }
     p.text('ღილაკი', 108, 278, { size: 13, align: 'right' }); for (const t of press) p.arrow(X(t), 294, X(t), 262, { color: ink.orange, w: 3.5 });
   }} />;
+
+/* ---------- 21. სენსორი ძაბვის გამყოფში ---------- */
+/** ფოტორეზისტორის წინაღობა და წაკითხული რიცხვი; r2 დამწევი რეზისტორია. */
+export const ldr = (lx: number) => 10000 * (10 / lx) ** 0.7, lightCode = (lx: number, r2: number) => Math.min(1023, Math.floor((1024 * r2) / (r2 + ldr(lx))));
+const R2S = [1000, 10000, 100000], lux = (x: number) => (x < 1 ? comma(x) : x < 1000 ? comma(x) : `${dec(x / 1000, x < 10000 ? 1 : 0)} ათ.`), PLACES: [number, string][] = [[0.3, 'სავსე მთვარე'], [10, 'ქუჩა ღამით'], [300, 'ოთახი'], [10000, 'ღრუბლიანი დღე']];
+export const SensorFig = () => <Figure h={318} label="რას კითხულობს დაფა სხვადასხვა განათების დროს" still knobs={[{ key: 'e', label: 'განათება', min: -1, max: 4, def: 2, step: 0.05, show: (x) => `${lux(10 ** x)} lx` }, { key: 'r', label: 'რეზისტორი R2', min: 0, max: 2, def: 1, options: ['1 kΩ', '10 kΩ', '100 kΩ'] }]}
+  note={(v) => { const E = 10 ** v.e, r = ldr(E), n = lightCode(E, R2S[v.r]); return `ფოტორეზისტორის წინაღობა ${r < 1000 ? `${Math.round(r)} Ω` : `${dec(r / 1000, r < 10000 ? 1 : 0)} kΩ`}-ია, A0 ფეხზე ${dec((n * 5) / 1024, 2)} V-ია და დაფა ${n}-ს კითხულობს. ${v.r === 1 ? 'ამ რეზისტორით მრუდი მთელ შუალედში კარგად იცვლება.' : v.r === 0 ? 'ამ რეზისტორით სიბნელეში რიცხვი თითქმის არ იცვლება, კაშკაშა სინათლე კი კარგად ირჩევა.' : 'ამ რეზისტორით სიბნელე კარგად ირჩევა, კაშკაშა სინათლეზე კი რიცხვი თითქმის აღარ იცვლება.'}`; }}
+  draw={(p, _, v) => {
+    const X = (e: number) => 66 + ((e + 1) / 5) * 540, Y = (n: number) => 254 - (n / 1024) * 212, E = 10 ** v.e, n = lightCode(E, R2S[v.r]);
+    for (const q of [0, 256, 512, 768, 1023]) { p.line(66, Y(q), 606, Y(q), { color: ink.line, w: 1.4 }); p.text(String(q), 58, Y(q), { size: 13, align: 'right' }); }
+    ['0,1', '1', '10', '100', '1000', '10 000'].forEach((t, i) => { p.line(X(i - 1), 254, X(i - 1), 260, { color: ink.grey, w: 1.8 }); p.text(t, i === 5 ? 596 : X(i - 1), 272, { size: 13 }); }); p.text('განათება, lx', 336, 309, { size: 14 }); p.text('წაკითხული რიცხვი', 66, 18, { size: 14, bold: true, align: 'left', color: ink.text });
+    for (const [q, t] of PLACES) p.text(t, q > 1000 ? 612 : X(Math.log10(q)), 290, { size: 12, color: ink.soft, align: q > 1000 ? 'right' : 'center' });
+    R2S.forEach((r, i) => { const on = i === v.r; p.curve(Array.from({ length: 101 }, (_, k): P2 => [X(-1 + k * 0.05), Y(lightCode(10 ** (-1 + k * 0.05), r))]), { color: on ? ink.minus : '#c4d2e2', w: on ? 3.6 : 2 }); });
+    p.line(X(v.e), Y(n), X(v.e), 254, { color: ink.orange, w: 2, dash: [5, 5] }); p.line(66, Y(n), X(v.e), Y(n), { color: ink.orange, w: 2, dash: [5, 5] }); p.ball(X(v.e), Y(n), 8, ink.orange); const right = v.e > 2.6; p.text(String(n), X(v.e) + (right ? -14 : 14), Y(n) + (right ? 24 : 18), { size: 18, bold: true, align: right ? 'right' : 'left', color: ink.text });
+  }} />;
+
+/* ---------- 22. ერთი და ორი ზღვარი ---------- */
+/** შებინდებისა და გათენების სიგნალი ხმაურით; gap არის ორ ზღვარს შორის მანძილი. */
+const dusk = (k: number) => 520 - 430 * Math.exp(-(((k - 150) / 74) ** 2)) + 17 * (Math.sin(k * 2.399) + 0.8 * Math.sin(k * 5.13 + 1) + 0.7 * Math.sin(k * 9.71 + 2));
+export const lampRow = (gap: number, low = 300) => { let on = 0, flips = 0; const row = Array.from({ length: 301 }, (_, k) => { const n = dusk(k), was = on; if (n < low) on = 1; if (n > low + gap || (gap === 0 && n >= low)) on = 0; if (on !== was) flips++; return on; }); return { row, flips }; };
+export const ThresholdFig = () => <Figure h={300} label="რამდენჯერ გადაირთვება სანათი" still knobs={[{ key: 'g', label: 'ზღვრებს შორის მანძილი', min: 0, max: 200, def: 0, step: 5 }]}
+  note={(v) => { const { flips } = lampRow(v.g); return v.g === 0 ? `ზღვარი ერთია. ხმაურის გამო სიგნალი მას ბევრჯერ კვეთს და სანათი ერთი ღამის განმავლობაში ${flips}-ჯერ გადაირთო.` : flips > 2 ? `მანძილი ხმაურზე ნაკლებია, ამიტომ სანათი მაინც ${flips}-ჯერ გადაირთო.` : 'მანძილი ხმაურზე მეტია. სანათი საღამოს ერთხელ აინთო და დილით ერთხელ ჩაქრა.'; }}
+  draw={(p, _, v) => {
+    const X = (k: number) => 58 + (k / 300) * 560, Y = (n: number) => 214 - (n / 600) * 190, { row, flips } = lampRow(v.g), hi = 300 + v.g;
+    if (v.g) p.rect(58, Y(hi), 560, Y(300) - Y(hi), '#fdf0da', undefined, 0); p.curve(row.map((_, k): P2 => [X(k), Y(dusk(k))]), { color: ink.minus, w: 2 });
+    p.line(58, Y(300), 618, Y(300), { color: ink.orange, w: 2.4, dash: [7, 5] }); p.text('300', 52, Y(300) + (v.g && v.g < 45 ? 7 : 0), { size: 13.5, bold: true, align: 'right', color: ink.orange }); if (v.g) { p.line(58, Y(hi), 618, Y(hi), { color: ink.plus, w: 2.4, dash: [7, 5] }); p.text(String(hi), 52, Y(hi) - (v.g < 45 ? 7 : 0), { size: 13.5, bold: true, align: 'right', color: ink.plus }); }
+    p.text('წაკითხული რიცხვი', 58, 12, { size: 14, bold: true, align: 'left', color: ink.text }); p.text('სანათი', 52, 243, { size: 13.5, align: 'right' }); p.rect(58, 232, 560, 24, '#e5eae8', undefined, 3);
+    let from = -1; row.forEach((q, k) => { if (q && from < 0) from = k; if (from >= 0 && (!q || k === 300)) { p.rect(X(from), 232, Math.max(2, X(k) - X(from)), 24, '#f3b72f', undefined, 0); from = -1; } });
+    p.text('საღამო', X(40), 278, { size: 14 }); p.text('ღამე', X(150), 278, { size: 14 }); p.text('დილა', X(260), 278, { size: 14 }); p.text(`გადართვა: ${flips}`, 618, 12, { size: 15, bold: true, align: 'right', color: flips > 2 ? ink.plus : ink.green });
+  }} />;
+
+/* ---------- 23. გაზომვების საშუალო ---------- */
+/** ხმაურიანი გაზომვები 25 °C-ის გარშემო: ერთი გაზომვის ტიპური გადახრა 0,2 °C-ია. */
+const noises = (() => { let x = 7; const u = () => (x = (x * 16807) % 2147483647) / 2147483647; return Array.from({ length: 60 * 64 }, () => Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()) * 0.2); })();
+export const means = (n: number) => Array.from({ length: 60 }, (_, k) => 25 + noises.slice(k * n, k * n + n).reduce((a, b) => a + b, 0) / n), spread = (n: number) => { const m = means(n); return Math.sqrt(m.reduce((a, b) => a + (b - 25) ** 2, 0) / m.length); };
+const COUNTS = [1, 4, 16, 64];
+export const MeanFig = () => <Figure h={262} label="როგორ ამცირებს გასაშუალოება ხმაურს" still knobs={[{ key: 'n', label: 'რამდენი გაზომვის საშუალოა', min: 0, max: 3, def: 0, options: COUNTS.map(String) }]}
+  note={(v) => { const n = COUNTS[v.n]; return n === 1 ? 'ყოველი წერტილი ერთი გაზომვაა. ტემპერატურა უცვლელია, მაგრამ ჩვენება დაახლოებით 0,2 °C-ით მერყეობს.' : `ყოველი წერტილი ${n} გაზომვის საშუალოა. მერყეობა დაახლოებით ${Math.sqrt(n)}-ჯერ შემცირდა, ხოლო ${n} გაზომვას ${dec(n * 0.112, 1)} ms დასჭირდა.`; }}
+  draw={(p, _, v) => {
+    const X = (k: number) => 72 + (k / 59) * 536, Y = (t: number) => 126 - (t - 25) * 122, n = COUNTS[v.n]; for (const t of [24.4, 24.7, 25, 25.3, 25.6]) { p.line(72, Y(t), 612, Y(t), { color: t === 25 ? ink.green : ink.line, w: t === 25 ? 2.4 : 1.4, dash: t === 25 ? [7, 5] : undefined }); p.text(dec(t, 1), 62, Y(t), { size: 13, align: 'right', bold: t === 25 }); }
+    const m = means(n); p.curve(m.map((t, k): P2 => [X(k), Y(t)]), { color: '#a9c1dd', w: 1.6 }); m.forEach((t, k) => p.ball(X(k), Y(t), 4, ink.minus)); p.text('ჩვენება, °C', 72, 14, { size: 14, bold: true, align: 'left', color: ink.text }); p.text('მიმდევრობითი ჩვენებები', 340, 244, { size: 14 });
+  }} />;
+
+/* ---------- 24. ვინ მართავს დატვირთვას ---------- */
+const LOADS: [name: string, volts: number, amps: number][] = [['შუქდიოდი', 5, 0.009], ['რელეს კოჭა', 5, 0.03], ['პატარა ძრავა', 5, 0.2], ['12 V შუქდიოდური ზოლი', 12, 1.5]], WAYS = ['პირდაპირ ფეხით', 'ტრანზისტორით'];
+export const DriveFig = () => <Figure h={266} label="რა დენი გადის Nano-ს ფეხში" knobs={[{ key: 'l', label: 'დატვირთვა', min: 0, max: 3, def: 2, options: LOADS.map((l) => l[0]) }, { key: 'w', label: 'როგორ ვმართავთ', min: 0, max: 1, def: 0, options: WAYS }]}
+  note={(v) => { const [name, u, i] = LOADS[v.l], mA = `${comma(i * 1000)} mA`; return v.w ? `ფეხი მხოლოდ ტრანზისტორს მართავს და მისგან თითქმის არ გადის დენი. ${name === 'შუქდიოდი' ? 'შუქდიოდისთვის ტრანზისტორი ზედმეტია.' : `${mA}-ს ცალკე კვების წყარო იძლევა.`}` : u > 5 ? 'ფეხზე მხოლოდ 5 V-ია, დატვირთვას კი 12 V სჭირდება. პირდაპირი მიერთება არ შეიძლება.' : i <= 0.02 ? `${mA} დასაშვებ 20 mA-ზე ნაკლებია. შეერთება უსაფრთხოა.` : i <= 0.04 ? `${mA} რეკომენდებულ 20 mA-ს აჭარბებს. ფეხი გადატვირთულია.` : `დატვირთვას ${mA} სჭირდება, რაც დასაშვებზე ${Math.round(i / 0.02)}-ჯერ მეტია. ფეხი დაზიანდება.`; }}
+  draw={(p, _, v) => {
+    const [name, u, i] = LOADS[v.l], direct = !v.w, bad = direct && (i > 0.02 || u > 5), wire = { color: ink.text, w: 3 }, box = (x: number, y: number, w: number, h: number, t: string, c = '#eef3f1', sub = '') => { p.rect(x, y, w, h, c, ink.grey, 10); p.text(t, x + w / 2, y + h / 2 - (sub ? 10 : 0), { size: 15, bold: true, color: ink.text }); if (sub) p.text(sub, x + w / 2, y + h / 2 + 12, { size: 14 }); };
+    box(20, 86, 130, 84, 'Nano', '#dcebf5', 'D3 ფეხი'); const flow = (x1: number, y1: number, x2: number, y2: number, n: number, sp: number, c: string) => { const s = p.acc(`f${x1}${y1}`, sp); for (let k = 0; k < n; k++) { const q = (s + k / n) % 1; p.ball(x1 + (x2 - x1) * q, y1 + (y2 - y1) * q, 5, c); } };
+    if (direct) { p.line(150, 128, 420, 128, bad ? { color: ink.plus, w: 5 } : wire); flow(150, 128, 420, 128, bad ? 9 : 3, bad ? 0.5 : 0.25, bad ? ink.plus : ink.orange); box(420, 86, 200, 84, name, bad ? '#fbe6e4' : '#fff3c4', `${u} V, ${comma(i * 1000)} mA`); p.text(u > 5 ? 'ძაბვა არ ემთხვევა' : `ფეხის დენი: ${comma(i * 1000)} mA`, 285, 104, { size: 16, bold: true, color: bad ? ink.plus : ink.green }); if (bad) p.glow(150, 128, 60, '#ff3b2a', 0.55); }
+    else { box(420, 24, 200, 70, name, '#fff3c4', `${u} V, ${comma(i * 1000)} mA`); box(420, 140, 200, 62, 'ტრანზისტორი', '#e8e2f3'); p.line(150, 150, 420, 171, wire); p.line(520, 94, 520, 140, wire); p.line(520, 202, 520, 236, wire); for (const [w, y] of [[16, 236], [10, 242], [4, 248]]) p.line(520 - w, y, 520 + w, y, wire); flow(520, 94, 520, 140, 3, 0.9, ink.orange); flow(520, 202, 520, 236, 2, 1.2, ink.orange); p.line(300, 59, 420, 59, wire); box(180, 32, 120, 54, `${u} V კვება`, '#fdeceb'); flow(300, 59, 420, 59, 4, 0.5, ink.orange); p.text('ფეხის დენი: თითქმის 0', 276, 128, { size: 16, bold: true, color: ink.green }); }
+  }} />;
+
+/* ---------- 25. დამცავი დიოდი ---------- */
+/** რელეს კოჭა გამორთვის შემდეგ: 5 V, 30 mA, 0,1 H, 167 Ω; t მილიწამებში. */
+export const kick = (t: number, diode: boolean): [volts: number, mA: number] => { if (t < 0) return [0.1, 30]; if (diode) { const tau = 0.1 / 167, I = (0.03 + 0.7 / 167) * Math.exp(-t / 1000 / tau) - 0.7 / 167; return I > 0 ? [5.7, I * 1000] : [5, 0]; } const T = (0.1 * 0.03) / 57; return t / 1000 < T ? [60, 30 * (1 - t / 1000 / T)] : [5, 0]; };
+export const KickFig = () => <Figure h={318} label="რა ხდება კოჭის გამორთვისას" still knobs={[{ key: 'd', label: 'დამცავი დიოდი', min: 0, max: 1, def: 0, options: ['არ არის', 'ჩართულია'] }]}
+  note={(v) => (v.d ? 'დიოდი კოჭის დენს გზას აძლევს: დენი კოჭასა და დიოდში წრეზე გადის და ნელა ქრება. ტრანზისტორზე ძაბვა მხოლოდ 5,7 V-მდე იზრდება.' : 'დენი უცებ წყდება, ამიტომ კოჭა მაღალ ძაბვას აღძრავს. ტრანზისტორზე ძაბვა 60 V-მდე იზრდება, თუმცა 2N3904 მხოლოდ 40 V-ზეა გათვლილი.')}
+  draw={(p, _, v) => {
+    const X = (t: number) => 74 + ((t + 0.5) / 3) * 530, ts = Array.from({ length: 601 }, (_, k) => -0.5 + k * 0.005), U = (q: number) => 158 - (q / 66) * 128, I = (q: number) => 282 - (q / 34) * 84, on = !!v.d;
+    p.text('ძაბვა ტრანზისტორზე', 74, 14, { size: 14, bold: true, align: 'left', color: ink.text }); for (const q of [0, 20, 40, 60]) { p.line(74, U(q), 604, U(q), { color: ink.line, w: 1.4 }); p.text(q ? `${q} V` : '0', 66, U(q), { size: 13, align: 'right' }); }
+    p.line(74, U(40), 604, U(40), { color: ink.plus, w: 1.8, dash: [6, 5] }); p.text('დასაშვები ზღვარი', 600, U(40) - 10, { size: 13, align: 'right', color: ink.plus }); p.curve(ts.map((t): P2 => [X(t), U(kick(t, on)[0])]), { color: on ? ink.green : ink.plus, w: 3.2 });
+    p.text('დენი კოჭაში', 74, 182, { size: 14, bold: true, align: 'left', color: ink.text }); for (const q of [0, 15, 30]) { p.line(74, I(q), 604, I(q), { color: ink.line, w: 1.4 }); p.text(q ? `${q} mA` : '0', 66, I(q), { size: 13, align: 'right' }); } p.curve(ts.map((t): P2 => [X(t), I(kick(t, on)[1])]), { color: ink.minus, w: 3.2 });
+    p.line(X(0), 24, X(0), 288, { color: ink.grey, w: 1.6, dash: [4, 4] }); [0, 0.5, 1, 1.5, 2, 2.5].forEach((t) => p.text(t === 2.5 ? '2,5 ms' : t === 0 ? 'გამორთვა' : dec(t, 1), t === 2.5 ? 584 : X(t), 304, { size: 13 }));
+  }} />;

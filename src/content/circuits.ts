@@ -41,6 +41,10 @@ const flat = (from: string, c: number, color: string): [string, string, string, 
 /** ოთხი შუქდიოდი D4–D7 ფეხებზე: Nano მე-16 სვეტიდან იწყება. */
 const FOUR: Row[] = [NANO(16), ...[13, 10, 7, 4].flatMap((c, i): Row[] => [[`D${4 - i}`, 'led', { A: `e${c}`, K: `e${c - 1}` }, { color: 0 }], [`R${4 - i}`, 'resistor', { 1: `a${c - 1}`, 2: rail('FN', c - 1) }, { resistance: 330 }]])];
 const FOUR_WIRES: [string, string, string, string?][] = [['j17', 'BN14', BLACK], ['BN1', 'FN1', BLACK], flat('a22', 13, GREEN), ['a23', 'a10', YELLOW, '23/-1.45 10/-1.45'], flat('b24', 7, BLUE), flat('c25', 4, WHITE)];
+/** სენსორი და 10 kΩ რეზისტორი A0 ფეხზე: სენსორის გათბობა ან განათება ძაბვას ზრდის. */
+const SENSOR = (ref: string, def: string, at: number): Row[] => [NANO(15), [ref, def, { 1: 'h7', 2: 'h5' }, {}, at], ['R2', 'resistor', { 1: 'g5', 2: 'g1' }, { resistance: 10000 }]];
+const SENSOR_WIRES: [string, string, string, string?][] = [['j18', 'BP15', RED], ['j16', 'BN13', BLACK], ['BP6', 'j7', RED], ['j1', 'BN1', BLACK], flat('i26', 5, YELLOW), ['a18', 'FN15', BLACK]];
+const PIN_LED: Row[] = [['R3', 'resistor', { 1: 'c20', 2: 'c10' }, { resistance: 330 }], ['D1', 'led', { A: 'e10', K: 'e9' }, { color: 0 }]];
 /** ღილაკი D2 ფეხსა და GND-ს შორის, შუქდიოდი D3 ფეხზე. */
 const BUTTON: Row[] = [NANO(15), ['SW1', 'button', { 1: 'e3 f3', 2: 'e5 f5' }, { bounce: 0.005 }], ['R1', 'resistor', { 1: 'c20', 2: 'c10' }, { resistance: 330 }], ['D1', 'led', { A: 'e10', K: 'e9' }, { color: 0 }]], BUTTON_WIRES: [string, string, string, string?][] = [flat('b19', 3, GREEN), ['a5', 'FN4', BLACK], ['a9', 'FN8', BLACK], ['a18', 'FN15', BLACK]];
 /** 180°-ით შებრუნებული მიკროსქემა: პირველი ფეხი ზემოთ, მარჯვნივ არის. */
@@ -231,9 +235,20 @@ export const circuits = {
     ...([[7, 0], [10, 1], [13, 2]] as const).flatMap(([c, color], i): Row[] => [[`D${i + 1}`, 'led', { A: `e${c}`, K: `e${c - 1}` }, { color }], [`R${i + 1}`, 'resistor', { 1: `a${c - 1}`, 2: rail('FN', c - 1) }, { resistance: 330 }]]),
     ...([[8, 0], [12, 2]] as const).flatMap(([c, color], i): Row[] => [[`D${i + 4}`, 'led', { A: `g${c}`, K: `g${c - 1}` }, { color }], [`R${i + 4}`, 'resistor', { 1: `j${c - 1}`, 2: rail('BN', c - 5) }, { resistance: 330 }]])],
     [['a19', 'FN16', BLACK], ['j17', 'BN14', BLACK], ['a5', 'FN4', BLACK], flat('a22', 13, GREEN), ['a23', 'a10', YELLOW, '23/-1.45 10/-1.45'], flat('b24', 7, RED), flat('c20', 3, WHITE), flat('i27', 8, RED), flat('j26', 12, GREEN)]),
+  lightsense: make(104, 'სინათლის სენსორი A0 ფეხზე', [...SENSOR('R1', 'photoresistor', 2), ...PIN_LED], [...SENSOR_WIRES, ['a9', 'FN8', BLACK]]),
+  lightalarm: make(105, 'სინათლის ხმოვანი დეტექტორი', [...SENSOR('R1', 'photoresistor', 0), ['R3', 'resistor', { 1: 'b25', 2: 'b11' }, { resistance: 220 }], ['LS1', 'speaker', { 1: 'd11', 2: 'd7' }]], [...SENSOR_WIRES, ['a7', 'FN6', BLACK]]),
+  tempmeter: make(106, 'თერმომეტრი თერმისტორით', [...SENSOR('TH1', 'thermistor', 25), ...PIN_LED], [...SENSOR_WIRES, ['a9', 'FN8', BLACK]]),
+  lampdrive: make(107, 'ნათურის მართვა ველის ტრანზისტორით', [NANO(16), ['V1', 'supply', { '+': 'FP1', '-': 'FN1' }, { voltage: 6, current: 2 }], ['RV1', 'potentiometer', { 1: 'h10', W: 'h11', 2: 'h12' }, {}, 0.5],
+    ['Q1', 'nmos', { S: 'e8', G: 'e9', D: 'e10' }], ['R1', 'resistor', { 1: 'b21', 2: 'b9' }, { resistance: 220 }], ['R2', 'resistor', { 1: 'a9', 2: rail('FN', 9) }, { resistance: 10000 }], ['LA1', 'lamp', { 1: 'd2', 2: 'd6' }, { voltage: 6, current: 0.15 }]],
+    [['FP2', 'a2', RED], flat('c10', 6, YELLOW), ['a8', 'FN6', BLACK], ['a19', 'FN16', BLACK], ['j19', 'BP16', RED], ['j17', 'BN14', BLACK], ['BP10', 'j12', RED], ['BN8', 'j10', BLACK], flat('i27', 11, ORANGE)]),
+  relaydrive: make(108, 'ნათურის მართვა რელეთი', [NANO(46), ['V1', 'supply', { '+': 'FP1', '-': 'FN1' }, { voltage: 6, current: 2 }], ['K1', 'relay', { A1: 'e24', C1: 'e27', NC1: 'e29', NO1: 'e31', A2: 'f24', C2: 'f27', NC2: 'f29', NO2: 'f31' }],
+    ['Q1', 'npn', { E: 'g41', B: 'g42', C: 'g43' }], ['R1', 'resistor', { 1: 'i56', 2: 'i42' }, { resistance: 1000 }], ['D1', 'diode', { A: 'i24', K: 'i20' }], ['LA1', 'lamp', { 1: 'b33', 2: 'b37' }, { voltage: 6, current: 0.3 }]],
+    [['j49', rail('BP', 49), RED], ['j47', rail('BN', 47), BLACK], ['j41', rail('BN', 41), BLACK], [rail('BP', 20), 'j20', RED], ['g20', 'd20', RED], flat('b20', 24, RED), flat('h43', 24, YELLOW), [rail('FP', 27), 'a27', RED], ['a31', 'a33', YELLOW], ['a37', rail('FN', 37), BLACK]], [], 'full'),
 } satisfies Record<string, Project>;
 circuits.buttonscan.instruments.push({ kind: 'logic', uuid: uid(99, 200), channels: ['a3', ...Array(7).fill(undefined)].map((red: string | undefined, i) => ({ id: uid(99, 201 + i), ...(red ? { red, name: 'D2' } : {}) })), black: 'FN6', span: 0.02, trigger: 0, edge: 'down', level: 2.5, base: 10 });
 circuits.pwmrc.instruments.push({ kind: 'scope', uuid: uid(100, 300), view: 'yt', span: 0.01, channels: [{ id: uid(100, 301), source: 'V', red: 'a20', black: 'FN12' }, { id: uid(100, 302), source: 'V', red: 'a9', black: 'FN12' }] });
+circuits.lightalarm.instruments.push({ kind: 'scope', uuid: uid(105, 300), view: 'yt', span: 0.01, channels: [{ id: uid(105, 301), source: 'V', red: 'a25', black: 'FN14' }] });
+for (const c of [circuits.lightsense, circuits.tempmeter] as Project[]) c.conditions = { ...ideal, noise: true };
 circuits.analogin.conditions = { ...ideal, noise: true };
 circuits.logicanalyzer.instruments.push({ kind: 'logic', uuid: uid(86, 200), channels: ['g12', 'b11', 'b10', 'b9', 'b8', undefined, undefined, undefined].map((red, i) => ({ id: uid(86, 201 + i), ...(red ? { red } : {}), ...(red && i ? { bus: true } : {}) })), black: 'FN12', span: 5, trigger: -1, edge: 'up', level: 2.5, base: 10 });
 circuits.multivibrator.instruments.push({ kind: 'scope', uuid: uid(87, 200), view: 'yt', span: 5, channels: [{ id: uid(87, 201), source: 'V', red: 'a5', black: 'FN5' }, { id: uid(87, 202), source: 'V', red: 'a9', black: 'FN7' }] });
