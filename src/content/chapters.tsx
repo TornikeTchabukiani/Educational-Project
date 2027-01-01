@@ -23,6 +23,7 @@ import { array, func } from './McuCode';
 import { crosswalk, guess } from './McuState';
 import { drive, lightsense, tempmeter } from './McuSense';
 import { interrupt, shiftout, timerint } from './McuEvent';
+import { eeprom, i2c, uart } from './McuLink';
 import { avr, bitops } from './McuCore';
 import { ohmLaw } from './Ohm';
 import { captypes, contacts, mosfet, pwm } from './Parts';
@@ -54,7 +55,7 @@ export const chapters: Stage[] = [
   { title: 'ციფრული ელექტრონიკა: ლოგიკა', pages: [...logic, ...combo].map(page) },
   { title: 'ციფრული ელექტრონიკა: მეხსიერება, თვლა და დრო', pages: digital.map(page) },
   { title: 'ხელსაწყოები და სიმულაცია', pages: devices.map(page) },
-  { title: 'მიკროკონტროლერები', pages: [mcu, sketch, variables, conditions, loops, commands, digout, analogin, millis, buttonin, pwmout, array, func, guess, crosswalk, lightsense, tempmeter, drive, bitops, avr, shiftout, interrupt, timerint].map(page) },
+  { title: 'მიკროკონტროლერები', pages: [mcu, sketch, variables, conditions, loops, commands, digout, analogin, millis, buttonin, pwmout, array, func, guess, crosswalk, lightsense, tempmeter, drive, bitops, avr, shiftout, interrupt, timerint, uart, i2c, eeprom].map(page) },
 ];
 /** რომელ სტატიაში ჩნდება კომპონენტი პირველად. */
 export const introduced: Record<string, string> = {

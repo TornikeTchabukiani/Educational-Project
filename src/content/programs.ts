@@ -1625,6 +1625,285 @@ void loop() {
   }
 }
 ` },
+  uartsend: { title: 'გამგზავნი', code: `const int SAXELURI = A0;
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int n = analogRead(SAXELURI) / 4;     // 0-დან 255-მდე
+  Serial.print(n);
+  Serial.print('\\n');                   // რიცხვის დასასრული
+  delay(100);
+}
+` },
+  uartrecv: { title: 'მიმღები', code: `const int LED = 3;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  if (Serial.available() > 0) {
+    int n = Serial.parseInt();
+    if (Serial.read() == '\\n') {        // რიცხვი სრულად მოვიდა
+      analogWrite(LED, n);
+    }
+  }
+}
+` },
+  uartask: { title: 'გამგზავნი პასუხს ამოწმებს', code: `const int SAXELURI = A0;
+
+void setup() {
+  Serial.begin(9600);
+  Serial.setTimeout(200);               // პასუხს 200 ms ელოდება
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+  int n = analogRead(SAXELURI) / 4;
+  Serial.print(n);
+  Serial.print('\\n');
+  int pasuxi = Serial.parseInt();
+  digitalWrite(LED_BUILTIN, pasuxi == n);
+  delay(100);
+}
+` },
+  uartans: { title: 'მიმღები პასუხობს', code: `const int LED = 3;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  if (Serial.available() > 0) {
+    int n = Serial.parseInt();
+    if (Serial.read() == '\\n') {
+      analogWrite(LED, n);
+      Serial.print(n);                  // მიღებულ რიცხვს უკან აგზავნის
+      Serial.print('\\n');
+    }
+  }
+}
+` },
+  uartc: { title: 'სერიალური კავშირი სუფთა C ენაზე', lang: 'c', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+void gagzavna(char c) {
+  while (!(UCSR0A & (1 << UDRE0))) {}   // ბუფერი ცარიელია?
+  UDR0 = c;
+}
+
+int main(void) {
+  UBRR0 = 103;                          // 9600 ბიტი წამში
+  UCSR0B = (1 << TXEN0);                // გადამცემი ჩართულია
+  UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);   // 8 ბიტი
+
+  while (1) {
+    for (char c = 'A'; c <= 'Z'; c++) gagzavna(c);
+    gagzavna('\\n');
+    _delay_ms(1000);
+  }
+}
+` },
+  i2cscan: { title: 'ვინ არის მაგისტრალზე?', code: `#include <Wire.h>
+
+void setup() {
+  Serial.begin(9600);
+  Wire.begin();                         // ოსტატს მისამართი არ სჭირდება
+  for (int a = 1; a < 127; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {  // 0: მისამართს უპასუხეს
+      Serial.print("მისამართი ");
+      Serial.println(a);
+    }
+  }
+  Serial.println("დასასრული");
+}
+
+void loop() {}
+` },
+  i2cmaster: { title: 'ოსტატი', code: `#include <Wire.h>
+
+const int SHEGIRDI = 8;
+
+void setup() {
+  Serial.begin(9600);
+  Wire.begin();
+}
+
+void loop() {
+  Wire.requestFrom(SHEGIRDI, 1);        // ერთი ბაიტი მოითხოვა
+  if (Wire.available() > 0) {
+    byte n = Wire.read();
+    Serial.println(n);
+
+    Wire.beginTransmission(SHEGIRDI);
+    Wire.write(n % 2);                  // კენტია: 1, ლუწია: 0
+    Wire.endTransmission();
+  } else {
+    Serial.println("პასუხი არ მოვიდა");
+  }
+  delay(500);
+}
+` },
+  i2cslave: { title: 'შეგირდი', view: 'none', code: `#include <Wire.h>
+
+const int GILAKI = 2;
+volatile byte n = 0;                    // რამდენჯერ დააჭირეს
+volatile unsigned long bolo = 0;
+
+void dachera() {
+  if (millis() - bolo > 50) n++;
+  bolo = millis();
+}
+
+void motxovna() {                       // ოსტატი მონაცემს ითხოვს
+  Wire.write(n);
+}
+
+void brdzaneba(int raodenoba) {         // ოსტატმა ბაიტი გამოაგზავნა
+  digitalWrite(LED_BUILTIN, Wire.read());
+}
+
+void setup() {
+  pinMode(GILAKI, INPUT_PULLUP);
+  pinMode(LED_BUILTIN, OUTPUT);
+  attachInterrupt(digitalPinToInterrupt(GILAKI), dachera, FALLING);
+  Wire.begin(8);                        // საკუთარი მისამართი
+  Wire.onRequest(motxovna);
+  Wire.onReceive(brdzaneba);
+}
+
+void loop() {}
+` },
+  eeboot: { title: 'რამდენჯერ ჩაირთო დაფა?', code: `#include <EEPROM.h>
+
+void setup() {
+  Serial.begin(9600);
+  byte n = EEPROM.read(0);
+  if (n == 255) n = 0;          // ახალ მეხსიერებაში ყველგან 255 წერია
+  n++;
+  EEPROM.write(0, n);
+  Serial.print("ჩართვა ნომერი ");
+  Serial.println(n);
+}
+
+void loop() {}
+` },
+  eeread: { title: 'სხვა პროგრამა იმავე ბაიტს კითხულობს', code: `#include <EEPROM.h>
+
+void setup() {
+  Serial.begin(9600);
+  for (int a = 0; a < 8; a++) {
+    Serial.print(a);
+    Serial.print(": ");
+    Serial.println(EEPROM.read(a));
+  }
+}
+
+void loop() {}
+` },
+  eeput: { title: 'დიდი და წილადი რიცხვის შენახვა', code: `#include <EEPROM.h>
+
+void setup() {
+  Serial.begin(9600);
+  float temp = 21.5;
+  long manzili = 123456;
+  EEPROM.put(100, temp);        // ბაიტები 100-103
+  EEPROM.put(104, manzili);     // ბაიტები 104-107
+
+  float t;
+  long m;
+  EEPROM.get(100, t);
+  EEPROM.get(104, m);
+  Serial.println(t);
+  Serial.println(m);
+}
+
+void loop() {}
+` },
+  eespeed: { title: 'რამდენი დრო სჭირდება ჩაწერას?', code: `#include <EEPROM.h>
+
+void setup() {
+  Serial.begin(9600);
+  byte x = EEPROM.read(500) + 1;        // ახალი მნიშვნელობა
+
+  unsigned long t0 = micros();
+  EEPROM.write(500, x);
+  EEPROM.write(501, x);
+  unsigned long t1 = micros();
+  while (!eeprom_is_ready()) {}
+  unsigned long t2 = micros();
+  volatile byte y;
+  for (int i = 0; i < 100; i++) y = EEPROM.read(500);
+  unsigned long t3 = micros();
+  for (int i = 0; i < 100; i++) EEPROM.update(500, x);
+  unsigned long t4 = micros();
+
+  Serial.print("write: ");  Serial.print((t2 - t0) / 2);      Serial.println(" us");
+  Serial.print("read: ");   Serial.print((t3 - t2) / 100.0);  Serial.println(" us");
+  Serial.print("update: "); Serial.print((t4 - t3) / 100.0);  Serial.println(" us");
+}
+
+void loop() {}
+` },
+  eelamp: { title: 'სანათი პარამეტრს იმახსოვრებს', code: `#include <EEPROM.h>
+
+const int GILAKI = 2;
+const int LED = 3;
+const byte SIKASHKASHE[4] = {0, 20, 90, 255};
+byte done = 0;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+  done = EEPROM.read(0);
+  if (done > 3) done = 0;       // პირველი ჩართვა ან უცხო მონაცემი
+  analogWrite(LED, SIKASHKASHE[done]);
+}
+
+void loop() {
+  if (digitalRead(GILAKI) == LOW) {
+    done = (done + 1) % 4;
+    analogWrite(LED, SIKASHKASHE[done]);
+    EEPROM.update(0, done);
+    Serial.println(done);
+    delay(50);                  // რხევა
+    while (digitalRead(GILAKI) == LOW) {}
+    delay(50);
+  }
+}
+` },
+  eec: { title: 'EEPROM სუფთა C ენაზე', lang: 'c', code: `#include <avr/io.h>
+
+void chawera(unsigned int a, unsigned char x) {
+  while (EECR & (1 << EEPE)) {}         // წინა ჩაწერა დასრულდა?
+  EEAR = a;
+  EEDR = x;
+  EECR |= (1 << EEMPE);                 // ნებართვა 4 ტაქტით
+  EECR |= (1 << EEPE);                  // ჩაწერა იწყება
+}
+
+unsigned char wakitxva(unsigned int a) {
+  while (EECR & (1 << EEPE)) {}
+  EEAR = a;
+  EECR |= (1 << EERE);
+  return EEDR;
+}
+
+int main(void) {
+  DDRB |= (1 << PB5);
+  unsigned char n = wakitxva(200);
+  chawera(200, n + 1);
+  if (n & 1) PORTB |= (1 << PB5);       // ყოველ მეორე ჩართვაზე
+  while (1) {}
+}
+`, view: 'none' },
   bits: { title: 'ბიტური ოპერაციების შედეგები', code: `// ბაიტს რვა ბიტად ბეჭდავს
 void bitebi(const char* saxeli, byte x) {
   Serial.print(saxeli);

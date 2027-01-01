@@ -6,7 +6,7 @@ import type { Trace } from '../engine/simulation';
 import type { Project } from '../model/types';
 import type { BoardScene } from '../three/scene';
 
-export interface Snapshot extends Omit<Report, 'strip' | 'volts' | 'serial'> { trace: Trace }
+export interface Snapshot extends Omit<Report, 'strip' | 'volts' | 'serial' | 'rom'> { trace: Trace }
 
 /** წრედს რეალურ დროში უშვებს და შედეგს 3D სცენასა და ინტერფეისს აწვდის. */
 export function useSimulation(project: Project, running: boolean, speed: number, scene: React.RefObject<BoardScene | undefined>, focus?: string) {
@@ -31,7 +31,7 @@ export function useSimulation(project: Project, running: boolean, speed: number,
           else if (p.def === 'supply' && r) view.display(p.uuid, { v: r.v['+'] - r.v['-'], i: Math.max(0, -r.i['+']), on: true, limiting: report.limiting.has(p.uuid) });
         }
       }
-      if (report) { const { strip: _, volts: __, serial: news, ...rest } = report;
+      if (report) { const { strip: _, volts: __, rom: ___, serial: news, ...rest } = report;
         for (const l of logs.current.values()) l.tick(report.time);
         for (const [q, bytes, ends] of news) logOf(q).feed(bytes, ends);
         setSnap({ ...rest, trace: s.trace.now }); }

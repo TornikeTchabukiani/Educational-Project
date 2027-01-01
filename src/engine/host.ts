@@ -4,7 +4,7 @@ import { Simulation, type Detail, type Failure } from './simulation';
 
 /** გვერდი სიმულაციას ამ ბრძანებებს უგზავნის. */
 export type Order =
-  | { k: 'start'; project: Project }
+  | { k: 'start'; project: Project; rom?: ReadonlyMap<string, Uint8Array> }
   | { k: 'project'; project: Project }
   | { k: 'tick'; speed: number; focus?: string }
   | { k: 'reset'; uuid: string }
@@ -21,6 +21,8 @@ export interface Report {
   volts: Map<string, number>; strip: Strip;
   /** მიკროკონტროლერის დაფებიდან სერიალური კავშირით ახლახან მოსული ბაიტები და ხაზების დასრულების დრო. */
   serial: [uuid: string, bytes: Uint8Array, ends: Float64Array][];
+  /** დაფები, რომელთა EEPROM მეხსიერება წინა ანგარიშის შემდეგ შეიცვალა. */
+  rom: [uuid: string, bytes: Uint8Array][];
 }
 /** ერთი კადრი 3D სცენისთვის. */
 export interface Frame {
@@ -38,7 +40,7 @@ export class Engine {
   constructor(private budget?: number) {}
 
   take(o: Order): Frame | undefined {
-    if (o.k === 'start') { this.project = o.project; this.sim = new Simulation(o.project); if (this.budget && this.sim.budget !== Infinity) this.sim.budget = this.budget; this.last = performance.now(); return undefined; }
+    if (o.k === 'start') { this.project = o.project; this.sim = new Simulation(o.project, o.rom); if (this.budget && this.sim.budget !== Infinity) this.sim.budget = this.budget; this.last = performance.now(); return undefined; }
     if (!this.sim) return undefined;
     if (o.k === 'project') { this.project = o.project; this.sim.update(o.project); return undefined; }
     if (o.k === 'send') { this.sim.send(o.uuid, o.bytes); return undefined; }
@@ -63,10 +65,12 @@ export class Engine {
   }
   private report(s: Simulation): Report {
     return {
-      time: s.circuit.time, readings: s.readings, meters: s.meters(), failures: s.failures, warnings: s.warnings, limiting: s.limiting, stuck: s.stuck, detail: s.detail, pace: s.pace, volts: s.circuit.volts(), strip: this.strip(s), serial: this.serial(s),
+      time: s.circuit.time, readings: s.readings, meters: s.meters(), failures: s.failures, warnings: s.warnings, limiting: s.limiting, stuck: s.stuck, detail: s.detail, pace: s.pace, volts: s.volts(), strip: this.strip(s), serial: this.serial(s), rom: this.rom(s),
       charge: new Map(this.project.parts.flatMap((p) => { const v = s.left(p.uuid); return v === undefined ? [] : [[p.uuid, v] as const]; })),
     };
   }
+  private kept = new Map<string, number>();
+  private rom(s: Simulation): Report['rom'] { return this.project.parts.flatMap((p): Report['rom'] => { const b = s.board(p.uuid); if (!b || b.romAt === (this.kept.get(p.uuid) ?? 0)) return []; this.kept.set(p.uuid, b.romAt); return [[p.uuid, b.rom.slice()]]; }); }
   private told = new Map<string, number>();
   private serial(s: Simulation): Report['serial'] {
     return this.project.parts.flatMap((p): Report['serial'] => { const b = s.board(p.uuid); if (!b) return []; const n = b.total - (this.told.get(p.uuid) ?? 0); this.told.set(p.uuid, b.total); if (!n) return []; const bytes = Uint8Array.from(b.sent.slice(-Math.min(n, b.sent.length))), lines = bytes.reduce((s, x) => s + +(x === 10), 0); return [[p.uuid, bytes, Float64Array.from(lines ? b.ends.slice(-lines) : [])]]; });

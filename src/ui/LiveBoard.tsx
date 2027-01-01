@@ -20,17 +20,19 @@ const dyes = ['#f0483a', '#f0b400', '#2fae5c', '#3b7de0', '#9fb6c8'];
 export const scrollKey = (id: string) => `wredebi.scroll.${id}`;
 
 /** სტატიის ცოცხალი წრედი. initial-ის შეცვლა (მაგ. სლაიდერით) გაშვებულ წრედზე აისახება. off: წრედი გამორთულია, ომმეტრისთვის. */
-export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, bare, lit, still }: { /** დაფის გარეშე მართვის ელემენტები არ ჩანს. */ still?: boolean;  /** დაფის გარეშე წრედის შუქდიოდებიც ჩანს. */ lit?: boolean;  /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიალური კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
+export function LiveBoard({ initial, origin, sheet = origin.id, children, off, flip, program, mate, bare, lit, still }: { /** მეორე Nano-ს პროგრამა, თუ წრედში ორი დაფაა. */ mate?: string;  /** დაფის გარეშე მართვის ელემენტები არ ჩანს. */ still?: boolean;  /** დაფის გარეშე წრედის შუქდიოდებიც ჩანს. */ lit?: boolean;  /** სტატიის პროგრამა, რომელიც წრედის Nano-ში წერია (programs.ts). */ program?: string; /** დაფა არ ჩანს: მხოლოდ კოდი და სერიალური კავშირი. */ bare?: boolean; initial: Project; origin: Origin; /** ნახაზის სახელი, თუ ის სტატიისას არ ემთხვევა */ sheet?: string; children?: React.ReactNode; off?: boolean; /** ნახაზზე შემობრუნებული კომპონენტები; "M" ხელსაწყოს აბრუნებს. */ flip?: string[] }) {
   const host = useRef<HTMLDivElement>(null), scene = useRef<BoardScene>(undefined), held = useRef<string>(undefined);
   const [control, setControl] = useState<Record<string, number>>({}), [failed, setFailed] = useState(false), [visible, setVisible] = useState(true), [tuned, setTuned] = useState<Analyzer | Lcr | LogicScan>(), [view, setView] = useState<'angle' | 'top'>('angle');
-  const pad = usePad(program, !bare), mcu = pad && initial.parts.find((p) => p.def === 'nano'), lamp = useRef<HTMLElement>(null);
-  const project: Project = { ...initial, parts: initial.parts.map((p) => ({ ...p, ...(p.uuid in control ? { control: control[p.uuid] } : {}), ...(p === mcu ? { program: pad!.loaded } : {}) })) };
+  const team = useRef({}), padA = usePad(program, !bare, team), padB = usePad(mate, !bare, team), nanos = initial.parts.filter((p) => p.def === 'nano'), [turn, setTurn] = useState(0), two = padA && padB, mcu = padA && nanos[two ? turn : 0], lamps = useRef(new Map<string, HTMLElement>());
+  // ორივე დაფის პროგრამა ერთად ითარგმნება და ერთად იშვება
+  const shown = two && turn ? padB : padA, pad = two && shown ? { ...shown, on: padA.on && padB.on, busy: padA.busy || padB.busy, run: () => { padA.run(); padB.run(); }, stop: () => { padA.stop(); padB.stop(); } } : padA;
+  const project: Project = { ...initial, parts: initial.parts.map((p) => ({ ...p, ...(p.uuid in control ? { control: control[p.uuid] } : {}), ...(padA && p === nanos[0] ? { program: padA.loaded } : two && p === nanos[1] ? { program: padB.loaded } : {}) })) };
   const key = JSON.stringify(project), stable = useRef({ key, project });
   if (stable.current.key !== key) stable.current = { key, project };
   const current = stable.current.project, phone = usePhone();
   const dots = useRef(new Map<string, HTMLElement>());
   // დაფის გარეშე მხოლოდ შუქდიოდები ჩანს, ამიტომ სცენის ადგილას მათი ნიშნები დგას
-  const shade = useRef({ lamps: (_: string, x: number[]) => { if (lamp.current) lamp.current.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow: (id: string, x: number) => { const i = dots.current.get(id); if (i) i.style.opacity = String(Math.min(1, x * 1.3)); }, segments() {}, control() {}, display() {} } as unknown as BoardScene);
+  const shade = useRef({ lamps: (id: string, x: number[]) => { const i = lamps.current.get(id); if (i) i.style.opacity = String(Math.min(1, x[0] * 1.3)); }, burn() {}, glow: (id: string, x: number) => { const i = dots.current.get(id); if (i) i.style.opacity = String(Math.min(1, x * 1.3)); }, segments() {}, control() {}, display() {} } as unknown as BoardScene);
   const { snap, sim, logOf } = useSimulation(current, (bare || visible) && !failed && !off && (!pad || pad.on), 1, bare ? shade : scene), log = mcu && logOf(mcu.uuid);
   const set = (id: string, v: number) => setControl((c) => ({ ...c, [id]: v }));
   const latest = useRef(current); latest.current = current;
@@ -57,9 +59,9 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
   const controls = current.parts.filter((p) => defOf(p.def).control), meters = current.instruments.filter((q): q is Meter => q.kind === 'meter'), scope = current.instruments.find((q) => q.kind === 'scope'), analyzer = current.instruments.find((q) => q.kind === 'spectrum'), lcr = current.instruments.find((q) => q.kind === 'lcr'), logic = current.instruments.find((q) => q.kind === 'logic');
   const open = () => {
     try { sessionStorage.setItem(scrollKey(origin.id), String(scrollY)); } catch { /* დაბრუნებისას სტატია თავიდან გაიხსნება */ }
-    const out: Project = pad ? { ...current, parts: current.parts.map((p) => (p.uuid === mcu?.uuid ? { ...p, program: pad.current() } : p)) } : current; store.open(drawings[sheet] ? withSheet(out, drawings[sheet], flip) : out, origin); location.hash = 'workshop';
+    const out: Project = pad ? { ...current, parts: current.parts.map((p) => (p.uuid === nanos[0]?.uuid ? { ...p, program: padA!.current() } : two && p.uuid === nanos[1].uuid ? { ...p, program: padB.current() } : p)) } : current; store.open(drawings[sheet] ? withSheet(out, drawings[sheet], flip) : out, origin); location.hash = 'workshop';
   };
-  const written = pad && log && <CodePad pad={pad} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamp={bare && !lit ? lamp : undefined} onOpen={bare && !phone ? open : undefined} />;
+  const written = pad && log && <CodePad key={turn} pad={pad} boards={two ? nanos.slice(0, 2).map((p, i) => ({ name: p.ref, bad: !!(i ? padB : padA).problems.length })) : undefined} board={turn} setBoard={setTurn} log={log} version={log.lines.length + log.end} send={(text) => sim.current?.send(mcu!.uuid, text)} lamps={bare && !lit ? nanos.slice(0, two ? 2 : 1).map((p) => ({ name: two ? `${p.ref} L` : 'L', ref: (e: HTMLElement | null) => { if (e) lamps.current.set(p.uuid, e); else lamps.current.delete(p.uuid); } })) : undefined} onOpen={bare && !phone ? open : undefined} />;
   // დაფის გარეშე მუშაობისას ღილაკი და სახელური პროგრამის ქვეშ ჩანს
   const loose = bare && !still ? controls.filter((p) => p !== mcu && p.def !== 'nano') : [], leds = lit ? current.parts.filter((p) => p.def === 'led').sort((a, b) => a.ref.localeCompare(b.ref)) : [];
   if (bare) return <div className="liveboard">{written}{loose.length + leds.length > 0 && <div className="under"><div className="knobs">{leds.length > 0 && <div className={leds.length > 5 ? 'marks many' : 'marks'}>{leds.map((p) => <span key={p.uuid} className="lampmark"><i style={{ '--lamp': dyes[p.params.color] ?? dyes[0] } as CSSProperties} ref={(e) => { if (e) dots.current.set(p.uuid, e); else dots.current.delete(p.uuid); }} />{leds.length > 1 ? p.ref : 'შუქდიოდი'}</span>)}</div>}{loose.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div></div>}</div>;
@@ -72,7 +74,7 @@ export function LiveBoard({ initial, origin, sheet = origin.id, children, off, f
       {logic && <div className="livescope"><LogicBody q={tuned && tuned.kind === 'logic' ? tuned : logic} view={current} snap={snap} change={setTuned} /></div>}
       {written}
       <div className="under">
-        <div className="knobs">{children}{controls.map((p) => <Control key={p.uuid} part={p} set={(v) => set(p.uuid, v)} />)}</div>
+        <div className="knobs">{children}{controls.map((p) => <Control key={p.uuid} part={p} named={nanos.length > 1} set={(v) => set(p.uuid, v)} />)}</div>
         {meters.map((m, i) => <div className="reads" key={m.uuid}><span>{names[m.mode]}{meters.length > 1 ? ` ${i + 1}` : ''}</span><output className="lcd">{display(m, current, snap)}</output></div>)}
         {phone ? <p className="fine onlybig">წრედის შეცვლა ლეპტოპზე ან ტაბლეტზე შეგიძლია.</p> : <button className="primary" onClick={open}>სახელოსნოში გახსნა</button>}
       </div>

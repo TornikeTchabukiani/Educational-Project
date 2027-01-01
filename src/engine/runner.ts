@@ -5,6 +5,8 @@ import { Engine, type Frame, type Order, type Strip } from './host';
 import { MEMORY, type Trace } from './simulation';
 import SimWorker from './worker?worker&inline';
 
+/** დაფების EEPROM მეხსიერება: წრედის გაჩერების და ახალი პროგრამის ჩაწერის შემდეგაც რჩება, სანამ გვერდი ღიაა. */
+const roms = new Map<string, Uint8Array>();
 /** გაშვებული სიმულაცია გვერდის მხრიდან. თავად გამოთვლა ცალკე ნაკადშია, აქ კი მისი ბოლო შედეგია. */
 export class Runner {
   readonly trace: { now: Trace } = { now: { t: [], y: new Map() } };
@@ -15,9 +17,9 @@ export class Runner {
     try {
       this.worker = new SimWorker(); this.worker.onmessage = (e: MessageEvent<Frame>) => { this.busy = false; this.take(e.data); };
       // ნაკადი ვერ ჩაიტვირთა: გამოთვლა გვერდზე გრძელდება
-      this.worker.onerror = (e) => { if (this.over) return; console.error(e.message); this.worker?.terminate(); this.worker = undefined; this.busy = false; this.local = new Engine(); this.local.take({ k: 'start', project: this.project }); };
+      this.worker.onerror = (e) => { if (this.over) return; console.error(e.message); this.worker?.terminate(); this.worker = undefined; this.busy = false; this.local = new Engine(); this.local.take({ k: 'start', project: this.project, rom: roms }); };
     } catch { this.local = new Engine(); }
-    this.post({ k: 'start', project });
+    this.post({ k: 'start', project, rom: roms });
   }
   private post(o: Order) { if (this.worker) this.worker.postMessage(o); else { const f = this.local?.take(o); if (f) this.take(f); } }
   update(project: Project) { this.project = project; this.con = undefined; this.post({ k: 'project', project }); }
@@ -29,7 +31,7 @@ export class Runner {
 
   private take(f: Frame) {
     if (this.over) return;
-    this.relays = new Map(f.relays); if (f.report) { this.volts = f.report.volts; this.glue(f.report.strip); }
+    this.relays = new Map(f.relays); if (f.report) { for (const [id, b] of f.report.rom) roms.set(id, b); this.volts = f.report.volts; this.glue(f.report.strip); }
     this.show(f);
   }
   private glue(s: Strip) {

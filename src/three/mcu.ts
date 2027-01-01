@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { holeOf, rightOf } from '../model/board';
+import { holeOf, LEFT, rightOf } from '../model/board';
 import { nanoPins, silk } from '../model/mcu';
 import type { BoardSize, Part } from '../model/types';
 import { H } from './parts';
@@ -79,6 +79,6 @@ export function nano(p: Part, size: BoardSize = 'half'): THREE.Group {
   b.add(mesh(slab(1.3, 3.2, 0.9, 0.2), mat('#c8cdd1', 0.3, 0.8), -8.6, TOP, -2.4)); for (const [x, z, c] of [[-8.6, 1.4, '#b79b72'], [-8.6, 3, '#b79b72'], [3.2, -4, '#1f2124'], [3.2, 4, '#1f2124'], [-5.6, 4.2, '#b79b72']] as [number, number, string][]) { b.add(mesh(box(1.1, 0.6, 0.85), mat(c, 0.6), x, TOP + 0.3, z)); for (const s of [-1, 1]) b.add(mesh(box(0.32, 0.64, 0.88), solder, x + s * 0.7, TOP + 0.32, z)); }
   const usb = port(); usb.position.set(LONG / 2 - 8, TOP, 0); b.add(usb);
   // კაბელი მხოლოდ მაშინ ჩანს, როცა დაფა USB-დან იკვებება
-  const cord = cable(along.x > 0.5 && rightOf(size) - at('D12').x < 13 ? 'out' : 'up', along.x < -0.5 ? 1 : -1); cord.position.set(LONG / 2 - 0.5, TOP, 0); g.userData.control = (v: number) => { if (v) b.add(cord); else cord.removeFromParent(); }; g.userData.control(p.control ?? 1);
+  const cord = cable((along.x > 0.5 && rightOf(size) - at('D12').x < 13) || (along.x < -0.5 && at('D12').x - LEFT < 13) ? 'out' : 'up', along.x < -0.5 ? 1 : -1); cord.position.set(LONG / 2 - 0.5, TOP, 0); g.userData.control = (v: number) => { if (v) b.add(cord); else cord.removeFromParent(); }; g.userData.control(p.control ?? 1);
   g.add(b); return g;
 }

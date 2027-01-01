@@ -20,8 +20,8 @@ export interface Pad { spec: Lesson; id: string; lang: Lang; tab: 'code' | 'bloc
 const RUN = 'gonieri.run';
 
 /** სტატიის პროგრამა: კოდის შეცვლა, თარგმნა და გაშვება. ერთდროულად მხოლოდ ერთი პროგრამა მუშაობს. */
-export function usePad(id: string | undefined, auto: boolean): Pad | undefined {
-  const spec = (id ? programs[id] : undefined) as Lesson | undefined, lang = spec?.lang ?? 'ino', me = useRef({}), origin = useRef('');
+export function usePad(id: string | undefined, auto: boolean, team?: React.RefObject<object>): Pad | undefined {
+  const spec = (id ? programs[id] : undefined) as Lesson | undefined, lang = spec?.lang ?? 'ino', own = useRef({}), me = team ?? own, origin = useRef('');
   const [tab, setTab] = useState<'code' | 'blocks'>(spec?.blocks && spec.first === 'blocks' && innerWidth > 760 ? 'blocks' : 'code'), [code, setCode] = useState(spec?.code ?? ''), [drawn, setDrawn] = useState<{ code: string; blocks?: object }>({ code: '' }), [state, setState] = useState<{ busy?: boolean; problems?: Problem[]; error?: string }>({}), [loaded, setLoaded] = useState<Program | undefined>(() => (spec && auto ? ready(lang, spec.code) : undefined)), [on, setOn] = useState(auto && !!loaded), [round, setRound] = useState(0);
   useEffect(() => { const other = (e: Event) => { if ((e as CustomEvent).detail !== me.current) setOn(false); }; addEventListener(RUN, other); return () => removeEventListener(RUN, other); }, []);
   if (!spec || !id) return undefined;
@@ -36,19 +36,19 @@ export function usePad(id: string | undefined, auto: boolean): Pad | undefined {
 }
 const NONE: Problem[] = [];
 
-/** კოდის ველი, გაშვების ღილაკი და სერიალური კავშირი. lamp: L შუქდიოდის ნიშანი, როცა დაფა სტატიაში არ ჩანს. */
-export function CodePad({ pad, log, version, send, lamp, onOpen }: { pad: Pad; log: SerialLog; version: number; send(text: string): void; lamp?: React.Ref<HTMLElement>; onOpen?(): void }) {
+/** კოდის ველი, გაშვების ღილაკი და სერიალური კავშირი. lamps: L შუქდიოდის ნიშნები, როცა დაფა სტატიაში არ ჩანს. */
+export function CodePad({ pad, log, version, send, lamps, onOpen, boards, board, setBoard }: { /** ორი დაფა ერთ წრედში: რომლის პროგრამა ჩანს. */ boards?: { name: string; bad: boolean }[]; board?: number; setBoard?(k: number): void; pad: Pad; log: SerialLog; version: number; send(text: string): void; lamps?: { name: string; ref: React.Ref<HTMLElement> }[]; onOpen?(): void }) {
   const [go, setGo] = useState<{ line: number; col: number }>(), [lines, setLines] = useState<Lines>(), [labels, setLabels] = useState<PlotLabels>(pad.spec.labels ?? {}), [, bump] = useState(0), see = (p?: Problem) => { if (p?.line) setGo({ line: p.line, col: p.col ?? 1 }); };
   useEffect(() => see(pad.problems[0]), [pad.problems]);
   useMemo(() => { log.view.tab = pad.spec.view === 'plot' ? 'plot' : 'text'; }, [log]);
   const { spec } = pad, rows = pad.code.split('\n').length, talk = spec.view !== 'none';
   return <div className={`codepad${talk ? '' : ' quiet'}`}>
     <div className="writer">
-      <div className="padhead"><b>{spec.title}</b>{spec.blocks && <span className="segmented two" role="group" aria-label="როგორ ჩანს პროგრამა"><button aria-pressed={pad.tab === 'blocks'} onClick={() => pad.setTab('blocks')}>ბლოკები</button><button aria-pressed={pad.tab === 'code'} onClick={() => pad.setTab('code')}>კოდი</button></span>}</div>
+      <div className="padhead">{boards && <span className="segmented two" role="group" aria-label="რომელი დაფის პროგრამა ჩანს">{boards.map((q, k) => <button key={q.name} aria-pressed={k === board} onClick={() => setBoard!(k)}>{q.name}{q.bad ? ' ⚠' : ''}</button>)}</span>}<b>{spec.title}</b>{spec.blocks && <span className="segmented two" role="group" aria-label="როგორ ჩანს პროგრამა"><button aria-pressed={pad.tab === 'blocks'} onClick={() => pad.setTab('blocks')}>ბლოკები</button><button aria-pressed={pad.tab === 'code'} onClick={() => pad.setTab('code')}>კოდი</button></span>}</div>
       {pad.tab === 'blocks' ? <div className="padblocks" key={pad.round}><BlockEditor id={pad.id} blocks={spec.blocks!} onChange={pad.fromBlocks} onPick={setLines} /></div>
         : <div className="padcode" style={{ height: `${Math.min(24, Math.max(6, rows)) * 1.4 + 0.9}rem` }}><CodeEditor id={`lesson-${pad.id}`} lang={pad.lang} code={pad.code} problems={pad.problems} go={go} lines={lines} onUpload={pad.run} onChange={pad.setCode} /></div>}
       {pad.problems.length > 0 && <Problems list={pad.problems} go={see} />}{pad.error && <p className="warn" role="alert">{pad.error}</p>}
-      <div className="padbar"><button className={pad.on ? 'stop' : 'primary'} disabled={pad.busy} onClick={() => (pad.on ? pad.stop() : pad.run())}>{pad.busy ? 'ითარგმნება…' : pad.on ? '■ გაჩერება' : '▶ გაშვება'}</button>{pad.on && <button onClick={pad.run}>თავიდან</button>}{pad.edited && <button onClick={pad.reset}>საწყისი პროგრამა</button>}{lamp && <span className="lampmark" title="L შუქდიოდი დაფაზე"><i ref={lamp} /> L</span>}{onOpen && <button className="tolab" onClick={onOpen}>სახელოსნოში გახსნა</button>}</div>
+      <div className="padbar"><button className={pad.on ? 'stop' : 'primary'} disabled={pad.busy} onClick={() => (pad.on ? pad.stop() : pad.run())}>{pad.busy ? 'ითარგმნება…' : pad.on ? '■ გაჩერება' : '▶ გაშვება'}</button>{pad.on && <button onClick={pad.run}>თავიდან</button>}{pad.edited && <button onClick={pad.reset}>საწყისი პროგრამა</button>}{lamps?.map((q) => <span key={q.name} className="lampmark" title="L შუქდიოდი დაფაზე"><i ref={q.ref} /> {q.name}</span>)}{onOpen && <button className="tolab" onClick={onOpen}>სახელოსნოში გახსნა</button>}</div>
     </div>
     {talk && <Serial log={log} version={version} running={pad.on} usb labels={labels} setLabels={setLabels} onSend={send} refresh={() => bump((k) => k + 1)} />}
   </div>;

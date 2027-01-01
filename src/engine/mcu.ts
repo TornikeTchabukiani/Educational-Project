@@ -1,7 +1,8 @@
-import { ADCMuxInputType, ADCReference, AVRADC, AVRIOPort, AVRSPI, AVRTWI, AVRTimer, AVRUSART, CPU, PinState, adcConfig, avrInstruction, portBConfig, portCConfig, portDConfig, spiConfig, timer0Config, timer1Config, timer2Config, twiConfig, usart0Config } from 'avr8js';
+import { ADCMuxInputType, ADCReference, AVRADC, AVREEPROM, AVRIOPort, AVRSPI, AVRTimer, AVRUSART, CPU, PinState, adcConfig, avrInstruction, eepromConfig, portBConfig, portCConfig, portDConfig, spiConfig, timer0Config, timer1Config, timer2Config, usart0Config } from 'avr8js';
 import { LEAK, nanoAt, nanoIO, OPEN, OUT, PULL, TIED } from '../model/mcu';
 import type { Circuit, Placed } from './circuit';
 import { blink } from './blink';
+import { Twi } from './twi';
 
 /** ტაქტის სიხშირე, Hz. */
 export const CLOCK = 16e6;
@@ -14,7 +15,7 @@ const FRESH = 2e-4;
 
 type PortName = 'B' | 'C' | 'D';
 type Resistor = Extract<Placed, { k: 'R' }>;
-interface Pin { id: string; port: PortName; bit: number; up?: Resistor; down?: Resistor; state: PinState; /** რამდენჯერ გადაირთო და რამდენ ტაქტს იყო მაღალი ამ მონაკვეთში. */ flips: number; high: number; since: number; fast: boolean; level?: boolean; /** წინაღობები, რომლებიც წრედის აწყობის შემდეგაც უნდა აღდგეს. */ ru: number; rd: number }
+interface Pin { id: string; port: PortName; bit: number; up?: Resistor; down?: Resistor; state: PinState; /** რამდენჯერ გადაირთო და რამდენ ტაქტს იყო მაღალი ამ მონაკვეთში. */ flips: number; high: number; since: number; fast: boolean; /** მაღალი დონის წილი, როცა ფეხი ძალიან სწრაფად ირთვება. */ share: number; level?: boolean; /** წინაღობები, რომლებიც წრედის აწყობის შემდეგაც უნდა აღდგეს. */ ru: number; rd: number }
 
 /** წრედი მიკროკონტროლერის თვალით. */
 export interface Host {
@@ -70,8 +71,10 @@ export class Nano {
   private base = 0; private idle: number; private slot = 0; private dirty = false; private held = false;
   private aref?: Resistor; private ref = TIED; private node: Record<string, string> = {};
   private seen = { tx: -1, rx: -1 };
-  private uart!: AVRUSART; private line = true; private hearing = false; private queue: number[] = [];
-  private pins: Pin[] = nanoIO.map((id) => { const [port, bit] = portOf(id); return { id, port, bit, state: PinState.Input, flips: 0, high: 0, since: 0, fast: false, ru: LEAK, rd: OPEN }; });
+  /** EEPROM მეხსიერება: არც გადატვირთვა შლის, არც კვების გამორთვა და არც ახალი პროგრამა. romAt ყოველ ჩაწერაზე იზრდება. */
+  rom = new Uint8Array(1024).fill(0xff); romAt = 0;
+  private twi!: Twi; private uart!: AVRUSART; private line = true; private hearing = false; private queue: number[] = [];
+  private pins: Pin[] = nanoIO.map((id) => { const [port, bit] = portOf(id); return { id, port, bit, state: PinState.Input, flips: 0, high: 0, since: 0, fast: false, share: 0, ru: LEAK, rd: OPEN }; });
 
   constructor(readonly uuid: string, private host: Host, private flash: Uint16Array = decode(blink)) { this.idle = host.circuit.time; }
   /** რეალურ პირობებში ანალოგური გაზომვა ოდნავ მერყეობს. */
@@ -82,20 +85,25 @@ export class Nano {
   bind(els: Placed[]) {
     const mine = new Map(els.filter((e) => e.key.startsWith(`${this.uuid}:`)).map((e) => [+e.key.slice(this.uuid.length + 1), e])), R = (i: number) => mine.get(i) as Resistor | undefined;
     this.aref = R(nanoAt.aref); if (this.aref) this.aref.r = this.ref; this.node = {}; if (!mine.size) { this.off(); return; }
-    this.pins.forEach((p, k) => { p.up = R(nanoAt.pin(k)); p.down = R(nanoAt.pin(k) + 1); this.put(p, p.ru, p.rd); this.node[p.id] = p.up!.node.b; this.node['5V'] = p.up!.node.a; this.node.GND = p.down!.node.b; });
+    this.pins.forEach((p, k) => { p.up = R(nanoAt.pin(k)); p.down = R(nanoAt.pin(k) + 1); this.put(p, p.ru, p.rd); if (p.up) { this.node[p.id] = p.up.node.b; this.node['5V'] = p.up.node.a; this.node.GND = p.down!.node.b; } });
     for (const e of mine.values()) if (e.k === 'R') for (const [term, name] of [['a', e.a], ['b', e.b]]) if (/^(A6|A7|RST|AREF)$/.test(name)) this.node[name] = e.node[term];
   }
   private put(p: Pin, up: number, down: number) { p.ru = up; p.rd = down; if (p.up) p.up.r = up; if (p.down) p.down.r = down; }
   /** ძაბვა დაფის მიწის მიმართ. */
-  private volt(id: string) { return this.host.circuit.voltage(this.node[id] ?? '0') - this.host.circuit.voltage(this.node.GND ?? '0'); }
+  private volt(id: string): number { if (!this.node[id] && id !== '5V' && id !== 'GND') { const p = this.pins.find((q) => q.id === id); if (p && !p.up) return this.calm(p); } return this.host.circuit.voltage(this.node[id] ?? '0') - this.host.circuit.voltage(this.node.GND ?? '0'); }
 
+  /** წრედის გარეთ დარჩენილი ფეხის ძაბვა დაფის მიწის მიმართ. */
+  private calm(p: Pin): number { return p.state === PinState.High || p.state === PinState.InputPullUp ? this.volt('5V') * (p.fast ? p.share : 1) : p.fast ? this.volt('5V') * p.share : 0; }
+  /** მიუერთებელი ფეხის ძაბვა ათვლის კვანძის მიმართ. */
+  spare(id: string) { const p = this.pins.find((q) => q.id === id); return p ? this.host.circuit.voltage(this.node.GND ?? '0') + this.calm(p) : 0; }
   /** გადატვირთვა: პროგრამა თავიდან იწყება. */
   reset() { if (this.on) this.boot(this.host.circuit.time); }
   private boot(t: number) {
     const cpu = (this.cpu = new CPU(this.flash)); this.base = t; this.slot = SLOT; this.on = true;
     this.ports = { B: new AVRIOPort(cpu, portBConfig), C: new AVRIOPort(cpu, portCConfig), D: new AVRIOPort(cpu, portDConfig) };
     for (const c of [timer0Config, timer1Config, timer2Config]) new AVRTimer(cpu, c);
-    new AVRSPI(cpu, spiConfig, CLOCK); new AVRTWI(cpu, twiConfig, CLOCK);
+    new AVRSPI(cpu, spiConfig, CLOCK); this.twi = new Twi(cpu, () => { this.dirty = true; }, () => Math.max(0, (this.host.circuit.time - this.time) * CLOCK));
+    new AVREEPROM(cpu, { readMemory: (a) => this.rom[a % 1024], writeMemory: (a, v) => { this.rom[a % 1024] &= v; this.romAt++; }, eraseMemory: (a) => { this.rom[a % 1024] = 0xff; this.romAt++; } }, { ...eepromConfig, eraseCycles: 27200, writeCycles: 27200 });
     const uart = (this.uart = new AVRUSART(cpu, usart0Config, CLOCK)); this.line = true; this.hearing = false; this.queue = []; let unread = false;
     uart.onByteTransmit = (b) => { this.seen.tx = this.time; if (this.usb) { this.sent.push(b); this.total++; if (b === 10) this.ends.push(this.time); if (this.sent.length > 40000) { this.sent.splice(0, 20000); this.ends = this.ends.slice(-20000); } } if (this.wired.has('TX')) this.frame(b); };
     uart.onConfigurationChange = () => { this.dirty = true; }; uart.onRxComplete = () => { unread = true; this.seen.rx = this.time; this.feed(); };
@@ -147,9 +155,24 @@ export class Nano {
     if (!this.held && rst < 0.2) { this.idle = this.time; this.held = true; this.free(); } else if (this.held && rst > 0.6) { this.held = false; this.boot(this.host.circuit.time); }
     if (!this.held) this.levels();
   }
+  private sense(p: Pin, level: boolean) { if (level === p.level) return; p.level = level; this.ports[p.port].setPin(p.bit, level); }
   private levels() {
     const vcc = this.volt('5V');
-    for (const p of this.pins) { const v = this.volt(p.id) / vcc, level = v > 0.6 ? true : v < 0.3 ? false : p.level; if (level !== undefined && level !== p.level) { p.level = level; this.ports[p.port].setPin(p.bit, level); if (p.id === 'RX' && !level && !this.hearing && this.uart.rxEnable && !this.uart.rxBusy) this.hear(); } }
+    for (const p of this.pins) { if (!p.up) { this.sense(p, p.state === PinState.High || p.state === PinState.InputPullUp); continue; } const v = this.volt(p.id) / vcc, level = v > 0.6 ? true : v < 0.3 ? false : p.level; if (level !== undefined && level !== p.level) { this.sense(p, level); if (p.id === 'RX' && !level && !this.hearing && this.uart.rxEnable && !this.uart.rxBusy) this.hear(); } }
+    if (this.on && this.twi) { this.twi.level(this.pins[this.sda].level ?? true, this.pins[this.sda + 1].level ?? true); if (this.twi.on && this.dirty && this.lines()) this.host.kick(); }
+  }
+  private sda = nanoIO.indexOf('A4');
+  /** I²C კვანძის პასუხი მაშინვე წრედში გადადის, თუნდაც ეს დაფა ამ დროს თავის პროგრამას არ ასრულებდეს. */
+  private lines() {
+    let moved = false; for (const p of [this.pins[this.sda], this.pins[this.sda + 1]]) { const s = this.stateOf(p); if (s === p.state) continue; p.state = s; p.flips++; this.put(p, ...this.drive(p)); moved = true; }
+    if (moved) this.answered = true; return moved;
+  }
+  /** ამ დაფამ წრედი ახალ დონეებზე პასუხად შეცვალა: ერთი ნაბიჯი კიდევ სჭირდება. */
+  answered = false;
+  private bus(p: Pin) { return this.twi.on && (p.id === 'A4' || p.id === 'A5'); }
+  private stateOf(p: Pin): PinState {
+    if (p.id === 'TX' && this.uart.txEnable) return this.line ? PinState.High : PinState.Low; const s = this.ports[p.port].pinState(p.bit);
+    return this.bus(p) ? (!(p.id === 'A4' ? this.twi.sda : this.twi.scl) ? PinState.Low : s === PinState.InputPullUp ? s : PinState.Input) : s;
   }
 
   /** პროგრამას t მომენტამდე ასრულებს. ფეხის გადართვამდე წრედი იმავე მომენტამდე მიჰყავს. */
@@ -164,28 +187,30 @@ export class Nano {
     }
     this.idle = Math.max(this.idle, t);
   }
-  private limit(p: Pin) { return this.near.has(p.id) ? Math.max(100, this.exact) : this.exact; }
+  private limit(p: Pin) { return this.bus(p) ? Infinity : this.near.has(p.id) ? Math.max(100, this.exact) : this.exact; }
   /** სერიალურ კავშირში მონაწილე დაფა სხვა დაფებს ერთ ბიტზე ბევრად ხშირად უნდა დაელოდოს, s. */
-  get patience() { return this.on && !this.held && (this.near.has('TX') && this.uart.txEnable || this.near.has('RX') && this.uart.rxEnable) ? this.bit / CLOCK / 6 : Infinity; }
+  get patience() { if (this.on && !this.held && this.twi.on && this.twi.busy) return 5e-6; return this.on && !this.held && (this.near.has('TX') && this.uart.txEnable || this.near.has('RX') && this.uart.rxEnable) ? this.bit / CLOCK / 6 : Infinity; }
   private drive(p: Pin): [number, number] { return [p.state === PinState.High ? OUT : p.state === PinState.InputPullUp ? PULL : LEAK, p.state === PinState.Low ? OUT : OPEN]; }
   private switched() {
     const now = this.cpu.cycles, turn: Pin[] = [];
     for (const p of this.pins) {
-      const s = p.id === 'TX' && this.uart.txEnable ? (this.line ? PinState.High : PinState.Low) : this.ports[p.port].pinState(p.bit); if (s === p.state) continue;
-      if (p.state === PinState.High) p.high += now - p.since; p.since = now; p.flips++; p.state = s;
+      const s = this.stateOf(p); if (s === p.state) continue;
+      if (p.state === PinState.High) p.high += now - p.since; p.since = now; p.flips++; p.state = s; if (!p.up) { this.sense(p, s === PinState.High || s === PinState.InputPullUp); continue; }
       if (!p.fast && p.flips <= this.limit(p)) turn.push(p);
     }
+    if (this.twi.on && !(this.pins[this.sda].up && this.pins[this.sda + 1].up)) this.twi.level(!!this.pins[this.sda].level, !!this.pins[this.sda + 1].level);
     if (!turn.length) return;
     const cpu = this.cpu; this.host.reach(this.time); if (!this.on || cpu !== this.cpu) return;
-    for (const p of turn) this.put(p, ...this.drive(p)); this.host.kick(); if (turn.some((p) => this.wired.has(p.id))) this.host.settle();
+    for (const p of turn) this.put(p, ...this.drive(p)); this.host.kick(); if (turn.some((p) => this.wired.has(p.id) || this.bus(p))) this.host.settle();
   }
   /** მონაკვეთის ბოლოს: ძალიან სწრაფ ფეხს საშუალო ძაბვის წყარო ცვლის, რომლის შიდა წინაღობაც იგივეა. */
   private average() {
     const now = this.cpu.cycles, next: [Pin, number, number][] = [];
     for (const p of this.pins) {
       if (p.state === PinState.High) p.high += now - p.since; const share = Math.min(1, p.high / SLOT), fast = p.flips > this.limit(p); p.since = now; p.high = 0; p.flips = 0;
+      if (!p.up) { p.fast = fast; p.share = share; continue; }
       if (fast) { const u = OUT / Math.max(share, 1e-6), d = OUT / Math.max(1 - share, 1e-6); if (!p.fast || Math.abs(u / p.ru - 1) + Math.abs(d / p.rd - 1) > 0.004) next.push([p, u, d]); } else if (p.fast) next.push([p, ...this.drive(p)]);
-      p.fast = fast;
+      p.fast = fast; p.share = share;
     }
     if (!next.length) return;
     const cpu = this.cpu; this.host.reach(this.time); if (!this.on || cpu !== this.cpu) return;

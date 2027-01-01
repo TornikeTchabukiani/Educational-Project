@@ -464,3 +464,57 @@ export const CtcFig = () => <Figure h={290} label="რამდენ ხან�
     p.text('ტაიმერის მთვლელი', 86, 16, { size: 14, bold: true, align: 'left', color: ink.text }); const s: P2[] = []; for (let k = 0; k < 4; k++) s.push([X(k), Y(0)], [X(k + 1), Y(top)], [X(k + 1), Y(0)]); p.curve(s, { color: ink.minus, w: 3 }); p.line(86, Y(top), 612, Y(top), { color: ink.orange, w: 2.4, dash: [7, 5] }); p.text(`OCR1A = ${top}`, 606, Y(top) - 12, { size: 14, bold: true, align: 'right', color: ink.orange });
     for (let k = 1; k <= 4; k++) { p.arrow(X(k), 250, X(k), 220, { color: ink.plus, w: 3.5 }); p.text(period(k * T), X(k) - (k === 4 ? 10 : 0), 264, { size: 13 }); } p.text('წყვეტა', 86, 242, { size: 13.5, bold: true, align: 'left', color: ink.plus });
   }} />;
+
+/* ---------- 29. UART კადრი და სიჩქარეების განსხვავება ---------- */
+/** ბაიტი სადენზე: საწყისი 0, რვა ბიტი უმცროსიდან უფროსამდე და ბოლო 1. */
+export const frame = (code: number) => [0, ...Array.from({ length: 8 }, (_, i) => (code >> i) & 1), 1];
+/** მიმღები ყოველი ბიტის შუა მომენტს ამოწმებს; err: რამდენი პროცენტით გრძელია მისი ბიტი გამგზავნისაზე. */
+export const received = (code: number, err: number) => { const f = frame(code), seen = Array.from({ length: 9 }, (_, i) => f[Math.floor((i + 1.5) * (1 + err / 100))] ?? 1); return { code: seen.slice(0, 8).reduce((s, x, i) => s | (x << i), 0), ok: seen[8] === 1 }; };
+const sign = (c: number) => (c > 32 && c < 127 ? `„${String.fromCharCode(c)}“` : 'უცნობი სიმბოლო');
+export const UartFig = () => <Figure h={290} label="როგორ გადაიცემა ერთი ბაიტი ერთი სადენით" still knobs={[{ key: 'c', label: 'სიმბოლო', min: 0, max: 4, def: 0, options: ['A', 'K', 'U', '5', '?'] }, { key: 'e', label: 'მიმღების ბიტის ხანგრძლივობა', min: -12, max: 12, def: 0, step: 1, show: (x) => `${x > 0 ? '+' : ''}${x}%` }]}
+  note={(v) => { const c = 'AKU5?'.charCodeAt(v.c), r = received(c, v.e); return `გამგზავნი: ${sign(c)}, კოდი ${c} = ${c.toString(2).padStart(8, '0')}. ${r.ok && r.code === c ? `მიმღებმა იგივე სიმბოლო მიიღო.${v.e ? ' სიჩქარეები ოდნავ განსხვავდება, მაგრამ შემოწმების მომენტები ჯერ კიდევ საჭირო ბიტებში ხვდება.' : ''}` : `შემოწმების მომენტები მეზობელ ბიტებში გადავიდა. ${r.ok ? `მიმღებმა ${sign(r.code)}, ანუ კოდი ${r.code} მიიღო.` : 'ბოლო ბიტი 1 არ აღმოჩნდა, ამიტომ მიმღები ბაიტს მცდარად მიიჩნევს.'}`}`; }}
+  draw={(p, _, v) => {
+    const c = 'AKU5?'.charCodeAt(v.c), f = frame(c), W = 48, X = (i: number) => 76 + i * W, y1 = 62, y0 = 128, hue = (i: number) => (i === 0 ? ink.plus : i === 9 ? ink.green : ink.minus);
+    p.text('1', 24, y1, { size: 15, bold: true }); p.text('0', 24, y0, { size: 15, bold: true });
+    f.forEach((b, i) => { p.rect(X(i), 42, W, 104, i % 2 ? '#f6f8f7' : '#edf1ef', ink.line, undefined, 1); p.text(i === 0 ? 'საწყისი' : i === 9 ? 'ბოლო' : String(i - 1), X(i) + W / 2, 25, { size: i % 9 ? 15 : 12, bold: true, color: hue(i) }); mono(p, String(b), X(i) + W / 2, 164, { size: 18, bold: true, align: 'center', color: hue(i) }); });
+    const s: P2[] = [[36, y1], [X(0), y1]]; f.forEach((b, i) => { const y = b ? y1 : y0; s.push([X(i), y], [X(i + 1), y]); }); s.push([X(10), y1], [618, y1]); p.curve(s, { color: ink.text, w: 3.4 });
+    p.text('მიმღები', 14, 194, { size: 13.5, bold: true, align: 'left', color: ink.orange }); p.text('ამოწმებს:', 14, 212, { size: 13.5, bold: true, align: 'left', color: ink.orange });
+    for (let i = 0; i < 9; i++) { const at = (i + 1.5) * (1 + v.e / 100), x = X(0) + at * W, k = Math.floor(at), good = k === i + 1; if (x > 626) continue; p.arrow(x, 226, x, 180, { color: good ? ink.orange : ink.plus, w: 3 }); mono(p, String(f[k] ?? 1), x, 242, { size: 17, bold: true, align: 'center', color: good ? ink.orange : ink.plus }); }
+    p.arrow(76, 272, X(10), 272, { color: ink.grey, w: 1.8 }); p.text('დრო', X(10) + 24, 272, { size: 13 });
+  }} />;
+
+/* ---------- 30. I²C გადაცემა ---------- */
+/** SDA ხაზის ბიტები მისამართის ბაიტიდან: ბიტი და ვინ მართავს ხაზს. */
+export const i2cBits = (to: number, data: number, own = 8): { bit: number; by: 'm' | 's'; name: string }[] => {
+  const q = (x: number, n: number, name: string) => Array.from({ length: n }, (_, i) => ({ bit: (x >> (n - 1 - i)) & 1, by: 'm' as const, name })), met = to === own;
+  return [...q(to, 7, 'მისამართი'), { bit: 0, by: 'm', name: 'W' }, { bit: met ? 0 : 1, by: met ? 's' : 'm', name: 'ACK' }, ...(met ? [...q(data, 8, 'მონაცემი'), { bit: 0, by: 's' as const, name: 'ACK' }] : [])];
+};
+export const I2cFig = () => <Figure h={300} label="როგორ აგზავნის ოსტატი ერთ ბაიტს შეგირდთან" still knobs={[{ key: 'a', label: 'ვის მიმართავს ოსტატი', min: 1, max: 15, def: 8, step: 1 }, { key: 'd', label: 'გასაგზავნი ბაიტი', min: 0, max: 255, def: 77, step: 1 }]}
+  note={(v) => (v.a === 8 ? `შეგირდმა საკუთარი მისამართი (8) იცნო და მეცხრე იმპულსის დროს ხაზი 0-ზე დაწია. შემდეგ მან ბაიტი ${v.d} მიიღო და ისევ უპასუხა.` : `მაგისტრალზე ${v.a} მისამართის მქონე მოწყობილობა არ არის. მეცხრე იმპულსის დროს ხაზი არავინ დაწია, ამიტომ ოსტატი გადაცემას ამთავრებს.`)}
+  draw={(p, _, v) => {
+    const b = i2cBits(v.a, v.d), W = 27.5, x0 = 76, X = (i: number) => x0 + i * W, hi = [64, 168], lo = [112, 216]; p.text('SDA', 12, 88, { size: 15, bold: true, align: 'left', color: ink.text }); p.text('SCL', 12, 192, { size: 15, bold: true, align: 'left', color: ink.text });
+    b.forEach((q, i) => { const fill = q.by === 's' ? '#fdeccf' : q.name === 'მისამართი' ? '#e3edf8' : q.name === 'მონაცემი' ? '#e3f3ea' : '#f1f3f2'; p.rect(X(i), 46, W, 188, fill, '#ffffff', undefined, 1); mono(p, String(q.bit), X(i) + W / 2, 33, { size: 15, bold: true, align: 'center', color: q.by === 's' ? ink.orange : ink.text }); if (q.name === 'W' || q.name === 'ACK') p.text(q.name, X(i) + W / 2, 250, { size: 11.5, bold: true, color: q.by === 's' ? ink.orange : ink.text }); });
+    p.text('მისამართი', X(3.5), 250, { size: 13.5, bold: true, color: ink.minus }); if (v.a === 8) p.text('მონაცემი', X(13), 250, { size: 13.5, bold: true, color: ink.green });
+    const end = X(b.length), sda: P2[] = [[44, hi[0]], [58, hi[0]], [58, lo[0]]], scl: P2[] = [[44, hi[1]], [x0 - 8, hi[1]], [x0 - 8, lo[1]]];
+    b.forEach((q, i) => { const y = q.bit ? hi[0] : lo[0]; sda.push([X(i), sda[sda.length - 1][1]], [X(i), y]); scl.push([X(i) + 9, lo[1]], [X(i) + 9, hi[1]], [X(i) + 20, hi[1]], [X(i) + 20, lo[1]]); });
+    sda.push([end, sda[sda.length - 1][1]], [end, lo[0]], [end + 18, lo[0]], [end + 18, hi[0]], [end + 34, hi[0]]); scl.push([end + 9, lo[1]], [end + 9, hi[1]], [end + 34, hi[1]]); p.curve(sda, { color: ink.minus, w: 3 }); p.curve(scl, { color: ink.text, w: 2.6 });
+    b.forEach((q, i) => { if (q.by === 's') p.line(X(i), lo[0], X(i + 1), lo[0], { color: ink.orange, w: 5 }); });
+    p.text('დაწყება', 48, 276, { size: 13, bold: true, color: ink.plus }); p.line(58, 120, 58, 264, { color: ink.plus, w: 1.6, dash: [4, 4] }); p.text('დასასრული', end + 12, 276, { size: 13, bold: true, color: ink.plus }); p.line(end + 18, 120, end + 18, 264, { color: ink.plus, w: 1.6, dash: [4, 4] });
+  }} />;
+
+/* ---------- 31. რა რჩება მეხსიერებაში კვების გამორთვის შემდეგ ---------- */
+const KEEP = [
+  { ram: '0', ee: '255', on: true, t: 'პროგრამა ახლახან დაიწყო. ცვლადში 0 წერია, ახალი EEPROM-ის ბაიტში კი 255.' },
+  { ram: '7', ee: '255', on: true, t: 'x = 7; რიცხვი SRAM მეხსიერებაში, ცვლადში ჩაიწერა.' },
+  { ram: '7', ee: '7', on: true, t: 'EEPROM.write(0, x); ახლა იგივე რიცხვი EEPROM-შიც წერია.' },
+  { ram: '', ee: '7', on: false, t: 'კვება გამოირთო. SRAM-ის შიგთავსი დაიკარგა, EEPROM-ისა კი დარჩა.' },
+  { ram: '0', ee: '7', on: true, t: 'კვება ჩაირთო და პროგრამა თავიდან დაიწყო. ცვლადში ისევ საწყისი 0 წერია.' },
+  { ram: '7', ee: '7', on: true, t: 'x = EEPROM.read(0); რიცხვი ცვლადში დაბრუნდა.' },
+];
+export const KeepFig = () => <Figure h={228} label="რა რჩება მეხსიერებაში კვების გამორთვის შემდეგ" still knobs={[{ key: 's', label: 'ნაბიჯი', min: 1, max: 6, def: 1, step: 1 }]} note={(v) => KEEP[v.s - 1].t}
+  draw={(p, _, v) => {
+    const q = KEEP[v.s - 1], box = (x: number, name: string, sub: string, val: string, live: boolean, hue: string) => { p.rect(x, 52, 180, 160, live ? '#fff' : '#eceeed', live ? hue : ink.grey, 12, 2.6); p.text(name, x + 90, 76, { size: 17, bold: true, color: live ? hue : ink.grey }); p.text(sub, x + 90, 98, { size: 12.5 }); p.rect(x + 50, 118, 80, 58, live ? '#f4f8f6' : '#e2e5e4', live ? hue : ink.grey, 8, 2); mono(p, val || '–', x + 90, 148, { size: 28, bold: true, align: 'center', color: val ? ink.text : ink.grey }); };
+    p.ball(226, 22, 8, q.on ? '#2fae5c' : '#c9cfcc'); p.text(q.on ? 'კვება ჩართულია' : 'კვება გამორთულია', 244, 22, { size: 14.5, bold: true, align: 'left', color: q.on ? ink.green : ink.grey });
+    box(70, 'SRAM', 'ცვლადი x', q.ram, q.on, ink.minus); box(390, 'EEPROM', 'ბაიტი მისამართით 0', q.ee, true, ink.orange);
+    if (v.s === 3) { p.arrow(258, 146, 382, 146, { color: ink.orange, w: 4 }); p.text('write', 320, 128, { size: 14, bold: true, color: ink.orange }); } if (v.s === 6) { p.arrow(382, 146, 258, 146, { color: ink.minus, w: 4 }); p.text('read', 320, 128, { size: 14, bold: true, color: ink.minus }); }
+  }} />;

@@ -20,12 +20,12 @@ interface Props {
 /** საათები ადამიანისთვის გასაგებ ერთეულში. */
 const lasts = (h: number) => (h > 24 * 365 ? 'წელზე მეტი' : h >= 48 ? `${Math.round(h / 24)} დღე` : h >= 1 ? `${h.toFixed(1)} სთ` : `${Math.max(1, Math.round(h * 60))} წთ`);
 
-export function Control({ part, set }: { part: Part; set: (v: number) => void }) {
+export function Control({ part, set, named }: { /** წრედში რამდენიმე ასეთი კომპონენტია, ამიტომ სახელიც უნდა ეწეროს. */ named?: boolean; part: Part; set: (v: number) => void }) {
   const c = defOf(part.def).control;
   if (!c) return null;
   const v = part.control ?? c.default;
   if (c.kind === 'slider') return <label className="field range"><span>{c.label} <b>{c.text(v)}</b></span><input type="range" min={c.min} max={c.max} step={(c.max - c.min) / 200} value={v} onChange={(e) => set(+e.target.value)} /></label>;
-  if (c.kind === 'toggle') return <button className="wide" aria-pressed={!!v} onClick={() => set(v ? 0 : 1)}>{part.def === 'nano' ? c.label : part.ref}: {c.text(v)}</button>;
+  if (c.kind === 'toggle') return <button className="wide" aria-pressed={!!v} onClick={() => set(v ? 0 : 1)}>{part.def === 'nano' ? `${named ? `${part.ref}, ` : ''}${c.label}` : part.ref}: {c.text(v)}</button>;
   return <button className="wide" aria-pressed={!!v} onPointerDown={() => set(1)} onPointerUp={() => set(0)} onPointerLeave={() => v && set(0)} onKeyDown={(e) => { if (e.code === 'Space' && !e.repeat) set(1); }} onKeyUp={() => set(0)}>{part.ref}: დააჭირეთ და გეჭიროთ</button>;
 }
 

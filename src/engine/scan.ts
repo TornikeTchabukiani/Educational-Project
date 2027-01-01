@@ -34,9 +34,15 @@ export function words(list: Bits[], from: number, to: number): Word[] {
 export const written = (value: number, bits: number, base: LogicScan['base']) => (base === 10 ? String(value) : base === 2 ? value.toString(2).padStart(bits, '0') : value.toString(16).toUpperCase().padStart(Math.ceil(bits / 4), '0'));
 
 export const wired = (q: LogicScan): LogicLead[] => (q.black ? q.channels.filter((c) => c.red) : []);
+/** ბოლო ფრონტი, რომელსაც სიჩუმე უძღვის: ასე სერიალური გადაცემა ეკრანზე ყოველთვის თავიდან ჩანს და არა შუიდან. */
+export function opening(t: number[], y: number[], level: number, up: boolean, to: number, quiet: number): number | undefined {
+  let found: number | undefined;
+  for (let i = upper(t, to) - 1; i >= 1; i--) { const now = y[i] > level; if (now === y[i - 1] > level) continue; if (found !== undefined && found - t[i] >= quiet) return found; found = now === up ? t[i] : undefined; }
+  return found !== undefined && found - t[0] >= quiet ? found : undefined;
+}
 /** ეკრანის მარცხენა კიდე გაშვებულ ჩანაწერში: ბოლო ფრონტი ეკრანის ერთსა და იმავე ადგილას დგას. */
 export function follow(trace: Trace, q: LogicScan): { from: number; hit?: number } {
   const end = trace.t.at(-1) ?? 0, c = q.trigger < 0 ? undefined : wired(q).find((x) => x === q.channels[q.trigger]), y = c && trace.y.get(c.id);
-  const hit = y && edge(trace.t, y, q.level, q.edge === 'up', trace.t[0], end - (1 - BEFORE) * q.span, true);
+  const hit = y && (opening(trace.t, y, q.level, q.edge === 'up', end - (1 - BEFORE) * q.span, q.span / 4) ?? edge(trace.t, y, q.level, q.edge === 'up', trace.t[0], end - (1 - BEFORE) * q.span, true));
   return hit === undefined ? { from: Math.max(0, end - q.span) } : { from: hit - BEFORE * q.span, hit };
 }

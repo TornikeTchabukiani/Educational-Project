@@ -2,11 +2,11 @@ import { SEGMENTS, segmentCurrents } from '../model/segments';
 import type { Channel, Instrument, Meter, Part, Project, Reading } from '../model/types';
 import type { Connections } from '../model/connect';
 import { defOf } from '../model/library';
-import { nanoAt } from '../model/mcu';
+import { nanoAt, nanoIO } from '../model/mcu';
 import { fresh } from '../code/program';
 import { build, nodeName, planOf, readMeter, readPart, readPlan, readVoltage, type Plan } from './build';
 import { ideal, thermal } from '../model/real';
-import { Circuit } from './circuit';
+import { Circuit, type Placed } from './circuit';
 import { idle, Nano, readImage } from './mcu';
 
 export interface Failure { uuid: string; ref: string; label: string; value: number; max: number; unit: string; fix: string }
@@ -84,7 +84,8 @@ export class Simulation {
   /** ელემენტების დარჩენილი მუხტი, %, და ის მნიშვნელობა, რომლითაც წრედი ახლა ითვლება. */
   private charge = new Map<string, number>(); private used = new Map<string, number>();
 
-  constructor(private project: Project) { this.circuit = new Circuit(thermal((project.conditions ?? ideal).temp)); this.rebuild(); this.watch(); }
+  /** rom: დაფების EEPROM მეხსიერება წინა გაშვებიდან. */
+  constructor(private project: Project, private rom?: ReadonlyMap<string, Uint8Array>) { this.circuit = new Circuit(thermal((project.conditions ?? ideal).temp)); this.rebuild(); this.watch(); }
 
   /** მართვის ელემენტის, პარამეტრის ან ხელსაწყოს შეცვლა გაშვებულ წრედში. */
   update(project: Project) {
@@ -113,16 +114,29 @@ export class Simulation {
     // ომმეტრი მხოლოდ გამორთულ წრედში მუშაობს
     const instruments = this.project.instruments.filter((q) => q.kind !== 'meter' || q.mode !== 'R');
     const { els, con } = build(this.bounces.size ? { ...this.project, parts: this.project.parts.map((q) => { const b = this.bounces.get(q.uuid); return b ? { ...q, control: b.now } : q; }) } : this.project, { broken: this.broken, instruments, relays: this.relays, charge: this.drain ? this.charge : undefined });
-    this.con = con; this.used = new Map(this.charge); this.plans.clear(); this.circuit.tune(els, thermal((this.project.conditions ?? ideal).temp));
+    this.con = con; this.used = new Map(this.charge); this.plans.clear(); if (this.project.parts.some((q) => q.def === 'nano')) this.spare(els); this.circuit.tune(els, thermal((this.project.conditions ?? ideal).temp));
     for (const id of this.boards.keys()) if (!this.project.parts.some((q) => q.uuid === id)) this.boards.delete(id);
     for (const q of this.project.parts) if (q.def === 'nano') {
       const want = q.program ? (fresh(q.program) ? q.program.image! : '') : undefined; let b = this.boards.get(q.uuid);
-      if (!b) { this.boards.set(q.uuid, (b = want === undefined ? new Nano(q.uuid, this) : new Nano(q.uuid, this, want ? readImage(want) : idle()))); this.loaded.set(q.uuid, want); }
+      if (!b) { this.boards.set(q.uuid, (b = want === undefined ? new Nano(q.uuid, this) : new Nano(q.uuid, this, want ? readImage(want) : idle()))); this.loaded.set(q.uuid, want); const kept = this.rom?.get(q.uuid); if (kept) b.rom.set(kept); }
       b.bind(els); b.usb = q.control !== 0; b.noisy = !!this.project.conditions?.noise; if (this.loaded.get(q.uuid) !== want) { this.loaded.set(q.uuid, want); b.load(want ? readImage(want) : idle()); }
     }
     if (this.boards.size) this.wire();
     this.smooth = els.some((e) => e.k === 'C' || e.k === 'L');
   }
+  /** მიუერთებელი ფეხის კვანძი და დაფა: მისი ძაბვა წრედის გარეშეც ცნობილია. */
+  private free = new Map<string, [board: string, pin: string]>();
+  /** Nano-ს ფეხს, რომელსაც არაფერი უერთდება, წრედში გამოთვლა არ სჭირდება: ასე ორი დაფაც რეალურ დროში მუშაობს. */
+  private spare(els: Placed[]) {
+    this.free.clear(); const touched = new Set((JSON.stringify(this.project.instruments).match(/"([a-j]\d+|[BF][PN]\d+)"/g) ?? []).map((h) => this.con.netOfHole(h.slice(1, -1)).replace(/~.*/, ''))), drop = new Set<string>();
+    for (const q of this.project.parts) if (q.def === 'nano') nanoIO.forEach((id, k) => {
+      if (id === 'D13' || (id === 'RX' && q.control !== 0)) return; const net = this.con.nets.find((n) => n.pins.some((x) => x.part === q.ref && x.pin === id)); if (!net || net.pins.length > 1 || touched.has(net.name.replace(/~.*/, ''))) return;
+      for (let i = 0; i < 4; i++) drop.add(`${q.uuid}:${nanoAt.pin(k) + i}`); drop.add(`${q.uuid}^${id}`); this.free.set(nodeName(this.con.netOfPin(q.uuid, id)), [q.uuid, id]);
+    });
+    if (drop.size) els.splice(0, els.length, ...els.filter((e) => !drop.has(e.key)));
+  }
+  /** წრედის ყოველი კვანძის ძაბვა, მიუერთებელი ფეხებისაც. */
+  volts() { const v = this.circuit.volts(); for (const [node, [b, pin]] of this.free) v.set(node, this.boards.get(b)?.spare(pin) ?? 0); return v; }
   private loaded = new Map<string, string | undefined>();
   /** რომელ ფეხს რა უერთდება: ამაზეა დამოკიდებული, რამდენად წვრილად უნდა ითვლებოდეს სიგნალი. */
   private wire() {
@@ -162,7 +176,7 @@ export class Simulation {
   private sample(key: string, x: number) { let m = this.sums.get(key); if (!m) this.sums.set(key, (m = new Mean())); m.add(x, this.weight); }
   private get waves() { return this.project.parts.filter((q) => q.def === 'generator' || q.def === 'microphone').map((q) => q.params.frequency); }
 
-  holeVoltage(hole: string): number { return this.circuit.voltage(nodeName(this.con.netOfHole(hole))); }
+  holeVoltage(hole: string): number { const n = nodeName(this.con.netOfHole(hole)), f = this.free.get(n); return f ? this.boards.get(f[0])?.spare(f[1]) ?? 0 : this.circuit.voltage(n); }
 
   /** real: გასული რეალური წამები, speed: დროის მასშტაბი. */
   advance(real: number, speed: number) {
@@ -187,7 +201,7 @@ export class Simulation {
     if (t - this.circuit.time > 1e-9) this.move(t - this.circuit.time);
   }
   kick() { this.circuit.kick(); this.jolt = true; }
-  settle() { if (!this.stuck) this.move(1e-6); }
+  settle() { for (let n = 0; n < 4 && !this.stuck; n++) { for (const b of this.boards.values()) b.answered = false; this.move(1e-6); if (![...this.boards.values()].some((b) => b.answered)) return; } }
   /** წრედში კონდენსატორი ან კოჭაა. */
   private smooth = false;
   private move(h: number): boolean {
@@ -213,7 +227,7 @@ export class Simulation {
     this.weight = this.boards.size ? h : 1;
     let changed = this.bounces.size > 0 && this.bouncing();
     for (const part of this.project.parts) {
-      const broken = this.broken.has(part.uuid); let plan = this.plans.get(part.uuid); if (!plan) this.plans.set(part.uuid, (plan = planOf(this.con, part, broken))); const r = readPlan(this.circuit, plan);
+      const broken = this.broken.has(part.uuid); let plan = this.plans.get(part.uuid); if (!plan) this.plans.set(part.uuid, (plan = planOf(this.con, part, broken))); const r = readPlan(this.circuit, plan); if (part.def === 'nano') for (const [b, pin] of this.free.values()) if (b === part.uuid) r.v[pin] = this.boards.get(b)?.spare(pin) ?? 0;
       this.readings.set(part.uuid, r);
       if (part.def === 'supply') { if (-r.i['+'] > part.params.current * 0.99) this.limiting.add(part.uuid); else this.limiting.delete(part.uuid); }
       if (part.def === 'led') { let m = this.light.get(part.uuid); if (!m) this.light.set(part.uuid, (m = new Mean())); m.add(Math.max(0, r.i.A), this.weight); }
