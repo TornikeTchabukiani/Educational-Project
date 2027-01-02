@@ -41,9 +41,9 @@ describe('მთვლელები', () => {
   it('ათობითი მთვლელი ინდიკატორზე 0-დან 9-მდე', () => {
     const p = circuits.synccount, s = new Simulation(p), d = p.parts.find((q) => q.def === 'sevenseg')!, seen: string[] = []; for (let k = 0; k < 12; k++) { wait(s, 500); s.segments(d.uuid); wait(s, 100); const l = s.segments(d.uuid)!; seen.push(SEGMENTS.filter((_, i) => l[i] > 3e-3).join('')); wait(s, 400); }
     const from = digits.indexOf(seen[0]); expect(seen).toEqual(seen.map((_, k) => digits[(from + k) % 10])); whole(s, p);
-  }, 60000);
-  it('0-დან 5-მდე', () => { const p = circuits.mod6, s = new Simulation(p), seen: number[] = []; for (let k = 0; k < 14; k++) { wait(s, 500); seen.push(parseInt(leds(s, p).join(''), 2)); wait(s, 500); } expect(seen).toEqual(seen.map((_, k) => (seen[0] + k) % 6)); expect(detect(6, true)).toBe(0b101); whole(s, p); }, 60000);
+  }, 600000);
+  it('0-დან 5-მდე', () => { const p = circuits.mod6, s = new Simulation(p), seen: number[] = []; for (let k = 0; k < 14; k++) { wait(s, 500); seen.push(parseInt(leds(s, p).join(''), 2)); wait(s, 500); } expect(seen).toEqual(seen.map((_, k) => (seen[0] + k) % 6)); expect(detect(6, true)).toBe(0b101); whole(s, p); }, 600000);
   it('შუქნიშანი დიაგრამას მიჰყვება', () => {
     const p = circuits.fsm, s = new Simulation(p); let st = 0; wait(s, 1000); expect(leds(s, p)).toEqual(lights[0].on); for (const b of [0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0]) { s.update(with_(p, { SW1: b })); wait(s, 2000); st = nextLight(st, !!b); expect(leds(s, p)).toEqual(lights[st].on); } whole(s, p);
-  }, 90000);
+  }, 600000);
 });

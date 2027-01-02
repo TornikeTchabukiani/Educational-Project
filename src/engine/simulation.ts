@@ -1,5 +1,6 @@
 import { Ear } from './ear';
 import { Echo } from './echo';
+import { Steer } from './servo';
 import { Bus, Slave } from './i2c';
 import { Ssd1306 } from './oled';
 import { digitCurrents, DIGITS, SEGMENTS, segmentCurrents } from '../model/segments';
@@ -146,6 +147,8 @@ export class Simulation {
       g.cm = q.control ?? defOf('sonar').control!.default; if (g.cm > FAR && g.cm <= FAR + 1) g.cm = Infinity; g.temp = q.params.temp ?? 20; g.up = R(2); g.down = R(3); this.drive(g); for (const id of ['VCC', 'GND', 'TRIG']) g.node[id] = nodeName(con.netOfPin(q.uuid, id));
     }
     for (const q of this.project.parts) if (q.def === 'pump') { let m = this.motors.get(q.uuid); if (!m) this.motors.set(q.uuid, (m = { emf: 0, mean: new Mean() })); m.el = els.find((e) => e.key === `${q.uuid}:1`) as Placed & { k: 'V' } | undefined; if (m.el) m.el.v = m.emf; }
+    for (const id of this.servos.keys()) if (!this.project.parts.some((q) => q.uuid === id && q.def === 'servo')) this.servos.delete(id);
+    for (const q of this.project.parts) if (q.def === 'servo') { let m = this.servos.get(q.uuid); if (!m) this.servos.set(q.uuid, (m = { arm: new Steer() })); m.el = els.find((e) => e.key === `${q.uuid}:1`) as Placed & { k: 'R' } | undefined; }
     if (this.boards.size) this.wire();
     this.smooth = els.some((e) => e.k === 'C' || e.k === 'L');
   }
@@ -166,6 +169,9 @@ export class Simulation {
   private gadgets = new Map<string, Gadget>(); private motors = new Map<string, { emf: number; el?: Placed & { k: 'V' }; mean: Mean }>();
   /** ტუმბოს ბრუნვა: 1 შეესაბამება 5 V-ს. */
   spin(uuid: string) { const m = this.motors.get(uuid); if (!m?.mean.count) return undefined; const x = m.mean.mean / 5; m.mean = new Mean(); return x; }
+  private servos = new Map<string, { arm: Steer; el?: Placed & { k: 'R' } }>();
+  /** სერვოძრავის ღერძი: კუთხე, სიჩქარე და დენი. */
+  servo(uuid: string) { return this.servos.get(uuid)?.arm; }
   private sonars = new Map<string, Sonar>();
   private drive(g: Sonar) { if (g.up) g.up.r = g.echo.out ? DRIVE : OPEN; if (g.down) g.down.r = g.echo.out ? OPEN : DRIVE; }
   /** სენსორი TRIG ფეხს და კვებას უყურებს. */
@@ -271,7 +277,7 @@ export class Simulation {
 
   tick(h: number) {
     if (this.boards.size) { this.lead(h); return; }
-    if (this.sonars.size) { const end = this.circuit.time + h; while (this.circuit.time < end - 1e-9 && !this.stuck) { this.ring(); this.jolt = false; if (!this.move(Math.max(1e-6, Math.min(5e-5, end - this.circuit.time, this.due - this.circuit.time)))) return; } return; }
+    if (this.sonars.size || (this.servos.size && this.waves.length)) { const end = this.circuit.time + h; while (this.circuit.time < end - 1e-9 && !this.stuck) { this.ring(); this.jolt = false; if (!this.move(Math.max(1e-6, Math.min(5e-5, end - this.circuit.time, this.due - this.circuit.time)))) return; } return; }
     // გადართვის შემდეგ კოჭის ძაბვა მიკროწამებში იცვლება, ამიტომ ნაბიჯი 1 µs-დან იზრდება
     if (this.jolt) { this.jolt = false; let done = 0; for (let k = 1e-6; done + k < h * 0.5; k *= 2) { if (!this.circuit.step(k)) { this.stuck = true; return; } done += k; this.record(); } h -= done; }
     if (!this.circuit.step(h)) { this.stuck = true; return; }
@@ -290,6 +296,10 @@ export class Simulation {
       if (part.def === 'speaker') { let e = this.ears.get(part.uuid); if (!e) this.ears.set(part.uuid, (e = new Ear())); e.add(broken ? 0 : r.i['1'] ?? 0, h); }
       if (part.def === 'sevenseg') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = SEGMENTS.map(() => new Mean()))); segmentCurrents(r, !!part.params.type).forEach((i, k) => l[k].add(broken ? 0 : i, this.weight)); }
       if (part.def === 'digit4') { let l = this.faces.get(part.uuid); if (!l) this.faces.set(part.uuid, (l = DIGITS.flatMap(() => SEGMENTS.map(() => new Mean())))); digitCurrents(r, !!part.params.type, ledColors[part.params.color].n * 0.02585).forEach((i, k) => l[k].add(broken ? 0 : i, this.weight)); }
+      if (part.def === 'servo') {
+        // ძრავის დენი წრედში ცვლადი წინაღობაა; მცირე ცვლილების გამო წრედი თავიდან არ ითვლება
+        const m = this.servos.get(part.uuid), v = r.v.VCC - r.v.GND; if (m) { m.arm.run(r.v.SIG - r.v.GND > 1.5, this.circuit.time, h, broken ? 0 : v, part.params.load); if (m.el) { const x = broken || m.arm.current < 1e-3 ? 1e6 : Math.min(1e6, Math.max(3, v / m.arm.current)); if (Math.abs(x / m.el.r - 1) > 0.04) { m.el.r = x; this.circuit.kick(); } } }
+      }
       if (part.def === 'pump') {
         // ბრუნვა საპირისპირო ემძ-ს ქმნის: დაძვრისას ის ნულია და დენი სამჯერ მეტია
         const e = this.motors.get(part.uuid), v = Math.abs(r.v['+'] - r.v['-']), w = broken ? 0 : v > 0.7 ? 0.74 * (r.v['+'] - r.v['-']) : 0; if (e) { e.emf += (w - e.emf) * (1 - Math.exp(-h / 0.06)); if (e.el) e.el.v = e.emf; e.mean.add(Math.max(0, e.emf) / 0.74, this.weight); }

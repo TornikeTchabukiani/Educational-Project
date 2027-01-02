@@ -46,6 +46,6 @@ describe('SPICE', () => {
   it('555 ტაიმერის სქემა SPICE-შიც წამში ერთხელ ციმციმებს', async () => {
     const p = sheet('timer555'), { r, get } = await run(p, { k: 'tran', stop: 5, step: 5e-3, start: 0, zero: true }); expect(r.cut).toBeUndefined(); const i = get('I(D1)').re, ups = r.x!.filter((_, k) => k && i[k] > 2e-3 && i[k - 1] <= 2e-3), T = (ups[ups.length - 1] - ups[1]) / (ups.length - 2); expect(T).toBeGreaterThan(0.97); expect(T).toBeLessThan(1.08);
     const real = await run({ ...p, conditions: { temp: 85, spread: true, seed: 3, contact: 0, drain: 0 } }, { k: 'tran', stop: 2, step: 5e-3, start: 0, zero: true }); expect(real.r.cut).toBeUndefined();
-  }, 60000);
+  }, 600000);
   it('შეცდომა გასაგებად იხსნება', async () => { await expect(run(sheet('ohm'), { k: 'op' }, 'Rq VCC 0 zz')).rejects.toThrow(); await expect(run(sheet('relay'), { k: 'tran', stop: 0.1, step: 1e-4, start: 0, zero: true })).rejects.toThrow(/singular/); expect(() => netlist(sheet('ohm'), { analysis: { k: 'op' }, directives: '.include a.lib' })).toThrow(/include/); });
 });

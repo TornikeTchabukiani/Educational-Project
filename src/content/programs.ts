@@ -3736,6 +3736,87 @@ int main(void) {
   }
 }
 ` },
+  servothree: { title: 'სამი კუთხე', view: 'none', code: `#include <Servo.h>
+
+Servo mxari;
+
+void setup() {
+  mxari.attach(9);        // ნარინჯისფერი სადენი D9 ფეხზეა
+}
+
+void loop() {
+  mxari.write(0);
+  delay(1000);
+  mxari.write(90);
+  delay(1000);
+  mxari.write(180);
+  delay(1000);
+}
+` },
+  servoknob: { title: 'სახელური კუთხეს მართავს', code: `#include <Servo.h>
+
+const int SAXELURI = A0;
+Servo mxari;
+
+void setup() {
+  Serial.begin(9600);
+  mxari.attach(9);
+}
+
+void loop() {
+  int x = analogRead(SAXELURI);
+  int kutxe = map(x, 0, 1023, 0, 180);
+  mxari.write(kutxe);
+  Serial.println(kutxe);
+  delay(20);              // ახალი იმპულსი ყოველ 20 მწმ-ში იგზავნება
+}
+` },
+  servosoft: { title: 'მდორე მოძრაობა', code: `#include <Servo.h>
+
+const unsigned long NABIJI = 15;   // ერთი გრადუსი 15 მილიწამში
+Servo mxari;
+int axla = 90, mizani = 90;
+unsigned long bolo = 0;
+
+void midi() {                      // მიზნისკენ ერთი გრადუსით
+  if (axla == mizani || millis() - bolo < NABIJI) return;
+  bolo = millis();
+  axla += mizani > axla ? 1 : -1;
+  mxari.write(axla);
+}
+
+void setup() {
+  Serial.begin(9600);
+  mxari.attach(9);
+  mxari.write(axla);
+}
+
+void loop() {
+  midi();
+  if (axla == mizani) {
+    mizani = mizani == 150 ? 30 : 150;
+    Serial.print("ახალი მიზანი: ");
+    Serial.println(mizani);
+  }
+}
+` },
+  servoc: { title: 'იმპულსი ტაიმერიდან, სუფთა C', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+int main(void) {
+  DDRB |= (1 << PB1);                                   // D9 გამოსავალია
+  TCCR1A = (1 << COM1A1) | (1 << WGM11);
+  TCCR1B = (1 << WGM13) | (1 << WGM12) | (1 << CS11);   // ნაბიჯი 0,5 მკწმ
+  ICR1 = 39999;                                         // პერიოდი 20 მწმ
+
+  while (1) {
+    OCR1A = 2000;                                       // 1 მწმ
+    _delay_ms(1000);
+    OCR1A = 4000;                                       // 2 მწმ
+    _delay_ms(1000);
+  }
+}
+` },
   floatread: { title: 'ავზში წყალია?', view: 'none', code: `const int TIVTIVA = 2, LED = 3;
 
 void setup() {

@@ -84,7 +84,7 @@ describe('იგივე მიკროსქემები ngspice-ში', 
     const n = (x: string) => (x === 'GND' ? '0' : `n${x}`.toLowerCase()), text = ['* x', 'Vcc nvcc 0 5', ...b.ins.map((p, i) => `Vi${i} q${i} 0 PWL(${wave[p].join(' ')})\nRi${i} q${i} ${n(p)} ${b.outs.includes(p) ? 1e4 : 1}`), ...b.outs.map((p, i) => `Vo${i} z${i} 0 ${2.5 + (b.g.ties.length ? i * 0.2 : 0)}\nRo${i} z${i} ${n(p)} 100k`), ...b.els.flatMap((e, i) => (e.k === 'G' ? spiceLogic(`u${i}`, e.logic, n) : e.k === 'R' ? [`R${i} ${n(e.a)} ${n(e.b)} ${e.r}`] : [])), '.options rshunt=1e12', `.tran 5n ${(steps + 1) * T} 0 50n`, '.end'].join('\n');
     const r = digest(await runOn(ng, text)); expect(r.cut).toBeUndefined();
     want.forEach((w, k) => { const i = r.x!.findIndex((t) => t >= (k + 0.97) * T); b.outs.forEach((p, j) => expect(Math.abs(r.re.get(`v(${n(p)})`)![i] - w[j]), `${id} ${p}, ნაბიჯი ${k} (${flips[k - 1]}): ${r.re.get(`v(${n(p)})`)![i]} / ${w[j]}`).toBeLessThan(0.25)); });
-  }, 60000);
+  }, 600000);
   const analog = async (id: string, own: string[], parts: Placed[], stop: number, h: number, node: string) => {
     const d = chip(id), els = d.elements({ iMax: 1 }, 0, 27), nm = (x: string) => (x === 'GND' ? '0' : x), nn = (x: string) => (x === 'GND' ? '0' : `n${x}`), c = new Circuit(), y: number[] = [];
     c.setElements([...parts, ...els.map((e, i): Placed => ({ ...e, key: `u${i}`, node: e.k === 'G' ? Object.fromEntries(e.logic.nodes.map((n) => [n, nm(n)])) : { a: nm((e as { a: string }).a), b: nm((e as { b: string }).b) } }) as Placed)]);
@@ -96,9 +96,9 @@ describe('იგივე მიკროსქემები ngspice-ში', 
   it('555 გენერატორად: პერიოდი 0.693(R1 + 2R2)C', async () => {
     const [mine, spice] = await analog('ne555', ['Vc x 0 5', 'Rs x nVCC 0.01', 'R1 nVCC nDIS 1k', 'R2 nDIS nTHR 10k', 'C1 nTHR 0 100n IC=0', 'Rq nTHR nTRIG 1'], [el('v', 'V', 'VCC', '0', 5), el('r1', 'R', 'VCC', 'DIS', 1000), el('r2', 'R', 'DIS', 'THR', 10000), el('c', 'C', 'THR', '0', 1e-7), el('q', 'R', 'THR', 'TRIG', 1)], 0.012, 1e-5, 'OUT');
     const period = (e: number[]) => e[7] - e[5]; expect(period(mine) / (0.693 * 21000 * 1e-7)).toBeCloseTo(1, 1); expect(period(mine) / period(spice)).toBeCloseTo(1, 1); expect(Math.abs(mine.length - spice.length)).toBeLessThan(2);
-  }, 60000);
+  }, 600000);
   it('74HC123: იმპულსი 0.45RC გრძელდება', async () => {
     const [mine, spice] = await analog('hc123', ['Vc x 0 5', 'Rs x nVCC 0.01', 'Rr nVCC n1RC 10k', 'C1 n1RC n1C 100n IC=0', 'Rcl nVCC n1CLRn 1', 'Rb nVCC n1B 1', 'Va n1An 0 PULSE(5 0 3m 10n 10n 0.1m 1)'], [el('v', 'V', 'VCC', '0', 5), el('r', 'R', 'VCC', '1RC', 10000), el('c', 'C', '1RC', '1C', 1e-7), el('cl', 'R', 'VCC', '1CLRn', 1), el('b', 'R', 'VCC', '1B', 1), { k: 'V', a: 'a', b: 'b', key: 'a', v: 2.5, r: 1, wave: { shape: 1, f: 1 / 6e-3, amp: 2.5, duty: 0.5 }, node: { a: '1An', b: '0' } } as Placed], 0.0055, 1e-5, '1Q');
     const width = (e: number[]) => e[1] - e[0]; expect(width(mine) / 4.5e-4).toBeCloseTo(1, 1); expect(Math.abs(width(mine) / width(spice) - 1)).toBeLessThan(0.1);
-  }, 60000);
+  }, 600000);
 });

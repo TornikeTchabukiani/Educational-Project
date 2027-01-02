@@ -426,6 +426,21 @@ const defs: ComponentDef[] = [
     valueText: () => 'HC-SR04', elements: () => [{ k: 'R', a: 'VCC', b: 'GND', r: 2500 }, { k: 'R', a: 'VCC', b: 'TRIG', r: 1e4 }, { k: 'R', a: 'VCC', b: 'ECHO', r: 1e9 }, { k: 'R', a: 'ECHO', b: 'GND', r: 200 }],
   },
   {
+    id: 'servo', article: 'servo', name: 'სერვოძრავა SG90', refPrefix: 'M', group: 'მოდულები', named: true, remote: true,
+    description: {
+      child: 'სერვოძრავა ღერძს ზუსტად იმ კუთხეზე აბრუნებს, რომელსაც პროგრამა მიუთითებს.',
+      hobby: 'კორპუსში ძრავა, კბილანები და კუთხის გამზომია. კუთხეს ნარინჯისფერ სადენზე მიწოდებული იმპულსის ხანგრძლივობა განსაზღვრავს: 0,54 მწმ 0°-ია, 2,4 მწმ კი 180°. კვება ცალკე წყაროდან სჭირდება.',
+      pro: 'SG90: 4,8 V-ზე 1,8 კგ·სმ მომენტი, 0,1 წმ / 60°, გაჭედილი ძრავის დენი დაახლოებით 0,65 A. იმპულსი ყოველ 20 ms-ში მეორდება.',
+    },
+    params: [P('load', 'დატვირთვის მომენტი', 'კგ·სმ', 0.1, 0, 3, 'hobby')],
+    pins: [['VCC', '2', 2, 'კვება 5 V, წითელი'], ['SIG', '3', 0, 'მართვის იმპულსი, ნარინჯისფერი'], ['GND', '1', -2, 'მიწა, ყავისფერი']].map(([id, number, y, label]): PinDef => ({ id: id as string, number: number as string, label: label as string, x: -6 * G, y: (y as number) * G, dir: 0, length: G })),
+    graphics: [{ t: 'rect', a: [-5 * G, 3.2 * G], b: [4 * G, -3.2 * G] }, { t: 'circle', c: [2.8, 0], r: 3.4 }, { t: 'poly', pts: [[2.8, 0], [7.6, 4.8]] }, { t: 'circle', c: [2.8, 0], r: 0.7 }],
+    footprint: 'Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical', trust: 'typical', source: 'SG90 სერვოძრავის აღწერა',
+    place: { kind: 'rigid', pins: { GND: [[0, 0]], VCC: [[G, 0]], SIG: [[2 * G, 0]] } },
+    limits: [{ label: 'კვების ძაბვა', unit: 'V', value: (r) => { const v = volt(r, 'VCC', 'GND'); return v < 0 ? -8 * v : v; }, max: () => 6, breakAt: 1.3, tau: 0.5, fix: 'წითელ სადენს 5 V მიაწოდეთ, ყავისფერი კი მინუსს შეუერთეთ.' }],
+    valueText: () => 'SG90', elements: () => [{ k: 'R', a: 'VCC', b: 'GND', r: 800 }, { k: 'R', a: 'VCC', b: 'GND', r: 1e6 }, { k: 'R', a: 'SIG', b: 'GND', r: 1e5 }],
+  },
+  {
     id: 'pump', article: 'pumpdrive', name: 'წყლის ტუმბო', refPrefix: 'M', group: 'მოდულები', remote: true,
     description: {
       child: 'ტუმბო წყალში დევს და წყალს მილში აწვება.',

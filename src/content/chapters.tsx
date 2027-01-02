@@ -26,6 +26,7 @@ import { classlib, debugging, memory } from './McuTools';
 import { adcnoise, melody, pcint, pulsein } from './McuMeasure';
 import { control, selfpower, sleep, spi } from './McuAuto';
 import { multiplex } from './McuDisplay';
+import { servo } from './McuServo';
 import { floatswitch, oled, pumpdrive, soilsense, sonar } from './McuModule';
 import { drive, lightsense, tempmeter } from './McuSense';
 import { interrupt, shiftout, timerint } from './McuEvent';
@@ -61,11 +62,11 @@ export const chapters: Stage[] = [
   { title: 'ციფრული ელექტრონიკა: ლოგიკა', pages: [...logic, ...combo].map(page) },
   { title: 'ციფრული ელექტრონიკა: მეხსიერება, თვლა და დრო', pages: digital.map(page) },
   { title: 'ხელსაწყოები და სიმულაცია', pages: devices.map(page) },
-  { title: 'მიკროკონტროლერები', pages: [mcu, sketch, variables, conditions, loops, commands, digout, analogin, millis, buttonin, pwmout, array, func, guess, crosswalk, textstr, records, classlib, debugging, lightsense, tempmeter, adcnoise, melody, drive, bitops, avr, memory, shiftout, multiplex, interrupt, pcint, timerint, pulsein, uart, i2c, spi, eeprom, selfpower, sleep, control, soilsense, floatswitch, pumpdrive, oled, sonar].map(page) },
+  { title: 'მიკროკონტროლერები', pages: [mcu, sketch, variables, conditions, loops, commands, digout, analogin, millis, buttonin, pwmout, array, func, guess, crosswalk, textstr, records, classlib, debugging, lightsense, tempmeter, adcnoise, melody, drive, bitops, avr, memory, shiftout, multiplex, interrupt, pcint, timerint, pulsein, uart, i2c, spi, eeprom, selfpower, sleep, control, soilsense, floatswitch, pumpdrive, oled, sonar, servo].map(page) },
 ];
 /** რომელ სტატიაში ჩნდება კომპონენტი პირველად. */
 export const introduced: Record<string, string> = {
   supply: 'voltage', resistor: 'current', potentiometer: 'rheostat', 'capacitor-pol': 'capacitor', capacitor: 'capacitor', button: 'capacitor', switch: 'rc', inductor: 'coil', relay: 'relay', generator: 'ac', 'cell-aa': 'battery', nmos: 'mosfet',
   lamp: 'lamp', photoresistor: 'photo', thermistor: 'thermistor', speaker: 'speaker', microphone: 'microphone', photodiode: 'photodiode', diode: 'diode', led: 'led', npn: 'transistor', zener: 'zener', njfet: 'jfet', comparator: 'comparator', opamp: 'opamp',
-  nano: 'mcu', hc00: 'gates', hc10: 'karnaugh', hc05: 'buffers', hc125: 'buffers', hc74: 'flipflop', hc164: 'registers', hc4017: 'registers', hc393: 'counters', hc160: 'synccount', hc163: 'synccount', hc02: 'fsm', hc14: 'multivibrator', hc175: 'processor', hc139: 'decoders', sevenseg: 'decoders', digit4: 'multiplex', soil: 'soilsense', float: 'floatswitch', pump: 'pumpdrive', oled: 'oled', sonar: 'sonar', hc4511: 'decoders', hc151: 'multiplexer', hc283: 'adders', hc86: 'adders', hc08: 'adders', ne555: 'timer555',
+  nano: 'mcu', hc00: 'gates', hc10: 'karnaugh', hc05: 'buffers', hc125: 'buffers', hc74: 'flipflop', hc164: 'registers', hc4017: 'registers', hc393: 'counters', hc160: 'synccount', hc163: 'synccount', hc02: 'fsm', hc14: 'multivibrator', hc175: 'processor', hc139: 'decoders', sevenseg: 'decoders', digit4: 'multiplex', soil: 'soilsense', float: 'floatswitch', pump: 'pumpdrive', oled: 'oled', sonar: 'sonar', servo: 'servo', hc4511: 'decoders', hc151: 'multiplexer', hc283: 'adders', hc86: 'adders', hc08: 'adders', ne555: 'timer555',
 };

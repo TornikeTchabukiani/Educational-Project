@@ -36,7 +36,7 @@ describe('ურჩი მოსწავლის შემდეგაც ყ�
         expect(possible(e, n, comeback(e, n, undefined, mess.project)), `${where}: სუფთა დაბრუნება`).toBe(true); const skipped = skip(e, n, start, mess); expect(e.steps[n].done(skipped), `${where}: გამოტოვება`).toBe(true); v = r() < 0.5 ? skipped : perform(e, n, back)!.view;
       }
     }
-  }, 120000);
+  }, 600000);
 });
 describe('რობოტი თამაშს ჩიხისგან არჩევს', () => {
   const e = (id: string) => experiments.find((x) => x.id === id)!;

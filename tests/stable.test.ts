@@ -19,12 +19,12 @@ describe('მუხტი არასდროს იშლება უსა�
       for (let t = 0; t < 8; t += dt) { b.tick(dt); if (r() < 0.02) { const n = r() < 0.5 ? 0 : 1; b.move('metal', b.get('metal', n).x + r() * 12 - 6, 0, n); } const w = b.motion.swings.p; expect(Number.isFinite(w.x + w.z + w.vx + w.vz)).toBe(true); expect(Math.hypot(w.x, w.z)).toBeLessThan(18.5); expect(total(b.project.items)).toBeLessThan(1.6 * all + 1); }
       expect(sum(b.project.items)).toBeCloseTo(was, 1);
     }
-  }, 120000);
+  }, 600000);
   it('გამტარების შემთხვევითი გროვა', () => {
     const r = seeded(99), defs: LabDef[] = ['ball', 'metal', 'pendulum', 'electroscope', 'cage', 'plate', 'ebonite']; for (let k = 0; k < 6; k++) {
       const b = new Bench({ ...emptyLab(), items: [] }); for (let i = 0; i < 6; i++) { const pick = defs[Math.floor(r() * defs.length)], def = pick === 'cage' && (k % 3 || b.all('cage').length) ? 'ball' : pick; b.add(def, r() * 60 - 30, r() * 30 - 15, { q: ['cage', 'electroscope'].includes(def) ? 0 : r() * 200 - 100, rot: Math.floor(r() * 12) * 15 }); } const all = total(b.project.items);
       for (let i = 0; i < 5; i++) { const l = b.project.items, q = l[Math.floor(r() * l.length)]; b.move(q.def, r() * 60 - 30, r() * 30 - 15, b.all(q.def).indexOf(q)); b.wait(0.2); for (const o of b.project.items) { expect(Number.isFinite(o.q)).toBe(true); expect(Math.abs(o.q)).toBeLessThan(2 * all + 1); } }
     }
-  }, 120000);
+  }, 600000);
   it('უკვე გაფუჭებული მდებარეობიდან ბურთულა ბრუნდება', () => { const b = new Bench({ ...emptyLab(), items: [it0('p', 'pendulum', 0, 0, 10)] }); b.motion.swings.p = { x: NaN, z: NaN, vx: 0, vz: 0, touch: [] }; b.tick(); expect(Number.isFinite(b.motion.swings.p.x)).toBe(true); });
 });

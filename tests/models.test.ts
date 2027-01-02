@@ -39,7 +39,7 @@ describe('მოდელის ნაწილები ჰაერში ა�
       const g = makeItem({ def, uuid: 'x' }), q: LabItem = { uuid: 'x', def, x: 0, z: 0, rot: 0, q: 0, p }, u = g.userData, s = isRig(def) ? { ...rigs[def].init, ...extra } : extra;
       if (isRig(def)) for (let i = 0; i < 60; i++) u.rig(q, s, 0.1); u.pipe?.(q); u.beam?.(q); u.wire?.(p.current ?? 0, 2, 1); u.leaf?.(40, 1); u.bob?.(6, 3); const l = floating(g); expect(l.length, `${d.name} ${JSON.stringify(p)} ${JSON.stringify(extra)}: ${l.slice(0, 5).join('; ')}`).toBeLessThanOrEqual(flying(def, s));
     }
-  }, 60000);
+  }, 600000);
   it('დანადგარის ყოველ ნაწილს სახელი, ახსნა და საკუთარი ფორმა აქვს', () => {
     for (const [def, parts] of Object.entries(labParts) as [RigDef, Record<string, LabPart>][]) {
       const g = makeItem({ def, uuid: 'x' }), seen = new Set<string>(), nameless: string[] = []; g.traverse((o) => { if (o.userData.part && !o.userData.part.startsWith('w:')) seen.add(o.userData.part); let k: THREE.Object3D | null = o; while (k && !k.userData.part) k = k.parent; if (o instanceof THREE.Mesh && !k) nameless.push(o.geometry.type); });

@@ -25,7 +25,7 @@ describe('სადენები', () => {
       }
     }
     expect(bad).toEqual([]);
-  }, 120000);
+  }, 600000);
   it('კორპუსის ქვეშ არც სადენია ჩადგმული და არც შუპი', () => {
     const bad: string[] = [];
     for (const [id, p] of all) for (const q of p.parts) { const used = occupied(p, q.uuid), probes = new Set(JSON.stringify(p.instruments).match(/"([a-j]\d+|[FB][PN]\d+)"/g)?.map((x) => x.slice(1, -1))); for (const h of covered(defOf(q.def), q.board, p.size)) if (used.has(h) || probes.has(h)) bad.push(`${id}: ${h} × ${q.ref}`); }

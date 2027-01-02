@@ -2,7 +2,7 @@ import { DIGITS, SEGMENTS, segmentShapes } from '../model/segments';
 import * as THREE from 'three';
 import { waveAt } from '../engine/circuit';
 import { holeOf, HOME, LEFT, remoteSpot, rightOf } from '../model/board';
-import { beaker, clip, float, line, oled, plugs, flowerpot, print, pump, soil, sonar, tubes } from './modules';
+import { beaker, clip, float, line, mesh as solid, oled, plugs, flowerpot, plate as sheet, print, pump, servo, soil, sonar, tubes } from './modules';
 import { eng, FAR, isSource, ledColors, defOf } from '../model/library';
 import { nano } from './mcu';
 import { socket } from './media';
@@ -446,6 +446,17 @@ function ranging(p: Part, size?: BoardSize) {
   const out = ends.map(([a, b, c], i): [number, number, number] => [a + (i - 1.5) * 0.8 - 3, b - 12, c + 32 - i * 0.6]); g.add(tubes(ends.map(([a, b, c], i) => [[a, b, c], [a, b + 5, c + 0.6], [a - 1 + (i - 1.5) * 0.4, b + 7 + (3 - i) * 0.9, c + 12], [out[i][0], b - 1, c + 26], out[i]]), colors));
   if (on.length === pins.length) g.add(plugs(on, out, colors, (a, b) => [[a.x + (b[0] - a.x) * 0.1, a.y + 22, a.z - 8], [a.x + (b[0] - a.x) * 0.5, 24, (a.z + b[2]) / 2 - 3], [b[0], Math.max(22, b[1] - 14), b[2] + 7], [b[0], b[1] - 3, b[2] + 1]])); return g;
 }
+/** სერვოძრავა ხის სადგამზე: ღერძის ირგვლივ გრადუსების სკალაა. */
+function steering(p: Part, size?: BoardSize) {
+  const g = new THREE.Group(), body = new THREE.Group(), [x, z] = Object.values(p.board).flat().length || p.at ? remoteSpot(p, size) : [0, 0], colors = ['#7a4a2a', RED, '#ee8a1d'], pins = ['GND', 'VCC', 'SIG'], wood = mat('#c9a06c', 0.7), TOP = 25.4; body.position.set(x, 0, z); g.add(body);
+  const s = servo(); s.position.set(0, 4, 2); body.add(solid(box(74, 4, 34), wood, 0, 2, 0), s); for (const q of [-1, 1]) body.add(solid(box(4, TOP - 4, 26), wood, q * 31, 4 + (TOP - 4) / 2, -1));
+  const R = 37, half = new THREE.Shape(); half.moveTo(R, -9); half.lineTo(R, 0); half.absarc(0, 0, R, 0, Math.PI); half.lineTo(-R, -9); half.closePath(); const hole = new THREE.Path(); hole.moveTo(7, -7); hole.lineTo(7, 7); hole.lineTo(-19, 7); hole.lineTo(-19, -7); hole.closePath(); half.holes.push(hole); body.add(solid(sheet(half, 1.6), mat('#f4f5f2', 0.5), 0, TOP, 2));
+  const face = print(78, 78, 16, (c, X, Z) => { c.strokeStyle = c.fillStyle = '#1e2b27'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let d = 0; d <= 180; d += 5) { const a = (d * Math.PI) / 180, big = d % 45 === 0, l = big ? 6 : d % 15 ? 2.6 : 4.2; c.lineWidth = big ? 9 : 5; c.beginPath(); c.moveTo(X(Math.cos(a) * 35.6), Z(-Math.sin(a) * 35.6)); c.lineTo(X(Math.cos(a) * (35.6 - l)), Z(-Math.sin(a) * (35.6 - l))); c.stroke(); } c.font = '700 74px Arial'; for (const d of [0, 45, 90, 135, 180]) { const a = (d * Math.PI) / 180, r = 25.4; c.fillText(`${d}`, X(Math.cos(a) * r), Z(-Math.sin(a) * r + (d % 180 ? 0 : 4.4))); } }); face.position.set(0, TOP + 1.63, 2); body.add(face);
+  const arm = s.userData.arm as THREE.Group, tip = solid(box(11, 0.9, 1.5), mat('#d4322a', 0.4), 26, 0.8, 0); arm.add(tip); g.userData.glow = (k: number) => { if (k > 0) s.userData.turn(k * 180); };
+  body.traverse((o) => { o.userData.body = true; }); const from = pins.map((_, i): [number, number, number] => [x - 18.6, 7.4, z + 2 + (i - 1) * 1.45]), ends = pins.map((_, i): [number, number, number] => [x - 23 + (i - 1) * 1.5, 12, z + 28 - i * 0.3]);
+  g.add(tubes(from.map(([a, b, c], i) => [[a, b, c], [a - 3 - i * 0.2, b, c + 0.6], [a - 5 + (i - 1) * 1.2, b + 0.6, c + 9], [ends[i][0], 9, z + 19], ends[i]]), colors)); const on = pins.flatMap((k) => (p.board[k]?.length ? [at(p.board[k][0])] : []));
+  if (on.length === pins.length) g.add(plugs(on, ends, colors, (a, b) => [[a.x + (b[0] - a.x) * 0.1, a.y + 20, a.z - 7], [a.x + (b[0] - a.x) * 0.55, 19, (a.z + b[2]) / 2 - 2], [b[0], 15, b[2] + 6]])); return g;
+}
 /** OLED მოდული ფეხებით დაფაში: პლატა ხვრელების ზემოთ ბრტყლად დგას. */
 function screen(p: Part) {
   const g = new THREE.Group(), m = oled(p.params.color), a = at(p.board.GND[0]), b = at(p.board.SDA[0]), along = b.clone().sub(a).normalize(); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, Y.clone(), along.clone().cross(Y))); m.position.copy(up(a.clone().lerp(b, 0.5), 2.7)); g.add(m); g.userData.screen = m.userData.screen; return g;
@@ -508,6 +519,7 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true, size?: Bo
       case 'digit4': return digit4(p);
       case 'soil': case 'float': case 'pump': return remote(p, size);
       case 'sonar': return ranging(p, size);
+      case 'servo': return steering(p, size);
       case 'oled': return screen(p);
       case 'diode': return diode(h('A'), h('K'));
       case 'zener': return diode(h('A'), h('K'), '#c9b9a0');
