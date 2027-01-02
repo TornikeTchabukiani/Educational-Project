@@ -37,5 +37,5 @@ describe('სარწყავი სისტემა', () => {
     expect((await run(0, 0.3)).lit).toBeGreaterThan(300); expect(+(await run(1, 0.5, { soil: gauge(0.5) })).text[0]).toBeGreaterThan(47); expect(+(await run(1, 0.5, { soil: gauge(0.5) })).text[0]).toBeLessThan(53);
     expect((await run(2, 0.3, { float: 0.8 })).lit).not.toBe((await run(2, 0.3, { float: 0.1 })).lit); const on = await run(3, 0.6); expect(Math.abs(on.s.readings.get(id('M1'))!.i['+'])).toBeGreaterThan(0.12); const off = await run(3, 1.8); expect(Math.abs(off.s.readings.get(id('M1'))!.i['+'])).toBeLessThan(1e-3);
   }, 120000);
-  it('პროექტების სია: სახელები არ მეორდება და მზა პროექტს მისამართი აქვს', () => { const all = groups.flatMap((g) => g.list.map((x) => x[0])); expect(all.length).toBe(18); expect(new Set(all).size).toBe(18); expect(ready.map((q) => q.id)).toEqual(['irrigation']); });
+  it('პროექტების სია: სახელები არ მეორდება და მზა პროექტს მისამართი აქვს', () => { const all = groups.flatMap((g) => g.list.map((x) => x[0])); expect(all.length).toBe(18); expect(new Set(all).size).toBe(18); expect(ready.map((q) => q.id)).toEqual(['irrigation', 'tower']); });
 });

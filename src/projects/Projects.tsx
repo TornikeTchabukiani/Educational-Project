@@ -3,6 +3,7 @@ import { pageOf } from '../content/divisions';
 import { usePhone } from '../ui/device';
 import { projectOf, type ProjectEntry } from './list';
 import { groups, ready } from './names';
+import type { ProjectId } from './bench';
 import { ProjectRoom } from './Room';
 
 const ranks = ['გაგება', 'გამოთვლა', 'გამოყენება', 'გამოყენება', 'გამოწვევა'];
@@ -33,5 +34,6 @@ export function Projects({ id, sub }: { id?: string; sub?: string }) {
     <p className="lead">აქ ცალკეული ნაწილებისგან სრულ მოწყობილობებს ვაწყობთ. პროექტის აღწერას ტელეფონზეც წაიკითხავთ, მაგიდა კი დიდ ეკრანზე იხსნება.</p>
     {groups.map((g) => <section key={g.id}><h2>{g.name}</h2><p className="about">{g.about}</p><ul className="plist">{g.list.map(([title, about, to]) => <li key={title} data-ready={!!to || undefined}>{to ? <a href={`#projects/${to}`}><b>{title}</b><span>{about}</span></a> : <div><b>{title}</b><span>{about}</span><small>მზადდება</small></div>}</li>)}</ul></section>)}
   </div>;
-  return <ProjectRoom openGuide={open} guide={guide ? <div className="benchread" role="dialog" aria-label="როგორ მუშაობს სისტემა"><Reading p={p ?? projectOf('irrigation')!} top={<p className="readbar"><b>როგორ მუშაობს?</b><button onClick={() => open(false)}>დახურვა ×</button></p>} /></div> : undefined} />;
+  const shown = p ?? projectOf('irrigation')!;
+  return <ProjectRoom key={shown.id} project={shown.id as ProjectId} openGuide={open} guide={guide ? <div className="benchread" role="dialog" aria-label="როგორ მუშაობს სისტემა"><Reading p={shown} top={<p className="readbar"><b>როგორ მუშაობს?</b><button onClick={() => open(false)}>დახურვა ×</button></p>} /></div> : undefined} />;
 }

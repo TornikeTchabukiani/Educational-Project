@@ -177,17 +177,19 @@ const beyond = (s?: BoardSize) => rightOf(s) - rightOf('half');
 const spotsOf = (s?: BoardSize) => places.map(([x, z]): Point => [x > 45 ? x + beyond(s) : x, z]);
 export function freeSpot(p: Project): Point {
   const spots = spotsOf(p.size);
-  const taken = p.parts.filter((q) => isSource(q.def) && Object.keys(q.board).length).map((q) => q.at ?? HOME), far = p.parts.filter((q) => defOf(q.def).remote && Object.keys(q.board).length).map((q) => remoteSpot(q, p.size));
+  const taken = p.parts.filter((q) => isSource(q.def) && Object.keys(q.board).length).map((q) => q.at ?? HOME), far = p.parts.filter((q) => defOf(q.def).remote && Object.keys(q.board).length).flatMap((q) => covers(q.def, remoteSpot(q, p.size)));
   return spots.find(([x, z]) => taken.every(([a, b]) => Math.hypot(a - x, b - z) > 40) && far.every(([a, b]) => Math.hypot(a - x, b - z) > 62)) ?? [-67 - 45 * (taken.length - spots.length + 1), 0];
 }
 
 /** დაფის უკან მდგომი ნივთის ადგილი მაგიდაზე: ქოთანი ან წყლიანი ჭიქა. */
-export const remoteSpot = (p: Pick<Part, 'at' | 'board'>, s?: BoardSize): Point => p.at ?? [Math.max(LEFT + 30, Math.min(rightOf(s) - 30, holeOf(Object.values(p.board)[0][0]).x)), -74];
+export const remoteSpot = (p: Pick<Part, 'at' | 'board'> & { def?: string }, s?: BoardSize): Point => p.at ?? (p.def === 'sonar' ? [LEFT + 12, -72] : [Math.max(LEFT + 30, Math.min(rightOf(s) - 30, holeOf(Object.values(p.board)[0][0]).x)), -74]);
+/** ულტრაბგერითი სენსორი გრძელ სახაზავთან ერთად დგას, ამიტომ მის ადგილს რამდენიმე წერტილი აღწერს. */
+const covers = (def: string, [x, z]: Point): Point[] => (def === 'sonar' ? [0, 50, 100, 150, 200].map((k) => [x + k, z]) : [[x, z]]);
 /** ახალი ნივთის ადგილი, თუ სადენების უკან სხვა ნივთი უკვე დგას. */
-export function remoteFree(p: Project, board: Part['board'], except?: string): Point | undefined {
-  const [x, z] = remoteSpot({ board }, p.size), taken = p.parts.filter((q) => q.uuid !== except && Object.keys(q.board).length).flatMap((q): [Point, number][] => (isSource(q.def) ? [[q.at ?? HOME, 62]] : defOf(q.def).remote ? [[remoteSpot(q, p.size), 82]] : []));
-  const ok = (a: number, b: number) => taken.every(([[c, d], r]) => Math.hypot(a - c, b - d) >= r); if (ok(x, z)) return undefined;
-  for (const b of [z, z - 84]) for (let k = 1; k < 14; k++) for (const s of [1, -1]) if (ok(x + 15 * k * s, b)) return [Math.round(x + 15 * k * s), b];
+export function remoteFree(p: Project, board: Part['board'], except?: string, def?: string): Point | undefined {
+  const [x, z] = remoteSpot({ board, def }, p.size), taken = p.parts.filter((q) => q.uuid !== except && Object.keys(q.board).length).flatMap((q): [Point, number][] => (isSource(q.def) ? [[q.at ?? HOME, 62]] : defOf(q.def).remote ? covers(q.def, remoteSpot(q, p.size)).map((c): [Point, number] => [c, 82]) : []));
+  const ok = (x0: number, z0: number) => covers(def ?? '', [x0, z0]).every(([a, b]) => taken.every(([[c, d], r]) => Math.hypot(a - c, b - d) >= r)); if (ok(x, z)) return undefined;
+  for (const b of [z, z - 84, z - 168]) for (let k = def === 'sonar' ? 0 : 1; k < 14; k++) for (const s of [1, -1]) if (ok(x + 15 * k * s, b)) return [Math.round(x + 15 * k * s), b];
   return undefined;
 }
 

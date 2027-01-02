@@ -1,7 +1,7 @@
 /** ლაბორატორიის ოთახი: ოთხი დახატული კედელი, ჭერი, იატაკი და მაგიდის ფეხები. ფერები საათს მიჰყვება, გაფორმება კი ლაბორატორიის თემას. */
 import * as THREE from 'three';
 import { box, mesh, std } from './kit';
-import { projects } from './wallart';
+import { projects, waterworks } from './wallart';
 
 type C = CanvasRenderingContext2D;
 const S = 8, W = 440, L = 320, TOP = 165, BOT = -74, X = (x: number) => (x + W / 2) * S, Y = (y: number) => (TOP - y) * S;
@@ -91,7 +91,7 @@ export type Sketch = (p: Pen) => void;
 /** დიდი ნახატი ერთ კედელზე. wall: 0 მაგიდის უკან, 1 კართან, 2 მარჯვნივ, 3 მოპირდაპირე. (x, y) მარცხენა ქვედა კუთხეა. */
 export interface Poster { wall: number; x: number; y: number; w: number; h: number; k?: number; draw: Sketch }
 export type Theme = Sketch[] & { /** ჩარჩოებში ჩასმული ნახატები. */ frames?: [number, number, number]; posters?: Poster[]; /** კედლის ფერის ელფერი. */ tint?: string };
-export const themes: Record<'electromagnetism' | 'projects', Theme> = { electromagnetism: sketches, projects };
+export const themes: Record<'electromagnetism' | 'projects' | 'waterworks', Theme> = { electromagnetism: sketches, projects, waterworks };
 type Box = [number, number, number, number];
 /** ხელისშემშლელი ნივთის ადგილას (busy) ნახატი არ იხატება, რომ ფორმულა შუაზე არ გადაიჭრას. */
 function paper(c: C, t: Tones, list: Theme, half: number, busy: Box[], cols: number[], first: number, wall: number) {

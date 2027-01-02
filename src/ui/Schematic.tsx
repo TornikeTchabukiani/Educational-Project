@@ -8,8 +8,8 @@ import { MeterArt, PartArt, path, U } from './Symbols';
 /** წრედის პრინციპული სქემა იმავე სიმბოლოებით, რომლებიც KiCad-ში გადადის. */
 export function Schematic({ project, drawing, flip = [] }: { project: Project; drawing: Drawing; flip?: string[] }) {
   const pins = pinsOf(project, drawing, flip), wires = lines(drawing), all = [...pins.map((p) => p.at), ...wires.flat()];
-  const right = project.parts.flatMap((q) => (drawing.parts[q.ref] ? [boxOf({ def: q.def, sch: placed(drawing.parts[q.ref]) })[2] + 0.8] : []));
-  const x0 = Math.min(...all.map((p) => p[0])) - 3, x1 = Math.max(...right, ...all.map((p) => p[0] + 5.2)), y0 = Math.min(...all.map((p) => p[1])) - 2.4, y1 = Math.max(...all.map((p) => p[1])) + 1, n = project.instruments.length;
+  const boxes = project.parts.flatMap((q) => (drawing.parts[q.ref] ? [boxOf({ def: q.def, sch: placed(drawing.parts[q.ref]) })] : [])), left = boxes.map((b) => b[0] - 0.8), right = boxes.map((b) => b[2] + 0.8);
+  const x0 = Math.min(...left, Math.min(...all.map((p) => p[0])) - 3), x1 = Math.max(...right, ...all.map((p) => p[0] + 5.2)), y0 = Math.min(...all.map((p) => p[1])) - 2.4, y1 = Math.max(...all.map((p) => p[1])) + 1, n = project.instruments.length;
   return (
     <figure className="schematic">
       <figcaption>ელექტრული სქემა</figcaption>

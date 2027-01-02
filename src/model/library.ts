@@ -50,6 +50,8 @@ const volt = (r: Reading, a: string, b: string) => r.v[a] - r.v[b];
 
 /** ფერი, ტიპური ძაბვა 20 mA-ზე, მიმდევრობითი წინაღობა, ეკრანის ფერი. */
 /** წყლის დონე, რომელზეც ტივტივა კონტაქტს კრავს. */
+/** სახელოსნოში საგანი HC-SR04 სენსორიდან ამდენ სანტიმეტრზე გადაადგილდება; უფრო შორს ის აღებულია. */
+export const FAR = 20;
 export const FLOATS = 0.42;
 /** სენსორის პასუხი ტენიანობაზე: მშრალ ნიადაგში მრუდი ციცაბოა, სველში კი დამრეცი. */
 export const moistCurve = (x: number) => (1 - Math.exp(-2.2 * Math.min(1, Math.max(0, x)))) / (1 - Math.exp(-2.2));
@@ -406,6 +408,22 @@ const defs: ComponentDef[] = [
     control: { kind: 'slider', label: 'წყლის დონე', min: 0, max: 1, default: 0.8, text: (v) => `${Math.round(v * 100)} %, ${v >= FLOATS ? 'ჩართულია' : 'გამორთულია'}` },
     limits: [{ label: 'დენი', unit: 'A', value: (r) => Math.abs(r.i['1']), max: (p) => p.iMax, breakAt: 3, tau: 0.5, fix: 'ტივტივა მხოლოდ სიგნალისთვისაა. ტუმბო ტრანზისტორით ჩართეთ.' }],
     valueText: () => 'Float', elements: (_, x) => [{ k: 'R', a: '1', b: '2', r: x >= FLOATS ? 0.1 : 1e9 }],
+  },
+  {
+    id: 'sonar', article: 'sonar', name: 'ულტრაბგერითი სენსორი HC-SR04', refPrefix: 'U', group: 'მოდულები', named: true, remote: true,
+    description: {
+      child: 'სენსორი ბგერას უშვებს და ექოს დროით ზომავს, რამდენად შორს არის საგანი.',
+      hobby: 'TRIG ფეხზე 10 მიკროწამიანი იმპულსი გაზომვას იწყებს. ECHO ფეხი იმდენ ხანს რჩება მაღალ დონეზე, რამდენ ხანსაც ბგერა საგნამდე და უკან მიდის. ზომავს 2-დან 400 სმ-მდე.',
+      pro: 'HC-SR04: რვა იმპულსი 40 kHz სიხშირით, კუთხე დაახლოებით 15°. ECHO იმპულსის ხანგრძლივობაა 2d / c, ბგერის სიჩქარე კი ჰაერის ტემპერატურაზეა დამოკიდებული. თუ ექო არ დაბრუნდა, იმპულსი 38 ms გრძელდება.',
+    },
+    params: [P('temp', 'ჰაერის ტემპერატურა', '°C', 20, -20, 60, 'hobby')],
+    pins: [['VCC', '1', 3, 'კვება 5 V'], ['TRIG', '2', 1, 'გაზომვის დაწყება'], ['ECHO', '3', -1, 'ექოს დრო'], ['GND', '4', -3, 'მიწა']].map(([id, number, y, label]): PinDef => ({ id: id as string, number: number as string, label: label as string, x: -6 * G, y: (y as number) * G, dir: 0, length: G })),
+    graphics: [{ t: 'rect', a: [-5 * G, 4 * G], b: [5 * G, -4 * G] }, { t: 'circle', c: [6.8, 5], r: 3.1 }, { t: 'circle', c: [6.8, -5], r: 3.1 }],
+    footprint: 'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', trust: 'typical', source: 'HC-SR04 მოდულის აღწერა',
+    place: { kind: 'rigid', pins: { VCC: [[0, 0]], TRIG: [[G, 0]], ECHO: [[2 * G, 0]], GND: [[3 * G, 0]] } },
+    control: { kind: 'slider', label: 'მანძილი საგნამდე', min: 2, max: FAR + 1, default: 10, text: (v) => (v > FAR ? 'საგანი არ არის' : `${v.toFixed(1).replace('.', ',')} სმ`) },
+    limits: [{ label: 'კვების ძაბვა', unit: 'V', value: (r) => { const v = volt(r, 'VCC', 'GND'); return v < 0 ? -8 * v : v; }, max: () => 5.5, breakAt: 1.3, tau: 0.3, fix: 'VCC ფეხს 5 V მიაწოდეთ, GND კი მინუსს შეუერთეთ.' }],
+    valueText: () => 'HC-SR04', elements: () => [{ k: 'R', a: 'VCC', b: 'GND', r: 2500 }, { k: 'R', a: 'VCC', b: 'TRIG', r: 1e4 }, { k: 'R', a: 'VCC', b: 'ECHO', r: 1e9 }, { k: 'R', a: 'ECHO', b: 'GND', r: 200 }],
   },
   {
     id: 'pump', article: 'pumpdrive', name: 'წყლის ტუმბო', refPrefix: 'M', group: 'მოდულები', remote: true,

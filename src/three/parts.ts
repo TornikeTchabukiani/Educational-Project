@@ -2,8 +2,8 @@ import { DIGITS, SEGMENTS, segmentShapes } from '../model/segments';
 import * as THREE from 'three';
 import { waveAt } from '../engine/circuit';
 import { holeOf, HOME, LEFT, remoteSpot, rightOf } from '../model/board';
-import { beaker, clip, float, line, oled, plugs, flowerpot, pump, soil, tubes } from './modules';
-import { eng, isSource, ledColors, defOf } from '../model/library';
+import { beaker, clip, float, line, oled, plugs, flowerpot, print, pump, soil, sonar, tubes } from './modules';
+import { eng, FAR, isSource, ledColors, defOf } from '../model/library';
 import { nano } from './mcu';
 import { socket } from './media';
 import type { BoardSize, Jumper, Part, Point } from '../model/types';
@@ -432,6 +432,20 @@ function remote(p: Part, size?: BoardSize) {
   body.traverse((o) => { o.userData.body = true; }); const on = pins.flatMap((k) => (p.board[k]?.length ? [at(p.board[k][0])] : []));
   if (on.length === pins.length) g.add(plugs(on, ends, colors, (a, b) => [[a.x + (b[0] - a.x) * 0.12, a.y + 22, a.z - 9], [a.x + (b[0] - a.x) * 0.45, 24, (a.z + b[2]) / 2 - 4], [b[0], Math.max(24, b[1] - 30), b[2] + 7], [b[0], b[1] - 4, b[2] + 1]])); return g;
 }
+/** HC-SR04 სახაზავზე: სენსორი მარჯვნივ იყურება, თეთრი ფირფიტა კი მის წინ გადაადგილდება. */
+function ranging(p: Part, size?: BoardSize) {
+  const g = new THREE.Group(), body = new THREE.Group(), [x, z] = Object.values(p.board).flat().length || p.at ? remoteSpot(p, size) : [0, 0], colors = [RED, '#2f8f45', '#e0a11b', BLACK], pins = ['VCC', 'TRIG', 'ECHO', 'GND'], MID = 23, ZERO = 12.6, wood = mat('#c9a06c', 0.7); body.position.set(x, 0, z); g.add(body);
+  const s = sonar(); s.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), Y.clone())); s.position.y = MID; body.add(s);
+  const rule = print(226, 30, 10, (c, X, Z) => { c.fillStyle = '#e9cf9c'; c.fillRect(0, 0, 2260, 300); c.strokeStyle = c.fillStyle = '#4a3216'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 56px Arial'; for (let i = 0; i <= 200; i++) { const a = X(-113 + 13 + ZERO + i), l = i % 10 ? (i % 5 ? 4 : 6) : 9; c.lineWidth = i % 10 ? 2 : 4; c.beginPath(); c.moveTo(a, Z(15)); c.lineTo(a, Z(15 - l)); c.stroke(); if (i % 10 === 0) c.fillText(String(i / 10), a, Z(1.5)); } c.font = '600 46px "Noto Sans Georgian", "DejaVu Sans", sans-serif'; c.fillText('სმ', X(-113 + 13 + ZERO + 5), Z(-8)); }); rule.position.set(100, 5.02, 0); body.add(mesh(box(227, 5, 31).translate(100, 2.5, 0), wood), rule);
+  body.add(mesh(box(5, 10, 34).translate(-2.4, 9.5, 0), wood), mesh(box(4, 3.4, 34).translate(2.9, 6.6, 0), wood));
+  const plate = new THREE.Group(), white = mat('#f4f5f2', 0.6); plate.add(mesh(box(3, 62, 58).translate(1.5, 39, 0), white), mesh(box(16, 4, 40).translate(8, 7.2, 0), wood), mesh(box(9, 18, 4).translate(7, 17, 0), wood)); body.add(plate); g.userData.control = (cm: number) => { plate.visible = cm <= FAR; plate.position.x = ZERO + 10 * Math.min(cm, FAR); };
+  // იმპულსი და ექო შენელებულად
+  const waves = Array.from({ length: 6 }, (_, i) => { const m = new THREE.MeshBasicMaterial({ color: i < 3 ? '#ff8a00' : '#1c8fd6', transparent: true, depthWrite: false, side: THREE.DoubleSide }), o = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 30, 0.9).rotateX(Math.PI / 2).rotateY(0.45), m); o.visible = false; o.userData.mark = true; body.add(o); return o; });
+  g.userData.glow = (on: number) => { const far = plate.visible ? plate.position.x - ZERO : 200, t = (performance.now() / 1100) % 1; waves.forEach((o, i) => { const back = i > 2, q = t * 2 - (i % 3) * 0.16 - (back ? 1 : 0), r = q * far; o.visible = on > 0 && q > 0.03 && q < 1 && (!back || plate.visible); if (!o.visible) return; const R = 7 + 0.34 * Math.min(r, 90); o.scale.set(R, 9, R); o.rotation.y = back ? Math.PI : 0; o.position.set(back ? ZERO + far - r + R * 0.9 : ZERO + r - R * 0.9, MID, back ? 13 : -13); (o.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - q * 0.55) * (back ? 0.85 : 1); }); };
+  body.traverse((o) => { o.userData.body = true; }); const top = MID + 18, ends = pins.map((_, i): [number, number, number] => [x - 1.4, top + 7, z + (i - 1.5) * 2.54]), on = pins.flatMap((k) => (p.board[k]?.length ? [at(p.board[k][0])] : [])); for (const [a, b, c] of ends) g.add(mesh(box(2.46, 14, 2.46).translate(a, b - 7, c), mat('#1b1d20', 0.5)));
+  const out = ends.map(([a, b, c], i): [number, number, number] => [a + (i - 1.5) * 0.8 - 3, b - 12, c + 32 - i * 0.6]); g.add(tubes(ends.map(([a, b, c], i) => [[a, b, c], [a, b + 5, c + 0.6], [a - 1 + (i - 1.5) * 0.4, b + 7 + (3 - i) * 0.9, c + 12], [out[i][0], b - 1, c + 26], out[i]]), colors));
+  if (on.length === pins.length) g.add(plugs(on, out, colors, (a, b) => [[a.x + (b[0] - a.x) * 0.1, a.y + 22, a.z - 8], [a.x + (b[0] - a.x) * 0.5, 24, (a.z + b[2]) / 2 - 3], [b[0], Math.max(22, b[1] - 14), b[2] + 7], [b[0], b[1] - 3, b[2] + 1]])); return g;
+}
 /** OLED მოდული ფეხებით დაფაში: პლატა ხვრელების ზემოთ ბრტყლად დგას. */
 function screen(p: Part) {
   const g = new THREE.Group(), m = oled(p.params.color), a = at(p.board.GND[0]), b = at(p.board.SDA[0]), along = b.clone().sub(a).normalize(); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, Y.clone(), along.clone().cross(Y))); m.position.copy(up(a.clone().lerp(b, 0.5), 2.7)); g.add(m); g.userData.screen = m.userData.screen; return g;
@@ -493,6 +507,7 @@ export function makePart(p: Part, pose: Pose = 'angle', marked = true, size?: Bo
       case 'sevenseg': return sevenseg(p);
       case 'digit4': return digit4(p);
       case 'soil': case 'float': case 'pump': return remote(p, size);
+      case 'sonar': return ranging(p, size);
       case 'oled': return screen(p);
       case 'diode': return diode(h('A'), h('K'));
       case 'zener': return diode(h('A'), h('K'), '#c9b9a0');

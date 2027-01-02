@@ -3621,6 +3621,121 @@ void loop() {
   delay(300);
 }
 ` },
+  sonartime: { title: 'რამდენ ხანს იარა ბგერამ?', code: `const int TRIG = 7, ECHO = 8;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+}
+
+void loop() {
+  digitalWrite(TRIG, HIGH);                // გაზომვა დაიწყე
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+
+  unsigned long t = pulseIn(ECHO, HIGH);   // ბგერის გზის დრო, მკწმ
+  Serial.print(t);
+  Serial.println(" us");
+  delay(300);
+}
+` },
+  sonarcm: { title: 'მანძილი სანტიმეტრებში', code: `const int TRIG = 7, ECHO = 8;
+
+// მანძილი სანტიმეტრებში; თუ ექო არ დაბრუნდა, პასუხია -1
+float mandzili() {
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+  unsigned long t = pulseIn(ECHO, HIGH, 25000);
+  if (t == 0) return -1;
+  return t * 0.0343 / 2;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+}
+
+void loop() {
+  float d = mandzili();
+  if (d < 0) {
+    Serial.println("საგანი არ ჩანს");
+  } else {
+    Serial.print(d, 1);
+    Serial.println(" სმ");
+  }
+  delay(300);
+}
+` },
+  sonarpark: { title: 'პარკირების სენსორი', code: `const int TRIG = 7, ECHO = 8, LED = 9;
+const int AXLOS = 4, SHORS = 18;           // ზღვრები, სმ
+unsigned long gazomva = 0, cimcimi = 0;
+float d = -1;
+
+float mandzili() {
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+  unsigned long t = pulseIn(ECHO, HIGH, 25000);
+  if (t == 0) return -1;
+  return t * 0.0343 / 2;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  unsigned long axla = millis();
+
+  if (axla - gazomva >= 100) {             // წამში ათი გაზომვა
+    gazomva = axla;
+    d = mandzili();
+    Serial.println(d, 1);
+  }
+
+  if (d < 0 || d > SHORS) {
+    digitalWrite(LED, LOW);                // გზა თავისუფალია
+  } else if (d < AXLOS) {
+    digitalWrite(LED, HIGH);               // გაჩერდი!
+  } else {
+    int pauza = map(d, AXLOS, SHORS, 50, 500);
+    if (axla - cimcimi >= pauza) {
+      cimcimi = axla;
+      digitalWrite(LED, !digitalRead(LED));
+    }
+  }
+}
+` },
+  sonarc: { title: 'მანძილის გაზომვა სუფთა C ენაზე', lang: 'c', view: 'none', code: `#include <avr/io.h>
+#include <util/delay.h>
+
+int main(void) {
+  DDRD |= (1 << PD7);                      // D7: TRIG
+  DDRB |= (1 << PB1);                      // D9: შუქდიოდი
+  TCCR1B = (1 << CS11);                    // ტაიმერის ერთი ნაბიჯი 0,5 მკწმ-ია
+
+  while (1) {
+    _delay_ms(60);                         // წინა ექო ჩაცხრა, სენსორი მზადაა
+    PORTD |= (1 << PD7);
+    _delay_us(10);
+    PORTD &= ~(1 << PD7);
+
+    while (!(PINB & (1 << PB0))) {}        // D8: ECHO იმპულსის დასაწყისი
+    TCNT1 = 0;
+    while (PINB & (1 << PB0)) {}           // იმპულსის დასასრული
+    uint16_t n = TCNT1;
+
+    if (n < 1166) PORTB |= (1 << PB1);     // საგანი 10 სმ-ზე ახლოა
+    else PORTB &= ~(1 << PB1);
+  }
+}
+` },
   floatread: { title: 'ავზში წყალია?', view: 'none', code: `const int TIVTIVA = 2, LED = 3;
 
 void setup() {
@@ -3925,6 +4040,183 @@ void loop() {
   if (millis() - bolo >= 500) {
     bolo = millis();
     achvene(t);
+  }
+}
+` },
+  twscreen: { title: 'ნაბიჯი 1: ეკრანი', view: 'none', code: `#include "Ekrani.h"
+
+Ekrani ekrani;
+
+void setup() {
+  ekrani.begin();
+  ekrani.println("წყალსადენი");
+  ekrani.println("კოშკი მზადაა");
+  ekrani.display();
+}
+
+void loop() {
+}
+` },
+  twlevel: { title: 'ნაბიჯი 2: წყლის დონე', code: `#include "Ekrani.h"
+
+const int TRIG = 7, ECHO = 8;
+const float SIMAGLE = 13.6;      // სენსორიდან ავზის ფსკერამდე, სმ
+
+Ekrani ekrani;
+
+float mandzili() {
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+  return pulseIn(ECHO, HIGH, 25000) * 0.0343 / 2;
+}
+
+void setup() {
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+  Serial.begin(9600);
+  ekrani.begin();
+}
+
+void loop() {
+  float d = mandzili();
+  float done = SIMAGLE - d;
+  Serial.println(done, 1);
+  ekrani.clearDisplay();
+  ekrani.print("წყლამდე: ");
+  ekrani.println(d, 1);
+  ekrani.print("დონე: ");
+  ekrani.print(done, 1);
+  ekrani.display();
+  delay(300);
+}
+` },
+  twfloat: { title: 'ნაბიჯი 3: ტივტივა', view: 'none', code: `#include "Ekrani.h"
+
+const int TIVTIVA = 2;
+
+Ekrani ekrani;
+
+void setup() {
+  pinMode(TIVTIVA, INPUT_PULLUP);
+  ekrani.begin();
+}
+
+void loop() {
+  bool wyali = digitalRead(TIVTIVA) == LOW;
+  ekrani.clearDisplay();
+  ekrani.println(wyali ? "ჭაში წყალია" : "ჭა ცარიელია");
+  ekrani.display();
+  delay(200);
+}
+` },
+  twpump: { title: 'ნაბიჯი 4: ტუმბო', view: 'none', code: `const int TUMBO = 9;
+
+void setup() {
+  pinMode(TUMBO, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(TUMBO, HIGH);
+  delay(3000);
+  digitalWrite(TUMBO, LOW);
+  delay(4000);
+}
+` },
+  tower: { title: 'წყალსადენი კოშკი', view: 'plot', code: `#include "Ekrani.h"
+
+const int TIVTIVA = 2, TRIG = 7, ECHO = 8, TUMBO = 9, SIGNALI = 10;
+const float SIMAGLE = 13.6;                // სენსორიდან ავზის ფსკერამდე, სმ
+const float DABALI = 4, MAGALI = 8;        // ტუმბოს ჩართვისა და გათიშვის დონე, სმ
+const unsigned long LODINI = 10000;        // ამ დროში დონე უნდა გაიზარდოს, მწმ
+const float ZRDA = 0.2;                    // უმცირესი ზრდა ამ დროში, სმ
+
+enum Mdgomareoba { SAVSEA, IVSEBA, CARIELIA, XARVEZI };
+const char *SAXELI[] = {"წყალი საკმარისია", "ავზი ივსება", "ჭა ცარიელია", "ხარვეზი!"};
+
+Ekrani ekrani;
+Mdgomareoba axla = SAVSEA;
+float done = 0, sawyisi = 0;               // დონე ახლა და შემოწმების დასაწყისში
+unsigned long dawyeba = 0, bolo = 0, naxva = 0;
+
+float mandzili() {
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+  return pulseIn(ECHO, HIGH, 25000) * 0.0343 / 2;
+}
+
+float shua() {                             // ბოლო სამი გაზომვის მედიანა
+  static float d[3];
+  static byte i = 0;
+  d[i] = mandzili();
+  i = (i + 1) % 3;
+  return max(min(d[0], d[1]), min(max(d[0], d[1]), d[2]));
+}
+
+void gadadi(Mdgomareoba shemdegi) {
+  axla = shemdegi;
+  dawyeba = millis();
+  sawyisi = done;
+  digitalWrite(TUMBO, axla == IVSEBA);     // ტუმბო მხოლოდ ერთ მდგომარეობაში მუშაობს
+}
+
+void achvene() {
+  ekrani.clearDisplay();
+  ekrani.print("დონე: ");
+  ekrani.print(done, 1);
+  ekrani.println(" სმ");
+  ekrani.drawRect(0, 20, 128, 12);
+  ekrani.fillRect(2, 22, constrain(done, 0, 10) * 12.4, 8);
+  ekrani.setCursor(0, 40);
+  ekrani.print(SAXELI[axla]);
+  ekrani.display();
+  Serial.print("დონე:");
+  Serial.print(done, 1);
+  Serial.print(",ტუმბო:");
+  Serial.println(axla == IVSEBA ? 2 : 0);
+}
+
+void setup() {
+  pinMode(TIVTIVA, INPUT_PULLUP);
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+  pinMode(TUMBO, OUTPUT);
+  pinMode(SIGNALI, OUTPUT);
+  Serial.begin(9600);
+  ekrani.begin();
+  for (int i = 0; i < 3; i++) { shua(); delay(60); }
+}
+
+void loop() {
+  if (millis() - bolo < 100) return;       // წამში ათი გაზომვა
+  bolo = millis();
+  done = SIMAGLE - shua();
+  bool wyali = digitalRead(TIVTIVA) == LOW;
+  unsigned long gavida = millis() - dawyeba;
+
+  if (axla != XARVEZI && (done < -1 || done > 12)) gadadi(XARVEZI);
+  switch (axla) {
+    case SAVSEA:
+      if (done < DABALI) gadadi(wyali ? IVSEBA : CARIELIA);
+      break;
+    case IVSEBA:
+      if (!wyali) gadadi(CARIELIA);
+      else if (done >= MAGALI) gadadi(SAVSEA);
+      else if (gavida >= LODINI) gadadi(done - sawyisi < ZRDA ? XARVEZI : IVSEBA);
+      break;
+    case CARIELIA:
+      if (!wyali) dawyeba = millis();      // სამი წამი ითვლება მხოლოდ მაშინ, როცა წყალი არის
+      else if (gavida >= 3000) gadadi(SAVSEA);
+      break;
+    case XARVEZI:                          // მხოლოდ გადატვირთვა აბრუნებს სამუშაო რეჟიმში
+      if (gavida % 1000 < 100) tone(SIGNALI, 2000, 300);
+      break;
+  }
+
+  if (millis() - naxva >= 500) {
+    naxva = millis();
+    achvene();
   }
 }
 ` },

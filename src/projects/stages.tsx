@@ -5,7 +5,8 @@ import type { Project } from '../model/types';
 
 const base = circuits.irrigation as Project;
 /** აწყობის ნაბიჯები: რომელი ნაწილები და სადენები ემატება და რომელი პროგრამით მოწმდება. */
-export const STAGES: { title: string; parts: string[]; wires: number[]; program: string; text: ReactNode; check: ReactNode }[] = [
+export interface Step { title: string; parts: string[]; wires: number[]; program: string; text: ReactNode; check: ReactNode }
+export const STAGES: Step[] = [
   { title: 'დაფა და ეკრანი', parts: ['A1', 'DS1'], wires: [0, 1, 13, 14, 15, 16], program: 'irscreen',
     text: <><p>Nano დიდი სამაკეტო დაფის მარცხენა ბოლოში ჩადგი ისე, რომ USB ბუდე გარეთ იყურებოდეს. 5V ფეხი წითელ ზოლს შეუერთე, GND კი ლურჯს. ეკრანი ჩადგი 26-დან 29-ე სვეტამდე და მისი SCL ფეხი A5-ს შეუერთე, SDA კი A4-ს.</p></>,
     check: <>ეკრანზე ორი სტრიქონი უნდა გამოჩნდეს. თუ ეკრანი შავია, ჯერ GND და 5 V შეამოწმე, შემდეგ SCL და SDA სადენები. მათი ადგილების არევა ყველაზე ხშირი შეცდომაა.</> },
@@ -19,4 +20,25 @@ export const STAGES: { title: string; parts: string[]; wires: number[]; program:
     text: <><p>ჯერ ტრანზისტორი, ორი რეზისტორი და დიოდი ჩადგი. დიოდის ზოლიანი ბოლო ტუმბოს პლიუსთან უნდა იყოს. შემდეგ ტუმბო შეაერთე და მხოლოდ ბოლოს აკუმულატორი. ყურადღება მიაქციე, რომ აკუმულატორის პლიუსი წითელ ზოლს არ უერთდება: იქ დაფის 5 V-ია.</p></>,
     check: <>ტუმბო ერთი წამით უნდა ჩაირთოს და სამი წამით გამოირთოს. თუ ის გაუჩერებლად მუშაობს, ტრანზისტორის ფეხები არეულია. თუ არ ირთვება, შეამოწმე, აკუმულატორის მინუსი დაფის GND-სთან შეერთებულია თუ არა.</> },
 ];
-export const stage = (k: number): Project => { const parts = STAGES.slice(0, k + 1).flatMap((s) => s.parts), wires = STAGES.slice(0, k + 1).flatMap((s) => s.wires); return { ...base, title: `სარწყავი სისტემა, ნაბიჯი ${k + 1}`, parts: base.parts.filter((q) => parts.includes(q.ref)), jumpers: base.jumpers.filter((_, i) => wires.includes(i)) }; };
+const cut = (base: Project, list: Step[], title: string) => (k: number): Project => { const parts = list.slice(0, k + 1).flatMap((s) => s.parts), wires = list.slice(0, k + 1).flatMap((s) => s.wires); return { ...base, title: `${title}, ნაბიჯი ${k + 1}`, parts: base.parts.filter((q) => parts.includes(q.ref)), jumpers: base.jumpers.filter((_, i) => wires.includes(i)) }; };
+export const stage = cut(base, STAGES, 'სარწყავი სისტემა');
+
+/** წყალსადენი კოშკის აწყობა. */
+export const TOWER: Step[] = [
+  { title: 'დაფა და ეკრანი', parts: ['A1', 'DS1'], wires: [0, 1, 3, 4, 5, 6], program: 'twscreen',
+    text: <p>Nano დიდი სამაკეტო დაფის მარცხენა ბოლოში ჩადგი. 5V ფეხი წითელ ზოლს შეუერთე, GND კი ლურჯს. ეკრანი 26-დან 29-ე სვეტამდე ჩაჯდება: მისი SCL ფეხი A5-ს უერთდება, SDA კი A4-ს.</p>,
+    check: <>ეკრანზე ორი სტრიქონი უნდა გამოჩნდეს. თუ ეკრანი შავია, ჯერ GND და 5 V შეამოწმე, შემდეგ SCL და SDA სადენები.</> },
+  { title: 'დონის სენსორი', parts: ['U1'], wires: [2, 7, 8, 9, 10, 11], program: 'twlevel',
+    text: <p><Ref id="sonar">HC-SR04 სენსორის</Ref> ოთხი სადენი დაფის უკანა ნახევარში ჩადგი: VCC მე-20 სვეტში, TRIG 21-ეში, ECHO 22-ეში, GND კი 23-ეში. TRIG D7 ფეხს უერთდება, ECHO კი D8-ს. უკანა ლურჯი ზოლი წინასთან შავი სადენით უნდა შეაერთო.</p>,
+    check: <>სახელურით საგანი გადაადგილე. პირველი რიცხვი, ანუ მანძილი, მასთან ერთად უნდა იცვლებოდეს. თუ ეკრანზე მუდმივად 0.0 წერია, ექო არ ბრუნდება: TRIG და ECHO სადენები ხომ არ აგერია?</> },
+  { title: 'ჭის ტივტივა', parts: ['S1'], wires: [12, 13], program: 'twfloat',
+    text: <p>ტივტივას ერთი სადენი D2 ფეხს შეუერთე, მეორე კი GND-ს. გარე რეზისტორი საჭირო არ არის, რადგან პროგრამა შიდა <Ref id="buttonin">ამწევ რეზისტორს</Ref> რთავს.</p>,
+    check: <>წყლის დონე ზღვარს ქვემოთ ჩამოწიე: ეკრანზე „ჭა ცარიელია“ უნდა გამოჩნდეს.</> },
+  { title: 'ტუმბო და მისი მართვა', parts: ['M1', 'Q1', 'R1', 'R2', 'D1', 'BT1'], wires: [14, 15, 16, 17, 18], program: 'twpump',
+    text: <p>ჯერ ტრანზისტორი, ორი რეზისტორი და დიოდი ჩადგი. დიოდის ზოლიანი ბოლო ტუმბოს პლიუსთან უნდა იყოს. ტრანზისტორს D9 ფეხი მართავს. D3 აქ არ გამოგვადგება, რადგან მის ტაიმერს <Ref id="melody"><code>tone</code></Ref> ბრძანება იყენებს. აკუმულატორი ბოლოს შეაერთე.</p>,
+    check: <>ტუმბო სამი წამით უნდა ჩაირთოს და ოთხი წამით გამოირთოს. თუ ის არ ირთვება, შეამოწმე, აკუმულატორის მინუსი დაფის GND-სთან შეერთებულია თუ არა.</> },
+  { title: 'ხარვეზის სიგნალი', parts: ['D2', 'R3', 'R4', 'LS1'], wires: [19, 20], program: 'tower',
+    text: <p>D10 ფეხი ერთდროულად ორ ნაწილს მართავს: შუქდიოდს 330 Ω რეზისტორით და დინამიკს 470 Ω რეზისტორით. შუქდიოდი დაახლოებით 9 mA-ს იღებს, დინამიკი კი 10 mA-ს. ჯამი 20 mA-ს არ აღემატება, ამიტომ ფეხი დაცულია.</p>,
+    check: <>ამ დაფაზე სენსორის წინ წყალი არ არის, ამიტომ საგანი ისე გადაადგილე, თითქოს დონე იცვლება: 10 სმ-ზე ტუმბო ირთვება. თუ საგანი ათი წამის განმავლობაში ადგილიდან არ დაიძრა, პროგრამა ხარვეზს აცხადებს და სიგნალი ისმის.</> },
+];
+export const towerStage = cut(circuits.tower as Project, TOWER, 'წყალსადენი კოშკი');

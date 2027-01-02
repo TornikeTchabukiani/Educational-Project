@@ -1,4 +1,4 @@
-import { Figure, ink } from '../ui/Figure';
+import { Figure, ink, type Pen } from '../ui/Figure';
 import { FLOATS, moistCurve } from '../model/library';
 
 const dec = (x: number, d: number) => x.toFixed(d).replace('.', ',');
@@ -46,4 +46,26 @@ export const PixelFig = () => <Figure h={300} label="როგორ იქც�
     const S = 24, x0 = 30, y0 = 50, glyph = [0, 0, 124, 130, 130, 0, 0, 254, 16, 16, 224, 0, 0, 0, 0, 0]; p.rect(x0 - 8, y0 - 8, 16 * S + 16, 8 * S + 16, '#05070a', undefined, 8); for (let c = 0; c < 16; c++) for (let r = 0; r < 8; r++) { const b = c === v.c ? v.b : glyph[c], on = (b >> r) & 1; p.rect(x0 + c * S + 1.5, y0 + r * S + 1.5, S - 3, S - 3, on ? '#eaf4ff' : '#1b222b', undefined, 2); }
     p.rect(x0 + v.c * S - 1, y0 - 3, S + 2, 8 * S + 6, undefined, ink.orange, 4, 3); p.text('ერთი გვერდი: რვა სტრიქონი', x0 + 8 * S, 24, { size: 15, bold: true, color: ink.text }); p.text('სვეტები 0, 1, 2 …', x0 + 8 * S, 272, { size: 14 });
     for (let r = 0; r < 8; r++) { const on = (v.b >> r) & 1; p.text(`ბიტი ${r}`, 492, y0 + r * S + 12, { size: 14, align: 'right' }); p.rect(506, y0 + r * S + 1, 38, S - 3, on ? '#0b6b4f' : '#e4e9e7', undefined, 4); p.text(String(on), 525, y0 + r * S + 12, { size: 15, bold: true, color: on ? '#fff' : ink.soft }); } p.text('ბაიტი', 525, 24, { size: 15, bold: true, color: ink.text });
+  }} />;
+
+/* ---------- 5. ულტრაბგერითი სენსორი: იმპულსი, ექო და ფეხების სიგნალები ---------- */
+/** ექოს დრო მიკროწამებში; cm მანძილია. */
+export const echoTime = (cm: number, v = 343) => (2 * cm * 1e4) / v;
+const eyeOf = (p: Pen, x: number, y: number) => { p.rect(x - 10, y - 62, 10, 124, '#1b4fa3', undefined, 2); for (const [s, t] of [[-1, 'T'], [1, 'R']] as const) { p.rect(x, y + s * 31 - 22, 30, 44, '#cfd4d8', ink.grey, 3, 2); p.rect(x + 27, y + s * 31 - 19, 5, 38, '#2b2f32', undefined, 2); p.text(t, x + 13, y + s * 31, { size: 16, bold: true, color: ink.text }); } };
+export const SonarFig = () => <Figure h={330} label="ულტრაბგერის იმპულსი და მისი ექო" knobs={[{ key: 'd', label: 'მანძილი საგნამდე', min: 5, max: 40, def: 20, step: 1, show: (x) => `${x} სმ` }]}
+  note={(v) => `ბგერა ${v.d} სმ-ს გადის, აირეკლება და უკან ${v.d} სმ-ს მოძრაობს. ექოს დრო ${Math.round(echoTime(v.d))} მიკროწამია.`}
+  draw={(p, t, v) => {
+    const X = (cm: number) => 62 + cm * 12.6, Y = 92, far = X(v.d), total = echoTime(v.d), K = 2400, us = ((t * 620) % 3000) - 180; eyeOf(p, 30, Y); p.rect(far, 24, 15, 136, '#f4f5f2', ink.grey, 2, 2); p.line(62, 172, far, 172, { color: ink.soft, w: 1.5 }); p.head(far, 172, 0, { color: ink.soft }); p.head(62, 172, Math.PI, { color: ink.soft }); p.text(`${v.d} სმ`, (62 + far) / 2, 158, { size: 15, bold: true, color: ink.text });
+    const run = us / total; if (us > 0 && run < 1) for (let k = 0; k < 4; k++) { const q = Math.max(0, run - k * 0.02), back = q > 0.5, s = back ? 2 - 2 * q : 2 * q, x = 62 + s * (far - 62), r = 14 + 40 * (back ? 2 * q - 1 : 2 * q); p.ring(back ? x + r * 0.8 : x - r * 0.8, Y + (back ? 22 - 44 * (1 - q) : -31 + 31 * q * 2), r, r, { color: back ? ink.minus : ink.orange, w: 3.4, alpha: 0.95 - k * 0.2 }, back ? Math.PI - 0.5 : -0.5, back ? Math.PI + 0.5 : 0.5); }
+    const A = (u: number) => 96 + (u / K) * 520, row = (y: number, name: string, a: number, b: number, c: string) => { p.text(name, 84, y - 12, { size: 14.5, align: 'right', bold: true, color: ink.text }); p.curve([[A(-60), y], [A(a), y], [A(a), y - 26], [A(b), y - 26], [A(b), y], [A(K), y]], { color: c, w: 3 }); }; row(232, 'TRIG', -40, -6, ink.green); row(284, 'ECHO', 0, total, ink.plus);
+    p.line(A(0), 296, A(total), 296, { color: ink.soft, w: 1.5 }); p.head(A(total), 296, 0, { color: ink.soft }); p.head(A(0), 296, Math.PI, { color: ink.soft }); p.text(`t = ${Math.round(total)} მკწმ`, Math.max(150, (A(0) + A(total)) / 2), 313, { size: 15, bold: true, color: ink.text }); if (us > -60) p.line(A(Math.min(us, K)), 198, A(Math.min(us, K)), 290, { color: ink.orange, w: 2, dash: [5, 5] });
+  }} />;
+
+/* ---------- 6. დახრილი ზედაპირი ექოს გვერდით აგზავნის ---------- */
+export const SlopeFig = () => <Figure h={270} label="ექო დახრილი ზედაპირიდან" still knobs={[{ key: 'a', label: 'ზედაპირის დახრა', min: 0, max: 40, def: 0, step: 2, show: (x) => `${x}°` }]}
+  note={(v) => (v.a <= 6 ? 'ექო სენსორისკენ ბრუნდება და მანძილი იზომება.' : `ექო ${2 * v.a}°-ით გადაიხარა და სენსორს გვერდი აუარა. პროგრამა საგანს ვერ ამჩნევს.`)}
+  draw={(p, _, v) => {
+    const a = (v.a * Math.PI) / 180, cx = 400, cy = 150, ok = v.a <= 6, L = 96, sx = 62; eyeOf(p, 30, cy); p.shape([[sx, cy - 31], [cx, cy - 31 - 46], [cx, cy - 31 + 46]], ink.orange, 0.1); const nx = Math.sin(a), ny = Math.cos(a), P = (k: number, e = 0): [number, number] => [cx + nx * k + ny * e, cy - 10 + ny * k - nx * e]; p.shape([P(-L), P(L), P(L, 13), P(-L, 13)], '#dfe4e2'); p.curve([P(-L), P(L)], { color: ink.text, w: 3 });
+    const hit = P(0), from: [number, number] = [sx, cy - 31]; p.arrow(from[0], from[1], hit[0], hit[1], { color: ink.orange, w: 4 }); const dx = hit[0] - from[0], dy = hit[1] - from[1], dot = dx * ny - dy * nx, rx = dx - 2 * dot * ny, ry = dy + 2 * dot * nx, l = Math.hypot(rx, ry); let n = Math.min(338, rx < 0 ? 400 : 200); while (n > 20 && (hit[1] + (ry / l) * n < 14 || hit[1] + (ry / l) * n > 256)) n -= 4; p.arrow(hit[0], hit[1], hit[0] + (rx / l) * n, hit[1] + (ry / l) * n, { color: ok ? ink.minus : ink.plus, w: 4 });
+    p.curve([hit, [hit[0] - ny * 74, hit[1] + nx * 74]], { color: ink.grey, w: 2, dash: [5, 5] }); p.text(ok ? 'ექო დაბრუნდა' : 'ექო დაიკარგა', 540, 40, { size: 17, bold: true, color: ok ? ink.green : ink.plus }); p.text('ზედაპირი', 530, 226, { size: 14.5 });
   }} />;

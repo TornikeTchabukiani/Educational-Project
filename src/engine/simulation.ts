@@ -1,10 +1,11 @@
 import { Ear } from './ear';
+import { Echo } from './echo';
 import { Bus, Slave } from './i2c';
 import { Ssd1306 } from './oled';
 import { digitCurrents, DIGITS, SEGMENTS, segmentCurrents } from '../model/segments';
 import type { Channel, Instrument, Meter, Part, Project, Reading } from '../model/types';
 import type { Connections } from '../model/connect';
-import { defOf, ledColors } from '../model/library';
+import { defOf, FAR, ledColors } from '../model/library';
 import { nanoAt, nanoIO } from '../model/mcu';
 import { fresh } from '../code/program';
 import { build, nodeName, planOf, readMeter, readPart, readPlan, readVoltage, type Plan } from './build';
@@ -53,6 +54,10 @@ export interface Detail { uuid: string; reading: Reading; uac: number; iac: numb
 /** ციფრული მოწყობილობა წრედში: მიკროსქემა, მისი I²C ხაზი და კვების წინაღობა. */
 interface Gadget { chip: Ssd1306; slave: Slave; node: Record<string, string>; pull?: Placed & { k: 'R' }; feed?: Placed & { k: 'R' }; drawn: number; quick: boolean }
 const OPEN = 1e9;
+/** HC-SR04 წრედში: ECHO ფეხის ზედა და ქვედა გასაღები. */
+interface Sonar { echo: Echo; node: Record<string, string>; up?: Placed & { k: 'R' }; down?: Placed & { k: 'R' }; cm: number; temp: number }
+/** ECHO ფეხის გამოსავალი წინაღობა, Ω, და ბიჯი, რომლითაც დაფა სენსორს უყურებს, s. */
+const DRIVE = 200, LISTEN = 2e-4;
 /** გაშვებული წრედი: დრო, მართვა, გაზომვა და დაზიანება. */
 export class Simulation {
   readonly circuit: Circuit;
@@ -135,6 +140,11 @@ export class Simulation {
       let g = this.gadgets.get(q.uuid); if (!g) { const chip = new Ssd1306(q.params.address); this.gadgets.set(q.uuid, (g = { chip, slave: new Slave(chip), node: {}, drawn: -1, quick: false })); }
       const R = (i: number) => els.find((e) => e.key === `${q.uuid}:${i}`) as Gadget['pull']; g.feed = R(0); g.pull = R(3); if (g.pull) g.pull.r = g.slave.low ? 30 : OPEN; g.drawn = -1; for (const id of ['VCC', 'GND', 'SCL', 'SDA']) g.node[id] = nodeName(con.netOfPin(q.uuid, id));
     }
+    for (const id of this.sonars.keys()) if (!this.project.parts.some((q) => q.uuid === id && q.def === 'sonar')) this.sonars.delete(id);
+    for (const q of this.project.parts) if (q.def === 'sonar') {
+      let g = this.sonars.get(q.uuid); if (!g) this.sonars.set(q.uuid, (g = { echo: new Echo(), node: {}, cm: 0, temp: 20 })); const R = (i: number) => els.find((e) => e.key === `${q.uuid}:${i}`) as Sonar['up'];
+      g.cm = q.control ?? defOf('sonar').control!.default; if (g.cm > FAR && g.cm <= FAR + 1) g.cm = Infinity; g.temp = q.params.temp ?? 20; g.up = R(2); g.down = R(3); this.drive(g); for (const id of ['VCC', 'GND', 'TRIG']) g.node[id] = nodeName(con.netOfPin(q.uuid, id));
+    }
     for (const q of this.project.parts) if (q.def === 'pump') { let m = this.motors.get(q.uuid); if (!m) this.motors.set(q.uuid, (m = { emf: 0, mean: new Mean() })); m.el = els.find((e) => e.key === `${q.uuid}:1`) as Placed & { k: 'V' } | undefined; if (m.el) m.el.v = m.emf; }
     if (this.boards.size) this.wire();
     this.smooth = els.some((e) => e.k === 'C' || e.k === 'L');
@@ -156,6 +166,18 @@ export class Simulation {
   private gadgets = new Map<string, Gadget>(); private motors = new Map<string, { emf: number; el?: Placed & { k: 'V' }; mean: Mean }>();
   /** ტუმბოს ბრუნვა: 1 შეესაბამება 5 V-ს. */
   spin(uuid: string) { const m = this.motors.get(uuid); if (!m?.mean.count) return undefined; const x = m.mean.mean / 5; m.mean = new Mean(); return x; }
+  private sonars = new Map<string, Sonar>();
+  private drive(g: Sonar) { if (g.up) g.up.r = g.echo.out ? DRIVE : OPEN; if (g.down) g.down.r = g.echo.out ? OPEN : DRIVE; }
+  /** სენსორი TRIG ფეხს და კვებას უყურებს. */
+  private listen() {
+    let moved = false; for (const [id, g] of this.sonars) { const v = (n: string) => this.circuit.voltage(g.node[n]) - this.circuit.voltage(g.node.GND), vcc = this.broken.has(id) ? 0 : v('VCC'); if (g.echo.power(vcc > 3.6)) { this.drive(g); moved = true; } g.echo.trigger(v('TRIG') > 1.8, this.circuit.time, g.cm, g.temp, this.project.conditions?.noise ? 7e-6 * (Math.random() + Math.random() + Math.random() - 1.5) * 2 : 0); }
+    if (moved) this.kick();
+  }
+  /** უახლოესი მომენტი, როცა რომელიმე სენსორის ECHO ფეხი გადაირთვება. */
+  private get due() { let t = Infinity; for (const g of this.sonars.values()) t = Math.min(t, g.echo.due ?? Infinity); return t; }
+  private ring() { let moved = false; for (const g of this.sonars.values()) if (g.echo.run(this.circuit.time)) { this.drive(g); moved = true; } if (moved) { this.kick(); if (this.boards.size) this.settle(); } }
+  /** სენსორის ბოლო გაზომვა: რამდენი წამის წინ დაიწყო და რამდენ ხანს გაგრძელდა ექო. */
+  echo(uuid: string) { const l = this.sonars.get(uuid)?.echo.last; return l && { ago: this.circuit.time - l.t, width: l.width }; }
   screen(uuid: string) { return this.gadgets.get(uuid)?.chip; }
   /** მოწყობილობები ახალ ძაბვებს უყურებს. პასუხი true, თუ რომელიმემ წრედი შეცვალა. */
   private respond(): boolean {
@@ -238,17 +260,18 @@ export class Simulation {
   private smooth = false;
   private move(h: number): boolean {
     if (!this.circuit.step(h)) { this.stuck = true; return false; }
-    this.observe(h); if (this.gadgets.size && this.respond()) this.replied = true; for (const b of this.boards.values()) b.watch(); return true;
+    this.observe(h); if (this.gadgets.size && this.respond()) this.replied = true; if (this.sonars.size) this.listen(); for (const b of this.boards.values()) b.watch(); return true;
   }
   /** ნაბიჯი მიკროკონტროლერებთან ერთად: წრედს პროგრამის დრო მიჰყავს. */
   private lead(h: number) {
-    const end = this.circuit.time + h, all = [...this.boards.values()], lively = this.lively || this.bounces.size > 0, turn = Math.min(h, lively ? NOTICE : h, all.length > 1 ? Math.min(TURN, ...all.map((b) => b.patience)) : h);
-    for (let t = this.circuit.time; t < end - 1e-9 && !this.stuck;) { t = Math.min(end, t + turn); for (const b of all) b.run(t); if (lively && t - this.circuit.time >= NOTICE - 1e-9) this.reach(t); }
+    const end = this.circuit.time + h, all = [...this.boards.values()], lively = this.lively || this.bounces.size > 0, turn = Math.min(h, lively ? NOTICE : h, this.sonars.size ? LISTEN : h, all.length > 1 ? Math.min(TURN, ...all.map((b) => b.patience)) : h);
+    for (let t = this.circuit.time; t < end - 1e-9 && !this.stuck;) { t = Math.min(end, t + turn); const due = this.sonars.size ? this.due : Infinity; if (due <= t) { t = Math.max(due, this.circuit.time); for (const b of all) b.run(t); this.reach(t); this.ring(); continue; } for (const b of all) b.run(t); if (lively && t - this.circuit.time >= NOTICE - 1e-9) this.reach(t); }
     this.reach(end);
   }
 
   tick(h: number) {
     if (this.boards.size) { this.lead(h); return; }
+    if (this.sonars.size) { const end = this.circuit.time + h; while (this.circuit.time < end - 1e-9 && !this.stuck) { this.ring(); this.jolt = false; if (!this.move(Math.max(1e-6, Math.min(5e-5, end - this.circuit.time, this.due - this.circuit.time)))) return; } return; }
     // გადართვის შემდეგ კოჭის ძაბვა მიკროწამებში იცვლება, ამიტომ ნაბიჯი 1 µs-დან იზრდება
     if (this.jolt) { this.jolt = false; let done = 0; for (let k = 1e-6; done + k < h * 0.5; k *= 2) { if (!this.circuit.step(k)) { this.stuck = true; return; } done += k; this.record(); } h -= done; }
     if (!this.circuit.step(h)) { this.stuck = true; return; }

@@ -68,6 +68,7 @@ export class Engine {
       // ციფრების გადართვას თვალი კადრზე ოდნავ დიდხანს აერთიანებს; სეგმენტი 3 mA-ზე უკვე კაშკაშაა
       else if (p.def === 'digit4') { const l = s.segments(p.uuid); if (l) { const e = this.eyes.get(p.uuid) ?? l; l.forEach((i, k) => { e[k] += (i - e[k]) * see; }); this.eyes.set(p.uuid, e); f.faces.push([p.uuid, e.map((i) => shine(i, 1.5e-3))]); } }
       else if (p.def === 'pump') { const x = s.spin(p.uuid); if (x !== undefined) f.glow.push([p.uuid, x]); }
+      else if (p.def === 'sonar') { const e = s.echo(p.uuid); f.glow.push([p.uuid, e && e.ago < 0.35 ? 1 : 0]); }
       else if (p.def === 'oled') { const c = s.screen(p.uuid); if (c && (c.version !== this.drawn.get(p.uuid) || now - this.shown > PAUSE)) { this.drawn.set(p.uuid, c.version); f.screens.push([p.uuid, c.picture(), c.glare]); } }
       else if (p.def === 'relay') f.relays.push([p.uuid, s.relay(p.uuid)]);
       else if (p.def === 'nano') { const l = s.lamps(p.uuid); if (l) f.lamps.push([p.uuid, l]); }

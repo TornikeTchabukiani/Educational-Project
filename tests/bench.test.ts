@@ -1,18 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../src/engine/simulation';
 import { newJumper, occupied } from '../src/model/board';
-import { add, apart, assembled, bare, base, circuit, erase, free, halfOf, idOf, inBox, isThing, landing, leaded, live, medium, nature, onBoard, onTheBoard, parse, partOf, pinsOf, place, plant, plug, pourAt, pull, renew, rotate, shelve, standing, things, wayOf, wiring, world, type Bench } from '../src/projects/bench';
-import { next, perform, stages, targets } from '../src/projects/tasks';
+import { add, apart, assembled, bare, base, circuit, erase, free, halfOf, idOf, baseOf, inBox, isThing, landing, leaded, live, medium, nature, onBoard, onTheBoard, parse, partOf, pinsOf, place, plant, plug, pourAt, pull, renew, rotate, shelve, standing, things, wayOf, wiring, world, type Bench } from '../src/projects/bench';
+import { next, perform, plans, stages, targets } from '../src/projects/tasks';
 
 const look = (b: Bench) => ({ b, w: wiring(b), coded: new Set(b.coded ?? []) }), B1 = idOf('B1'), M1 = idOf('M1'), S1 = idOf('S1'), R1 = idOf('R1'), A1 = idOf('A1');
 /** ყველა დავალებას რიგრიგობით ასრულებს ისე, როგორც ღილაკი „თქვენ გააკეთეთ“. */
-function build(b: Bench, each?: (b: Bench) => void): Bench { for (let n = 0; n < 80; n++) { const at = next(look(b)); if (!at) return b; const t = stages[at[0]].tasks[at[1]], c = t.code ? { ...b, coded: [...(b.coded ?? []), t.code] } : perform(t, b); if (!c) throw new Error(`ვერ სრულდება: ${t.text}`); expect(t.done(look(c)), t.text).toBe(true); b = c; each?.(b); } throw new Error('აწყობა არ დასრულდა'); }
+function build(b: Bench, each?: (b: Bench) => void): Bench { for (let n = 0; n < 80; n++) { const at = next(look(b)); if (!at) return b; const t = plans[b.project][at[0]].tasks[at[1]], c = t.code ? { ...b, coded: [...(b.coded ?? []), t.code] } : perform(t, b); if (!c) throw new Error(`ვერ სრულდება: ${t.text}`); expect(t.done(look(c)), t.text).toBe(true); b = c; each?.(b); } throw new Error('აწყობა არ დასრულდა'); }
 
 describe('პროექტების მაგიდა', () => {
   it('აწყობილ მაგიდაზე ყველა დავალება შესრულებულია და წრედი მზა წრედს ემთხვევა', () => { const b = assembled(); expect(next(look(b))).toBeUndefined(); const p = circuit(b, nature()); expect(p.parts.length).toBe(base.parts.length); expect(p.jumpers.length).toBe(base.jumpers.length); expect(p.parts.every((q) => Object.values(q.board).flat().every((h) => h[0] !== 'X'))).toBe(true); });
   it('დაშლილი მაგიდა ნაბიჯ-ნაბიჯ ეწყობა და ბოლოს იგივე წრედი გამოდის', () => {
     const start = apart(); expect(start.parts.every((q) => !Object.keys(q.board).length)).toBe(true); expect(next(look(start))).toEqual([0, 0]); const b = build(start, (c) => { const at = next(look(c)); if (at) for (const h of targets(stages[at[0]].tasks[at[1]], c)) expect(occupied(onBoard(c)).has(h)).toBe(false); });
     const key = (q: Bench) => [...q.parts.map((p) => `${p.ref}${JSON.stringify(Object.entries(p.board).sort())}`), ...q.jumpers.map((j) => `${j.from}${j.to}`)].sort(); expect(key(b)).toEqual(key(assembled())); expect(wayOf(b)).toEqual({ wet: true, to: 'line', bed: true }); expect(b.usb).toBe(A1);
+  });
+  it('წყალსადენი კოშკიც დაშლილი მაგიდიდან ბოლომდე ეწყობა', () => {
+    const start = apart('tower'); expect(next(look(start))).toEqual([0, 0]); expect(next(look(assembled(undefined, 'tower')))).toBeUndefined(); const b = build(start, (c) => { const at = next(look(c)); if (at) for (const h of targets(plans.tower[at[0]].tasks[at[1]], c)) expect(occupied(onBoard(c)).has(h)).toBe(false); });
+    const key = (q: Bench) => [...q.parts.map((p) => `${p.ref}${JSON.stringify(Object.entries(p.board).sort())}`), ...q.jumpers.map((j) => `${j.from}${j.to}`)].sort(); expect(key(b)).toEqual(key(assembled(undefined, 'tower'))); expect(b.at.drain?.in).toBe('upper'); expect(parse(JSON.stringify(b))).toEqual(JSON.parse(JSON.stringify(b)));
+    const t = assembled(undefined, 'tower'), ids = [...Object.keys(t.at), ...baseOf('tower').parts.map((q) => q.uuid)]; for (const id of new Set(ids)) { const c = shelve(t, id); expect(c.at[id], id).toBeNull(); expect(() => { live(c, nature(), 0.02, 0, 'sun', new Map([[idOf('M1', 'tower'), 0.7]])); wiring(c); parse(JSON.stringify(c)); }, id).not.toThrow(); const s = new Simulation(circuit(c, nature())); for (let k = 0; k < 20; k++) s.tick(1e-3); expect(s.stuck, id).toBe(false); if (id !== 'hose') expect(world(place(c, id, 0, 250), id), id).toBeDefined(); }
+    expect(shelve(t, 'stand').at.upper!.in).toBeUndefined(); expect(shelve(t, 'upper').at[idOf('U1', 'tower')]!.in).toBeUndefined(); let all = t; for (const id of ids) all = shelve(all, id); expect(standing(all)).toEqual([]);
   });
   it('დავალება შეერთებას ამოწმებს და არა ხვრელს', () => {
     // R1 სხვა ადგილას დგას: D3 და ჩამკეტი მასთან სხვა სადენებით არის შეერთებული

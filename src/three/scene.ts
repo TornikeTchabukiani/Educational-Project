@@ -97,7 +97,7 @@ export class BoardScene {
     // კადრში დაფაც ეტევა და მის გარშემო მდგომი ყველა მოწყობილობაც
     let [x0, x1, z0, z1] = [LEFT - 0.75, rightOf(this.size) + 0.75, -28, 28]; const devices = this.project?.parts.filter((q) => isSource(q.def)) ?? [];
     for (const [[x, z], d] of devices.length ? devices.map((q) => [q.at ?? HOME, q.def === 'cell-liion' ? 12 : 0] as const) : this.project?.parts.some((q) => q.def === 'nano') ? [] : [[HOME, 0] as const]) { x0 = Math.min(x0, x - 21); x1 = Math.max(x1, x + 21); z0 = Math.min(z0, z - 27 - d); z1 = Math.max(z1, z + 32 + d); }
-    for (const q of this.project?.parts ?? []) if (defOf(q.def).remote && onBoard(q)) { const [x, z] = remoteSpot(q, this.size); x0 = Math.min(x0, x - 42); x1 = Math.max(x1, x + 42); z0 = Math.min(z0, z - 42 - (top ? 16 : q.def === 'pump' ? 92 : 66)); z1 = Math.max(z1, z + 40); } else if (q.def === 'oled' && onBoard(q)) z1 = Math.max(z1, 44);
+    for (const q of this.project?.parts ?? []) if (defOf(q.def).remote && onBoard(q)) { const [x, z] = remoteSpot(q, this.size), long = q.def === 'sonar'; x0 = Math.min(x0, x - (long ? 16 : 42)); x1 = Math.max(x1, x + (long ? 226 : 42)); z0 = Math.min(z0, z - 42 - (top ? 16 : q.def === 'pump' ? 92 : long ? 34 : 66)); z1 = Math.max(z1, z + 40); } else if (q.def === 'oled' && onBoard(q)) z1 = Math.max(z1, 44);
     if (this.pod) z1 = Math.max(z1, 82);
     const { aspect } = this.camera, k = Math.max(1, (x1 - x0 + 17) / 79 / aspect, (z1 - z0 + 18) / (top ? 79 : 92)), cx = (x0 + x1) / 2, cz = z1 - z0 > 70 ? (z0 + z1) / 2 : 0;
     const reach = Math.max(75, (x1 - x0) / 2 + 12); this.sun.position.set(cx - 45, 120, 55); this.sun.target.position.set(cx, 0, 0); Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, far: 200 + reach }); this.sun.shadow.camera.updateProjectionMatrix();
@@ -112,11 +112,12 @@ export class BoardScene {
     if (turned && this.project) this.setProject(this.project);
   }
 
+  /** ბოლოს გახსნილი წრედი: ახალზე კადრი თავიდან ეწყობა. */ private opened?: string;
   setProject(all: Project) {
     const p = boardView(all), size = all.size ?? 'half'; this.project = p;
     const pod = p.instruments.some((q) => q.kind === 'logic');
     if (size !== this.size) { this.board.removeFromParent(); dispose(this.board); this.size = size; this.board = makeBoard(size); this.scene.add(this.board); this.view(this.mode); }
-    if (pod !== this.pod) { this.pod = pod; this.view(this.mode); }
+    if (pod !== this.pod || all.uuid !== this.opened) { this.pod = pod; this.opened = all.uuid; this.view(this.mode); }
     const want = new Map<string, { sig: string; make: () => THREE.Group }>();
     for (const q of p.parts) want.set(q.uuid, { sig: JSON.stringify([this.mode, q.def, q.params, q.board, q.at, q.via, (isSource(q.def) || defOf(q.def).remote) && size]), make: () => makePart(q, this.mode, true, size) });
     // სადენი კორპუსსა და სხვა სადენს ზემოდან უვლის, ამიტომ მისი ფორმა მეზობლებზეც არის დამოკიდებული

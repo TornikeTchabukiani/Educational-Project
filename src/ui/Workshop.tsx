@@ -215,7 +215,7 @@ export function Workshop() {
       if (isSource(t.def)) { addSource.current(t.def, t.id, t.like); return true; }
       const c = candidate(t.def, S()?.holeAt(x, y, 4), S()?.pointAt(x, y), t.rot);
       if (!c?.ok) { refuse({ holes: c?.bad?.holes ?? [], text: `${t.id ? live.current.project.parts.find((q) => q.uuid === t.id)?.ref : defOf(t.def).name} აქ არ ეტევა. ${c?.bad?.text ?? 'ფეხები დაფის კიდეს სცდება.'}` }); return false; }
-      const p = store.get().project, d = defOf(t.def), uuid = t.id ?? newId(), at = d.remote ? remoteFree(p, c.board, t.id) : undefined, spotted = at ? { at } : {};
+      const p = store.get().project, d = defOf(t.def), uuid = t.id ?? newId(), at = d.remote ? remoteFree(p, c.board, t.id, t.def) : undefined, spotted = at ? { at } : {};
       if (t.id) store.edit({ ...p, parts: p.parts.map((q) => (q.uuid === t.id ? { ...q, board: c.board, ...spotted } : q)) });
       else store.edit({ ...p, parts: [...p.parts, { uuid, ref: nextRef(p, d.refPrefix), def: d.id, params: defaults(d), ...t.like, board: c.board, ...spotted }] });
       if (d.remote) { S()?.setProject(store.get().project); S()?.view(viewRef.current); }
