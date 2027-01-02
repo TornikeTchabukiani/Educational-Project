@@ -102,7 +102,7 @@ function setup(v: any): SpiceSetup | undefined {
 function initial(): Project { const s = read(KEY); try { return s ? parseProject(s) : emptyProject(); } catch { return emptyProject(); } }
 
 /** სტატია, საიდანაც წრედი სახელოსნოში გაიხსნა. */
-export interface Origin { id: string; title: string; /** გვერდი, სადაც დაბრუნება უნდა: სტატია ცნობარშია, პროექტი კი თავის განყოფილებაში. */ page?: 'projects' }
+export interface Origin { id: string; title: string; /** გვერდი, სადაც დაბრუნება უნდა: სტატია ცნობარშია, პროექტი კი თავის განყოფილებაში. */ page?: 'projects' | 'robotics' }
 function origin(): Origin | undefined { try { const o = JSON.parse(read(ORIGIN) ?? 'null'); return typeof o?.id === 'string' && typeof o.title === 'string' ? o : undefined; } catch { return undefined; } }
 
 interface State { origin?: Origin; project: Project; past: Project[]; future: Project[]; level: Level }

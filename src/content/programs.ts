@@ -3817,6 +3817,188 @@ int main(void) {
   }
 }
 ` },
+  armtest: { title: 'ძრავის შემოწმება', view: 'none', code: `#include <Servo.h>
+
+Servo dzrava;
+
+void setup() {
+  dzrava.attach(8);
+}
+
+void loop() {
+  dzrava.write(0);
+  delay(1000);
+  dzrava.write(90);
+  delay(1000);
+  dzrava.write(180);
+  delay(1000);
+}
+` },
+  armbase: { title: 'ფუძის ბრუნვა', view: 'none', code: `#include <Servo.h>
+
+Servo pudze;
+
+void setup() {
+  pudze.attach(8);
+}
+
+void loop() {
+  for (int k = 30; k <= 150; k++) {     // წინ
+    pudze.write(k);
+    delay(15);
+  }
+  for (int k = 150; k >= 30; k--) {     // და უკან
+    pudze.write(k);
+    delay(15);
+  }
+}
+` },
+  armlinks: { title: 'მხარი და იდაყვი', view: 'none', code: `#include <Servo.h>
+
+Servo pudze, mxari, idayvi;
+
+// s არის გავლილი გზის ნაწილი: 0 დასაწყისია, 100 კი ბოლო
+void poza(int s) {
+  mxari.write(map(s, 0, 100, 110, 45));
+  idayvi.write(map(s, 0, 100, 60, 125));
+  delay(20);
+}
+
+void setup() {
+  pudze.attach(8);
+  mxari.attach(9);
+  idayvi.attach(10);
+  pudze.write(90);
+}
+
+void loop() {
+  for (int s = 0; s <= 100; s++) poza(s);
+  for (int s = 100; s >= 0; s--) poza(s);
+}
+` },
+  armclaw: { title: 'მარწუხის შემოწმება', view: 'none', code: `#include <Servo.h>
+
+const int GIA = 60, DAXURULI = 84;
+Servo pudze, mxari, idayvi, marwuxi;
+
+void setup() {
+  pudze.attach(8);
+  mxari.attach(9);
+  idayvi.attach(10);
+  marwuxi.attach(11);
+  pudze.write(90);
+  mxari.write(80);
+  idayvi.write(100);
+}
+
+void loop() {
+  marwuxi.write(GIA);
+  delay(1000);
+  marwuxi.write(DAXURULI);
+  delay(1000);
+}
+` },
+  arm: { title: 'მექანიკური მკლავი', view: 'none', code: `#include <Servo.h>
+
+const int DZRAVEBI[4] = {8, 9, 10, 11};        // ფუძე, მხარი, იდაყვი, მარწუხი
+const int SAXELUREBI[4] = {A3, A2, A1, A0};
+const int GILAKI = 2, MAQS = 20;
+const unsigned long NABIJI = 12;               // ერთი გრადუსი ამდენ მილიწამში
+
+// კუბი A წერტილიდან B-ში და უკან: ოთხივე ძრავის კუთხე ყოველ პოზაში
+byte pozebi[MAQS][4] = {
+  {150, 57, 107, 60}, {150, 24, 120, 60}, {150, 24, 120, 84}, {150, 57, 107, 84},
+  {30, 57, 107, 84},  {30, 24, 120, 84},  {30, 24, 120, 60},  {30, 57, 107, 60},
+  {30, 24, 120, 60},  {30, 24, 120, 84},  {30, 57, 107, 84},  {150, 57, 107, 84},
+  {150, 24, 120, 84}, {150, 24, 120, 60}
+};
+int raodenoba = 14, nomeri = 0;
+bool imeorebs = true, axali = false;           // მოძრაობას იმეორებს; ახალი ჩანაწერი იწყება
+
+Servo dzravebi[4];
+int saidan[4] = {90, 90, 90, 60}, axla[4] = {90, 90, 90, 60};
+int gavlili = 0, gza = 0;                      // რამდენი გრადუსი გავიარეთ და რამდენია სულ
+unsigned long bolo = 0, dacheris = 0;
+bool dacherili = false, grdzeli = false;
+
+void gaushvi(int i) {                          // მოძრაობა i პოზისკენ
+  nomeri = i;
+  gavlili = gza = 0;
+  for (int k = 0; k < 4; k++) {
+    saidan[k] = axla[k];
+    gza = max(gza, abs(pozebi[i][k] - axla[k]));
+  }
+}
+
+void gaimeore() {
+  if (gavlili >= gza) {                        // პოზაში მივედით: მცირე პაუზა და შემდეგი
+    if (millis() - bolo > 250) gaushvi((nomeri + 1) % raodenoba);
+    return;
+  }
+  if (millis() - bolo < NABIJI) return;
+  bolo = millis();
+  gavlili++;
+  for (int k = 0; k < 4; k++) {                // ოთხივე ძრავა ერთდროულად მიდის
+    axla[k] = saidan[k] + (long)(pozebi[nomeri][k] - saidan[k]) * gavlili / gza;
+    dzravebi[k].write(axla[k]);
+  }
+}
+
+void saxelurit() {
+  if (millis() - bolo < 20) return;
+  bolo = millis();
+  for (int k = 0; k < 4; k++) {
+    int mizani = k < 3 ? map(analogRead(SAXELUREBI[k]), 0, 1023, 0, 180)
+                       : map(analogRead(SAXELUREBI[k]), 0, 1023, 55, 95);
+    axla[k] += constrain(mizani - axla[k], -3, 3);   // მკვეთრი ნახტომის გარეშე
+    dzravebi[k].write(axla[k]);
+  }
+}
+
+void mokle() {                                 // პოზის დამახსოვრება
+  if (imeorebs) return;
+  if (axali) { raodenoba = 0; axali = false; }
+  if (raodenoba == MAQS) return;
+  for (int k = 0; k < 4; k++) pozebi[raodenoba][k] = axla[k];
+  raodenoba++;
+  Serial.print("პოზა ");
+  Serial.println(raodenoba);
+}
+
+void gadartva() {                              // გამეორება ან ხელით მართვა
+  imeorebs = !imeorebs;
+  axali = !imeorebs;
+  digitalWrite(LED_BUILTIN, imeorebs);
+  Serial.println(imeorebs ? "ვიმეორებ" : "სახელურებით");
+  if (imeorebs) gaushvi(0);
+}
+
+void gilaki() {
+  bool dachera = digitalRead(GILAKI) == LOW;
+  if (dachera && !dacherili) { dacheris = millis(); grdzeli = false; }
+  if (dachera && !grdzeli && millis() - dacheris > 800) { grdzeli = true; gadartva(); }
+  if (!dachera && dacherili && !grdzeli && millis() - dacheris > 30) mokle();
+  dacherili = dachera;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(GILAKI, INPUT_PULLUP);
+  pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, HIGH);
+  for (int k = 0; k < 4; k++) {
+    dzravebi[k].write(axla[k]);
+    dzravebi[k].attach(DZRAVEBI[k]);
+  }
+  gaushvi(0);
+}
+
+void loop() {
+  gilaki();
+  if (imeorebs) gaimeore();
+  else saxelurit();
+}
+` },
   floatread: { title: 'ავზში წყალია?', view: 'none', code: `const int TIVTIVA = 2, LED = 3;
 
 void setup() {

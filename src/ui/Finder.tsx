@@ -6,7 +6,7 @@ import { experiments, open } from '../lab/experiments';
 import { labItems } from '../lab/items';
 import { lab } from '../lab/store';
 import { defOf } from '../model/library';
-import { ready } from '../projects/names';
+import { ready, roomOf } from '../projects/names';
 import { find, ownerOf, type Hit, type Kind } from '../search/find';
 import { usePhone } from './device';
 import { visit } from './Learn';
@@ -20,7 +20,7 @@ const FEW = 5;
 /** მზა წრედი სახელოსნოში იხსნება; წინა წრედი ღილაკით „უკან“ ბრუნდება. */
 export function openCircuit(id: string) {
   const c = circuits[id as CircuitId], owner = ownerOf(id), drawing = drawings[id];
-  const own = ready.find((q) => q.id === id); store.open(drawing ? withSheet(c, drawing) : c, own ? { id, title: own.title, page: 'projects' } : { id: owner, title: pageOf(owner)?.title ?? c.title });
+  const own = ready.find((q) => q.id === id); store.open(drawing ? withSheet(c, drawing) : c, own ? { id, title: own.title, page: roomOf(own.id) } : { id: owner, title: pageOf(owner)?.title ?? c.title });
 }
 function go(h: Hit) {
   if (h.kind === 'circuit') { openCircuit(h.id); location.hash = 'workshop'; }
@@ -47,7 +47,7 @@ export function Results({ q, kinds, take, busy, title, none }: { q: string; kind
       {kinds.filter((k) => found.has(k)).map((k) => { const list = found.get(k)!, all = more.includes(k); return (
         <section key={k} aria-label={names[k]}><h3>{names[k]}</h3><ul>
           {(all ? list : list.slice(0, FEW)).map((h) => <li key={h.id}>{k === 'article' || k === 'project'
-            ? <a className="hit" href={`#${k === 'project' ? 'projects' : 'reference'}/${h.id}`} onClick={leave}><b>{h.title}</b><small>{h.note}</small></a>
+            ? <a className="hit" href={`#${k === 'project' ? roomOf(h.id) : 'reference'}/${h.id}`} onClick={leave}><b>{h.title}</b><small>{h.note}</small></a>
             : <button className="hit" title={opens[k]} disabled={busy && k === 'circuit'} onClick={() => { if (!take?.(h)) go(h); }}><b>{h.title}</b><small>{h.note}</small></button>}</li>)}
         </ul>{list.length > FEW && <button className="morehits" aria-expanded={all} onClick={() => setMore(all ? more.filter((x) => x !== k) : [...more, k])}>{all ? 'ნაკლების ჩვენება' : `კიდევ ${list.length - FEW}`}</button>}</section>); })}
     </div>

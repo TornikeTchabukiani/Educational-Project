@@ -4,7 +4,7 @@ import { defaults, defOf } from '../model/library';
 import { nanoPins } from '../model/mcu';
 import { ideal } from '../model/real';
 
-type Row = [ref: string, def: string, board: Record<string, string>, params?: Params, control?: number];
+type Row = [ref: string, def: string, board: Record<string, string>, params?: Params, control?: number, /** დაფის უკან მდგომი ნივთის ადგილი. */ at?: [number, number]];
 const uid = (circuit: number, n: number) => `5e1f0000-0000-4000-8000-${String(circuit).padStart(4, '0')}${String(n).padStart(8, '0')}`;
 const RED = '#c62f2f', BLACK = '#22262b', BLUE = '#2463b5', GREEN = '#2f8f45', YELLOW = '#e0a11b', ORANGE = '#e8742a', VIOLET = '#7a3f98', WHITE = '#e9e6dc', GREY = '#7d8783';
 
@@ -14,8 +14,8 @@ const bend = (q: string): [number, number] => { const [c, r] = q.split('/').map(
 function make(no: number, title: string, rows: Row[], wires: [from: string, to: string, color: string, via?: string][], meters: [MeterMode, string, string][] = [], size: BoardSize = 'half'): Project {
   // გენერატორი დაფის მარცხნივ დგას, კვების ბლოკი კი მარჯვნივ, რომ ერთმანეთს არ დაფარონ
   const both = rows.some((r) => r[1] === 'supply') && rows.some((r) => r[1] === 'generator');
-  const parts: Part[] = rows.map(([ref, def, board, over, control], i) => ({
-    uuid: uid(no, i + 1), ref, def, params: { ...defaults(defOf(def)), ...over }, ...(both && def === 'supply' ? { at: [rightOf(size) + 27.75, 0] as [number, number] } : {}), ...(control === undefined ? {} : { control }),
+  const parts: Part[] = rows.map(([ref, def, board, over, control, at], i) => ({
+    uuid: uid(no, i + 1), ref, def, params: { ...defaults(defOf(def)), ...over }, ...(both && def === 'supply' ? { at: [rightOf(size) + 27.75, 0] as [number, number] } : {}), ...(at ? { at } : {}), ...(control === undefined ? {} : { control }),
     board: Object.fromEntries(Object.entries(board).map(([k, v]) => [k, v.split(' ')])),
   }));
   return { format: 'electro-project', version: 2, uuid: uid(no, 0), title, source: 'board', ...(size === 'half' ? {} : { size }), parts, jumpers: wires.map(([from, to, color, via], i) => ({ uuid: uid(no, 100 + i), from, to, color, ...(via ? { via: via.split(' ').map(bend) } : {}) })),
@@ -292,6 +292,9 @@ export const circuits = {
     [['a12', rail('FP', 12), RED], ['a14', rail('FN', 14), BLACK], ['e19', 'f19', RED], ['a19', rail('FP', 19), RED], flat('i6', 20, GREEN), flat('j5', 21, YELLOW), ['e22', 'f22', BLACK], ['a22', rail('FN', 22), BLACK], ['j4', 'j26', ORANGE, '4/11.9 26/11.9'], ['a27', rail('FN', 27), BLACK]]),
   servo: make(130, 'სერვოძრავა D9 ფეხზე', [NANO(15), ['V1', 'supply', { '+': 'FP1', '-': 'FN1' }, { current: 2 }], ['M1', 'servo', { GND: 'g10', VCC: 'g11', SIG: 'g12' }], ['C1', 'capacitor-pol', { '+': 'c1', '-': 'c2' }, { capacitance: 4.7e-4 }], ['RV1', 'potentiometer', { 1: 'h7', W: 'h6', 2: 'h5' }, {}, 0.5]],
     [['j18', 'BP15', RED], ['j16', 'BN13', BLACK], ['BP4', 'j5', RED], ['BN6', 'j7', BLACK], flat('i26', 6, YELLOW), ['a1', 'FP2', RED], ['a2', 'FN3', BLACK], ['a10', rail('FN', 10), BLACK], ['e10', 'f10', BLACK], ['e11', 'f11', RED], flat('b26', 12, ORANGE), ['e12', 'f12', ORANGE], ['a18', 'FN15', BLACK]], [['A', 'FP10', 'a11']]),
+  // მექანიკური მკლავი: ძრავების სადენები უკნიდან მოდის და მართვის ფეხების თავზე ჯდება. უკანა ზოლები ძრავებს კვებავს, წინა კი სახელურებს
+  arm: make(131, 'მექანიკური მკლავი', [NANO_LEFT('A1', 1), ['V1', 'supply', { '+': 'BP50', '-': 'BN50' }, { current: 3 }], ...[5, 4, 3, 2].map((c, i): Row => [`M${i + 1}`, 'servo', { GND: `BN${6 + i}`, VCC: `BP${6 + i}`, SIG: `j${c}` }, {}, undefined, [-46 + 88 * i, -80]]), ...[19, 27, 35, 43].map((c, i): Row => [`RV${i + 1}`, 'potentiometer', { 1: `e${c}`, W: `e${c + 1}`, 2: `e${c + 2}` }, {}, 0.5]), ['SW1', 'button', { 1: 'f51 e51', 2: 'f53 e53' }], ['C1', 'capacitor-pol', { '+': 'h58', '-': 'h59' }, { capacitance: 1e-3 }]],
+    [['a12', rail('FP', 12), RED], ['a14', rail('FN', 14), BLACK], ['a7', 'a20', YELLOW, '7/-4.2 20/-4.2'], ['a6', 'a28', GREEN, '6/-5 28/-5'], flat('c5', 36, BLUE), flat('b4', 44, '#7a3f98'), ...[19, 27, 35, 43].flatMap((c): [string, string, string][] => [[`a${c}`, rail('FN', c), BLACK], [`a${c + 2}`, rail('FP', c + 2), RED]]), flat('j11', 51, ORANGE), ['a53', rail('FN', 53), BLACK], ['BN46', 'FN46', BLACK], ['j58', rail('BP', 58), RED], ['j59', rail('BN', 59), BLACK]], [], 'full'),
   // პროექტი: დაფა მარცხნივ დგას, სენსორისა და ტუმბოს სადენები უკნიდან მოდის, ეკრანი კი წინ არის
   irrigation: make(127, 'ავტომატური სარწყავი სისტემა', [NANO_LEFT('A1', 1), ['BT1', 'cell-liion', { '+': 'g41', '-': 'FN50' }, { soc: 90 }], ['DS1', 'oled', { GND: 'a26', VCC: 'a27', SCL: 'a28', SDA: 'a29' }], ['B1', 'soil', { AOUT: 'g18', VCC: 'g19', GND: 'g20' }], ['S1', 'float', { 1: 'g23', 2: 'g24' }], ['M1', 'pump', { '-': 'g36', '+': 'g37' }],
     ['Q1', 'nmos', { S: 'f31', G: 'f32', D: 'f33' }], ['R1', 'resistor', { 1: 'j25', 2: 'j29' }, { resistance: 220 }], ['R2', 'resistor', { 1: 'j32', 2: rail('BN', 36) }, { resistance: 10000 }], ['D1', 'diode', { A: 'f36', K: 'f41' }]],

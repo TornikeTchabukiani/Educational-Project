@@ -6,16 +6,17 @@ import { defaults, defOf, isSource } from '../model/library';
 import type { Jumper, Meter, MeterMode, Params, Part, Point, Program, Project } from '../model/types';
 import { newId } from '../model/uuid';
 import { enough, fresh, gauge, level, pour, SPOTS, step, wetAt, type Garden, type Sky, type Way } from './garden';
+import { armNature, carry, loads, settle, type Arm, type Pose } from './arm';
 import { AREA, EYE, flow, full, height, STAND, type Layout, type Tower } from './tower';
 
 /*
  * პროექტების მაგიდა. ყოველი ნივთი ცალკე დგას: მაგიდაზე, ყუთში, ავზში, სამაკეტო დაფაზე ან თაროზე.
  * ზომები მილიმეტრებშია, მაგიდის შუა წერტილიდან; x მარჯვნივ იზრდება, z კი მოსწავლისკენ. კუთხე გრადუსებშია.
  */
-export type Box = 'bed' | 'tank' | 'stand' | 'upper';
+export type Box = 'bed' | 'tank' | 'stand' | 'upper' | 'rig';
 /** პროექტები, რომელთა მაგიდაც მზადაა. */
-export type ProjectId = 'irrigation' | 'tower';
-export interface Spot { x: number; z: number; rot?: number; /** ჭურჭელი, რომლის შიგნითაც დევს; კოორდინატი მაშინ ჭურჭლის შუიდან ითვლება. */ in?: Box; /** ტივტივას სიმაღლე ავზში, სმ. */ y?: number }
+export type ProjectId = 'irrigation' | 'tower' | 'arm';
+export interface Spot { x: number; z: number; rot?: number; /** ჭურჭელი, რომლის შიგნითაც დევს; კოორდინატი მაშინ ჭურჭლის შუიდან ითვლება. */ in?: Box; /** ტივტივას სიმაღლე ავზში, სმ. მკლავის ნაწილისთვის: რიგითი ადგილი. */ y?: number }
 export interface Bench {
   format: 'gonieri-bench'; version: 1; uuid: string; title: string; project: ProjectId;
   /** დეტალები და მოდულები. board-ში მხოლოდ ის ფეხებია, რომლებიც ხვრელშია. */ parts: Part[]; jumpers: Jumper[];
@@ -28,12 +29,12 @@ export interface Bench {
 }
 export const TABLE = { w: 600, d: 400 };
 export const BED = { w: 232, d: 100, h: 72 }, TANK = { w: 132, d: 92, h: 112 }, UPPER = { w: 124, d: 88, h: 110 }, SHELF = { w: 146, d: 104, h: STAND * 10 };
-export const BOXES: Record<Box, { w: number; d: number; h: number }> = { bed: BED, tank: TANK, stand: SHELF, upper: UPPER };
+export const BOXES: Record<Box, { w: number; d: number; h: number }> = { bed: BED, tank: TANK, stand: SHELF, upper: UPPER, rig: { w: 100, d: 100, h: 9 } };
 /** ონკანის ბოლო და გადამღვრელი მილი ზედა ავზის შუა წერტილიდან, მმ. */
 export const SPOUT: Point = [96, 8], DRAIN: Point = [-109, 24];
 export const METER = '5e1f0000-0000-4000-8000-0127000000ff';
 export const base = circuits.irrigation as Project;
-const BASES: Record<ProjectId, Project> = { irrigation: base, tower: circuits.tower as Project };
+const BASES: Record<ProjectId, Project> = { irrigation: base, tower: circuits.tower as Project, arm: circuits.arm as Project };
 export const baseOf = (b: { project: ProjectId } | ProjectId) => BASES[typeof b === 'string' ? b : b.project];
 export const idOf = (ref: string, project: ProjectId = 'irrigation') => BASES[project].parts.find((q) => q.ref === ref)!.uuid;
 
@@ -51,6 +52,12 @@ export const things: Record<string, Thing> = {
   tap: { name: 'ონკანი', about: 'ონკანზე დაჭერა მას ხსნის და კეტავს. ნაკადის სიძლიერე წყლის დონეზეცაა დამოკიდებული.', half: [0, 0] },
   drain: { name: 'გადამღვრელი მილი', about: 'ზედა ავზში 8,8 სმ-ზე მაღლა ასული წყალი ამ მილით ჭაში ბრუნდება. ის პროგრამის გარეშეც მუშაობს.', half: [30, 88] },
   cup: { name: 'ჭიქა', about: 'ონკანის ქვეშ დგას და 360 მლ წყალს იტევს. სავსე ჭიქა ჭის თავზე მიიტანეთ და წყალი უკან ჩაისხმება.', half: [39, 39] },
+  rig: { name: 'ფუძე', about: 'მძიმე ფუძე მკლავს აკავებს. მის შუაში ფუძის ძრავა დგას, წინა კიდიდან კი ოთხივე ძრავის სადენები გამოდის.', half: [52, 52] },
+  turn: { name: 'მბრუნავი პლატფორმა', about: 'ფუძის ძრავის ღერძზე დგას და მთელ მკლავთან ერთად 180 გრადუსით ბრუნავს.', half: [37, 37] },
+  arm1: { name: 'მხარი', about: 'სახსრებს შორის 8 სმ-ია. მხრის ძრავა მთელ მკლავს ასწევს, ამიტომ მას ყველაზე დიდი დატვირთვა აქვს.', half: [54, 20] },
+  arm2: { name: 'წინამხარი', about: 'სიგრძე 8 სმ-ია. ბოლოში მარწუხის ძრავის კალათი აქვს.', half: [60, 24] },
+  claw: { name: 'მარწუხი', about: 'ერთ თითს ძრავა აბრუნებს, მეორეს კი კბილანა საპირისპირო მხარეს ამოძრავებს. ამიტომ თითები ერთდროულად იხურება.', half: [46, 30] },
+  cube: { name: 'კუბი', about: 'გვერდი 24 მმ-ია, მასა 15 გრამი. სადაც გინდათ, იქ დადეთ და მკლავი მასთან მიიყვანეთ.', half: [13, 13] },
   jug: { name: 'სარწყავი დოქი', about: 'ყუთის ან ავზის თავზე მიიტანეთ და გააჩერეთ: წყალი დაისხმება.', half: [64, 52] },
   bank: { name: 'პაუერბანკი', about: 'USB კაბელით დაფას 5 V ძაბვას აძლევს. პროგრამის ჩაწერისას ნამდვილი დაფა კომპიუტერს უერთდება, შემდეგ კი კვებად პაუერბანკიც საკმარისია.', half: [74, 37] },
   meter: { name: 'მულტიმეტრი', about: 'შუპები დაფის ხვრელებში ჩადგით. ძაბვა ორ წერტილს შორის იზომება, დენისთვის კი წრედი უნდა გაწყვიტოთ და ხელსაწყო შუაში ჩართოთ.', half: [43, 78], article: 'multimeter' },
@@ -63,10 +70,12 @@ const RENAMED: Partial<Record<ProjectId, Record<string, Partial<Thing>>>> = { to
 export const thingOf = (b: { project: ProjectId }, id: string): Thing => ({ ...things[id], ...RENAMED[b.project]?.[id] });
 /** სადენებიანი ნაწილი: თვითონ მაგიდაზე დგას, დაფაში კი მისი სადენები ჯდება. */
 export const leaded = (def: string) => isSource(def) || !!defOf(def).remote;
-export const pinsOf = (def: string) => (def === 'soil' ? ['GND', 'VCC', 'AOUT'] : def === 'sonar' ? ['VCC', 'TRIG', 'ECHO', 'GND'] : def === 'float' ? ['1', '2'] : def === 'pump' ? ['+', '-'] : ['-', '+']);
-const HALF: Record<string, [number, number]> = { soil: [50, 13], sonar: [24, 16], float: [30, 11], pump: [30, 14], 'cell-liion': [13, 40], 'cell-aa': [26, 32], 'battery-9v': [15, 30], 'cell-coin': [13, 14], supply: [22, 20], generator: [22, 20], nano: [24, 11], oled: [15, 16] };
+export const pinsOf = (def: string) => (def === 'soil' ? ['GND', 'VCC', 'AOUT'] : def === 'servo' ? ['GND', 'VCC', 'SIG'] : def === 'sonar' ? ['VCC', 'TRIG', 'ECHO', 'GND'] : def === 'float' ? ['1', '2'] : def === 'pump' ? ['+', '-'] : ['-', '+']);
+const HALF: Record<string, [number, number]> = { soil: [50, 13], sonar: [24, 16], servo: [20, 9], float: [30, 11], pump: [30, 14], 'cell-liion': [13, 40], 'cell-aa': [26, 32], 'battery-9v': [15, 30], 'cell-coin': [13, 14], supply: [22, 20], generator: [22, 20], nano: [24, 11], oled: [15, 16] };
 export const partOf = (b: Bench, id: string) => b.parts.find((q) => q.uuid === id);
-export const nameOf = (b: Bench, id: string) => { const q = partOf(b, id); return q ? (['nano', 'oled', 'soil', 'float', 'pump', 'cell-liion', 'sonar'].includes(q.def) ? { sonar: 'HC-SR04 სენსორი', nano: 'Arduino Nano', oled: 'OLED ეკრანი', soil: 'ნიადაგის სენსორი', float: 'ტივტივა', pump: 'წყლის ტუმბო', 'cell-liion': '18650 აკუმულატორი' }[q.def]! : defOf(q.def).name) : isThing(id) ? thingOf(b, id).name : 'სადენი'; };
+export const nameOf = (b: Bench, id: string) => { const q = partOf(b, id); return q ? (['nano', 'oled', 'soil', 'float', 'pump', 'cell-liion', 'sonar', 'servo'].includes(q.def) ? { servo: servoName(b, id), sonar: 'HC-SR04 სენსორი', nano: 'Arduino Nano', oled: 'OLED ეკრანი', soil: 'ნიადაგის სენსორი', float: 'ტივტივა', pump: 'წყლის ტუმბო', 'cell-liion': '18650 აკუმულატორი' }[q.def]! : defOf(q.def).name) : isThing(id) ? thingOf(b, id).name : 'სადენი'; };
+/** ძრავას სახელს მისი სახსარი აძლევს. */
+function servoName(b: Bench, id: string) { const s = b.at[id], k = s?.in === 'rig' ? (s.y ?? 0) / 2 : -1; return k < 0 ? 'სერვოძრავა SG90' : ['ფუძის ძრავა', 'მხრის ძრავა', 'იდაყვის ძრავა', 'მარწუხის ძრავა'][k]; }
 export const halfOf = (b: Bench, id: string): [number, number] => { const [w, d] = things[id]?.half ?? HALF[partOf(b, id)?.def ?? ''] ?? [12, 8], r = Math.abs(((b.at[id]?.rot ?? 0) * Math.PI) / 180), c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)); return [w * c + d * s, w * s + d * c]; };
 export const onTheBoard = (q: Part) => !leaded(q.def) && Object.keys(q.board).length > 0;
 export const shelved = (b: Bench, id: string) => b.at[id] === null;
@@ -100,10 +109,20 @@ export function free(b: Bench, id: string, x: number, z: number): Point {
   for (let r = 6; r < 1000; r += 6) for (let k = 0; k < 32; k++) { const t = (k / 32) * 2 * Math.PI, [u, v] = clampTo(a + r * Math.cos(t), c + r * Math.sin(t), half); if (ok(u, v)) return [u, v]; }
   return [a, c];
 }
+/* ---------- მექანიკური მკლავი ---------- */
+/** მკლავის ადგილები ქვემოდან ზემოთ: ყოველი ნაწილი წინას ეყრდნობა. */
+export const SLOTS = ['servo', 'turn', 'servo', 'arm1', 'servo', 'arm2', 'servo', 'claw'] as const;
+/** რომელი ნაწილი დგას მკლავის k ადგილას. */
+export const slotted = (b: Bench, k: number) => Object.keys(b.at).find((id) => b.at[id]?.in === 'rig' && b.at[id]!.y === k);
+/** პირველი თავისუფალი ადგილი, თუ ის ამ ნაწილისთვისაა. */
+export function seatFor(b: Bench, id: string): number | undefined { if (b.at[id]?.in === 'rig') return b.at[id]!.y; const k = SLOTS.findIndex((_, i) => !slotted(b, i)); return k >= 0 && SLOTS[k] === (partOf(b, id)?.def ?? id) ? k : undefined; }
+/** ნაწილის მოხსნისას ყველაფერი, რაც მას ეყრდნობა, მაგიდაზე ჩამოდის. */
+function topple(b: Bench, k: number): Bench { const w = world(b, 'rig')!; let c = b; const ids = SLOTS.flatMap((_, i) => (i > k ? (slotted(b, i) ?? []) : [])); for (const id of ids) c = { ...c, at: { ...c.at, [id]: null } }; ids.forEach((id, i) => { const [x, z] = free(c, id, w.x + (i % 2 ? 150 : -150), w.z - 60 + 40 * i); c = { ...c, at: { ...c.at, [id]: { x: Math.round(x), z: Math.round(z) } } }; }); return c; }
 /** სად დგება ნივთი, თუ მას (x, z) წერტილში დავდებთ. tight: სხვა ნივთებისგან თავისუფალ ადგილს ეძებს. */
 export function landing(b: Bench, id: string, x: number, z: number, tight = true): Spot {
   const q = partOf(b, id), old = b.at[id], rot = old?.in ? undefined : old?.rot, keep = rot ? { rot } : {};
   if (q?.def === 'soil') { const bed = inBox(b, 'bed', x, z), tank = inBox(b, 'tank', x, z); if (bed) return { in: 'bed', x: Math.round(Math.max(-98, Math.min(98, bed[0]))), z: 26 }; if (tank) return { in: 'tank', x: Math.max(-50, Math.min(50, tank[0])), z: 20 }; }
+  if (b.project === 'arm' && inBox(b, 'rig', x, z, 34)) { const k = seatFor(b, id); if (k !== undefined) return { in: 'rig', x: 0, z: 0, y: k }; }
   // სენსორის სამაგრი ზედა ავზსაც ერგება და ჭასაც
   if (q?.def === 'sonar') for (const c of ['upper', 'tank'] as const) { const p = inBox(b, c, x, z); if (p) return { in: c, x: Math.round(Math.max(-22, Math.min(34, p[0]))), z: -4 }; }
   if (id === 'upper' && inBox(b, 'stand', x, z)) return { in: 'stand', x: 0, z: 0 }; if (id === 'drain' && inBox(b, 'upper', x, z, 60)) return { in: 'upper', x: 0, z: 0 };
@@ -117,7 +136,7 @@ const put = (b: Bench, id: string, s: Spot | null): Bench => ({ ...b, at: { ...b
 const setPart = (b: Bench, id: string, f: (q: Part) => Part): Bench => ({ ...b, parts: b.parts.map((q) => (q.uuid === id ? f(q) : q)) });
 /** დეტალი დაფიდან ამოღებულია და მაგიდაზე ან თაროზე მიდის. */
 export function lift(b: Bench, id: string): Bench { const q = partOf(b, id); return q && !leaded(q.def) && Object.keys(q.board).length ? { ...setPart(b, id, (p) => ({ ...p, board: {} })), usb: b.usb === id ? undefined : b.usb } : b; }
-export function place(b: Bench, id: string, x: number, z: number, tight = true): Bench { const c = lift(b, id); return put(c, id, landing(c, id, x, z, tight)); }
+export function place(b: Bench, id: string, x: number, z: number, tight = true): Bench { const c = lift(b, id), to = landing(c, id, x, z, tight), was = c.at[id]; if (was?.in === 'rig' && to.in !== 'rig') { const d = topple(c, was.y ?? 0); return put(d, id, landing(d, id, x, z, tight)); } return put(c, id, to); }
 /** დეტალის ჩადგმა დაფაში. undefined: ადგილი დაკავებულია. */
 export function plant(b: Bench, id: string, board: Part['board']): Bench | undefined { const q = partOf(b, id); if (!q || !fits(onBoard(b), defOf(q.def), board, id)) return undefined; const { [id]: _, ...at } = b.at; return { ...setPart(b, id, (p) => ({ ...p, board })), at }; }
 /** მხოლოდ ის, რაც დაფაზეა: თავისუფალი ხვრელების შესამოწმებლად. */
@@ -127,7 +146,8 @@ export const plug = (b: Bench, id: string, pin: string, hole?: string, end?: Poi
 const unplugAll = (b: Bench, id: string): Bench => pinsOf(partOf(b, id)!.def).reduce((c, pin) => plug(c, id, pin), b);
 
 /** თაროზე დადება. სადენები იხსნება; ჭურჭლიდან მოდულები მაგიდაზე რჩება, მცენარეები კი ყუთს მიჰყვება. */
-export function shelve(b: Bench, id: string): Bench {
+export function shelve(b0: Bench, id: string): Bench {
+  const on = b0.at[id], b = on?.in === 'rig' ? topple(b0, on.y ?? 0) : id === 'rig' && on ? topple(b0, -1) : b0;
   const q = partOf(b, id); if (q) { let c = leaded(q.def) ? unplugAll(b, id) : lift(b, id); if (c.hose.from === id) c = { ...c, hose: { ...c.hose, from: undefined } }; return put(c, id, null); }
   if (id === 'hose') return put({ ...b, hose: {} }, id, null);
   let c = b; if (id === 'board') { for (const p of b.parts) if (leaded(p.def)) c = unplugAll(c, p.uuid); c = { ...c, usb: undefined, meter: { mode: c.meter.mode } }; }
@@ -148,16 +168,19 @@ export const rotate = (b: Bench, id: string, by: number): Bench => { const s = b
 
 /* ---------- საწყისი მაგიდები ---------- */
 const HOMES: Record<ProjectId, Record<string, Spot>> = { irrigation: { bed: { x: -98, z: -92 }, tank: { x: 118, z: -90 }, board: { x: 0, z: 60 }, line: { in: 'bed', x: 0, z: 14 }, hose: { x: 40, z: -40 }, jug: { x: -430, z: -190 }, bank: { x: -292, z: 62 }, meter: { x: -400, z: 190, rot: -14 }, plant0: { in: 'bed', x: SPOTS[0], z: -8 }, plant1: { in: 'bed', x: SPOTS[1], z: -8 }, plant2: { in: 'bed', x: SPOTS[2], z: -8 } },
-  tower: { tank: { x: -172, z: -96 }, stand: { x: -4, z: -112 }, upper: { in: 'stand', x: 0, z: 0 }, drain: { in: 'upper', x: 0, z: 0 }, cup: { x: 112, z: -104 }, board: { x: 0, z: 60 }, hose: { x: 190, z: -60 }, jug: { x: -430, z: -190 }, bank: { x: -292, z: 62 }, meter: { x: -400, z: 190, rot: -14 } } };
+  tower: { tank: { x: -172, z: -96 }, stand: { x: -4, z: -112 }, upper: { in: 'stand', x: 0, z: 0 }, drain: { in: 'upper', x: 0, z: 0 }, cup: { x: 112, z: -104 }, board: { x: 0, z: 60 }, hose: { x: 190, z: -60 }, jug: { x: -430, z: -190 }, bank: { x: -292, z: 62 }, meter: { x: -400, z: 190, rot: -14 } },
+  arm: { rig: { x: -10, z: -130 }, turn: { in: 'rig', x: 0, z: 0, y: 1 }, arm1: { in: 'rig', x: 0, z: 0, y: 3 }, arm2: { in: 'rig', x: 0, z: 0, y: 5 }, claw: { in: 'rig', x: 0, z: 0, y: 7 }, cube: { x: 120, z: -55 }, board: { x: 40, z: 96 }, bank: { x: -292, z: 96 }, meter: { x: -400, z: 210, rot: -14 } } };
 export const homeOf = (b: Bench, id: string): Spot | undefined => HOMES[b.project][id];
 const PARTS: Record<ProjectId, Record<string, Spot>> = { irrigation: { B1: { in: 'bed', x: 30, z: 26 }, M1: { in: 'tank', x: 0, z: -4, rot: 180 }, S1: { in: 'tank', x: -46, z: 28, y: 5 }, BT1: { x: 122, z: 62 } },
-  tower: { U1: { in: 'upper', x: 18, z: -4 }, M1: { in: 'tank', x: 2, z: -6, rot: 180 }, S1: { in: 'tank', x: -46, z: 28, y: 5 }, BT1: { x: 122, z: 62 } } };
-export const TITLES: Record<ProjectId, string> = { irrigation: 'ავტომატური სარწყავი სისტემა', tower: 'წყლის ავზი და ტუმბო' };
+  tower: { U1: { in: 'upper', x: 18, z: -4 }, M1: { in: 'tank', x: 2, z: -6, rot: 180 }, S1: { in: 'tank', x: -46, z: 28, y: 5 }, BT1: { x: 122, z: 62 } },
+  arm: { M1: { in: 'rig', x: 0, z: 0, y: 0 }, M2: { in: 'rig', x: 0, z: 0, y: 2 }, M3: { in: 'rig', x: 0, z: 0, y: 4 }, M4: { in: 'rig', x: 0, z: 0, y: 6 }, V1: { x: 200, z: 74 } } };
+export const TITLES: Record<ProjectId, string> = { irrigation: 'ავტომატური სარწყავი სისტემა', tower: 'წყლის ავზი და ტუმბო', arm: 'მექანიკური მკლავი' };
 /** აწყობილი პროექტი. */
-export const assembled = (program?: Program, project: ProjectId = 'irrigation'): Bench => ({ format: 'gonieri-bench', version: 1, uuid: newId(), title: TITLES[project], project, parts: BASES[project].parts.map(({ at: _, ...q }) => ({ ...q })), jumpers: BASES[project].jumpers.map((j) => ({ ...j })), at: { ...HOMES[project], ...Object.fromEntries(Object.entries(PARTS[project]).map(([r, s]) => [idOf(r, project), { ...s }])) }, ends: {}, valves: [true, true, true], hose: { from: idOf('M1', project), to: true }, ...(project === 'tower' ? { tap: 0.6 } : {}), usb: idOf('A1', project), meter: { mode: 'V' }, coded: [project], ...(program ? { program } : {}) });
+export const assembled = (program?: Program, project: ProjectId = 'irrigation'): Bench => ({ format: 'gonieri-bench', version: 1, uuid: newId(), title: TITLES[project], project, parts: BASES[project].parts.map(({ at: _, ...q }) => ({ ...q })), jumpers: BASES[project].jumpers.map((j) => ({ ...j })), at: { ...HOMES[project], ...Object.fromEntries(Object.entries(PARTS[project]).map(([r, s]) => [idOf(r, project), { ...s }])) }, ends: {}, valves: [true, true, true], hose: project === 'arm' ? {} : { from: idOf('M1', project), to: true }, ...(project === 'tower' ? { tap: 0.6 } : {}), usb: idOf('A1', project), meter: { mode: 'V' }, coded: [project], ...(program ? { program } : {}) });
 /** იგივე ნივთები ცალ-ცალკე: მოდულები მაგიდაზეა, წვრილი დეტალები თაროზე, სადენები კი კონაში. */
 const LAY: Record<ProjectId, { parts: Record<string, Spot | null>; things: Record<string, Spot> }> = {
   tower: { parts: { A1: { x: -150, z: 150 }, DS1: { x: -90, z: 152 }, U1: { x: -190, z: 210 }, S1: { x: 190, z: 130 }, M1: { x: 190, z: 190 }, BT1: { x: 262, z: 90 }, Q1: null, R1: null, R2: null, D1: null, D2: null, R3: null, R4: null, LS1: null }, things: { drain: { x: 262, z: -90 }, hose: { x: 190, z: 262 } } },
+  arm: { things: { turn: { x: 130, z: -60 }, arm1: { x: -180, z: -150 }, arm2: { x: -180, z: -90 }, claw: { x: 130, z: -150 }, cube: { x: 230, z: -60 } }, parts: { A1: { x: -170, z: 180 }, M1: { x: -50, z: 186 }, M2: { x: 44, z: 186 }, M3: { x: 138, z: 186 }, M4: { x: 232, z: 186 }, V1: { x: 200, z: 74 }, C1: null, RV1: null, RV2: null, RV3: null, RV4: null, SW1: null } },
   irrigation: { things: { line: { x: -60, z: 250 }, hose: { x: 190, z: 262 } }, parts: { A1: { x: -150, z: 150 }, DS1: { x: -90, z: 152 }, B1: { x: -190, z: 210 }, S1: { x: 190, z: 130 }, M1: { x: 190, z: 190 }, BT1: { x: 262, z: 90 }, Q1: null, R1: null, R2: null, D1: null } },
 };
 export function apart(project: ProjectId = 'irrigation'): Bench {
@@ -193,9 +216,13 @@ export function towerOf(b: Bench): Layout {
 export const reach = (b: Bench, n: Nature, id: string) => { const c = world(b, id)?.in; return c === 'upper' ? EYE - height(n.w) : c === 'tank' ? EYE - level(n.g) : 180; };
 export const slotOf = (b: Bench, plant: string) => { const s = b.at[plant]; return s?.in === 'bed' ? SPOTS.indexOf(s.x) : -1; };
 /** მაგიდის წყალი და მცენარეები. */
-export interface Nature { g: Garden; /** წყალსადენი კოშკი. */ w: Tower; vigor: number[]; /** სად დაიღვარა წყალი. */ puddle: Point }
-export const nature = (): Nature => ({ g: fresh(), w: full(), vigor: [1, 1, 1], puddle: [0, 0] });
+export interface Nature { g: Garden; /** წყალსადენი კოშკი. */ w: Tower; /** მექანიკური მკლავი და კუბი. */ a: Arm; vigor: number[]; /** სად დაიღვარა წყალი. */ puddle: Point }
+export const nature = (): Nature => ({ g: fresh(), w: full(), a: armNature(), vigor: [1, 1, 1], puddle: [0, 0] });
 export function live(b: Bench, n: Nature, dt: number, days: number, sky: Sky, spins: ReadonlyMap<string, number>) {
+  if (b.project === 'arm') {
+    const joints = [0, 2, 4, 6].map((k) => slotted(b, k)); joints.forEach((u, i) => { const x = u ? spins.get(u) : undefined; if (x !== undefined && dt) n.a.q[i] = x * 180; }); n.a.q = settle(n.a.q); const s = b.at.cube; if (s && n.a.of !== s) { if (!n.a.moved) Object.assign(n.a.cube, { x: s.x, z: s.z, y: 12, rot: s.rot ?? 0, held: false, v: 0 }); n.a.of = s; n.a.moved = false; }
+    if (s) carry(n.a, dt, world(b, 'rig'), !!slotted(b, 7)); return;
+  }
   if (b.project === 'tower') {
     const q = towerOf(b); n.g.kink = q.kink; const lost = flow(n.w, n.g, dt, (b.hose.from && spins.get(b.hose.from)) || 0, q), w = world(b, 'upper'), at = (p: Point): Point => { const [u, v] = turn(p[0], p[1], w?.rot); return w ? [w.x + u, w.z + v] : n.puddle; };
     if (lost === 'hose') n.puddle = hoseEnd(b); else if (lost === 'tap') n.puddle = at(SPOUT); else if (lost === 'port') n.puddle = at(DRAIN); else if (lost === 'cup' && b.at.cup) n.puddle = [b.at.cup.x + 8, b.at.cup.z + 44]; return;
@@ -210,11 +237,13 @@ export function pourAt(b: Bench, n: Nature, x: number, z: number, ml: number, fr
 
 /** გამოსათვლელი წრედი: დაფაზე მდგომი დეტალები, მოდულები და მათი ჩვენება. მაგიდაზე დარჩენილი ბოლო არაფერს უერთდება. */
 export function circuit(b: Bench, n: Nature, held?: string): Project {
+  const has = (k: number) => !!slotted(b, k), weigh: Pose | undefined = b.project === 'arm' ? loads(n.a.q, { arm1: has(3), m3: has(4), arm2: has(5), m4: has(6), claw: has(7), cube: n.a.cube.held }) : undefined;
   const base = baseOf(b); if (!b.at.board) return { ...base, uuid: b.uuid, parts: [], jumpers: [], instruments: [] }; let k = 0;
   const parts = b.parts.flatMap((q): Part[] => {
     const have = Object.keys(q.board).length; if (!have || (leaded(q.def) && !world(b, q.uuid))) return [];
     const board = have < defOf(q.def).pins.length && leaded(q.def) ? Object.fromEntries(pinsOf(q.def).map((pin) => [pin, q.board[pin] ?? [`X${(k++ % LOOSE) + 1}`]])) : q.board, p = { ...q, board };
     if (q.def === 'nano') return [{ ...p, control: b.usb === q.uuid && b.at.bank ? 1 : 0, program: b.program }];
+    if (q.def === 'servo') { const s = b.at[q.uuid]; return [{ ...p, params: { ...p.params, load: weigh && s?.in === 'rig' ? Math.round(weigh[(s.y ?? 0) / 2] * 50) / 50 : 0 } }]; }
     if (q.def === 'soil') return [{ ...p, control: gauge(felt(b, n.g, q.uuid)) }]; if (q.def === 'float') return [{ ...p, control: raised(b, n.g, q.uuid, held) ? 0.8 : 0.1 }]; if (q.def === 'sonar') return [{ ...p, control: reach(b, n, q.uuid) }]; return [p];
   });
   const m: Meter = { kind: 'meter', uuid: METER, mode: b.meter.mode, red: b.meter.red, black: b.meter.black };
@@ -229,7 +258,7 @@ const num = (v: unknown, a = 5000): v is number => typeof v === 'number' && Numb
 export function parse(text: string): Bench {
   const bad = () => new Error('ეს ფაილი პროექტის მაგიდა არ არის.'); let b: Bench; try { b = JSON.parse(text); } catch { throw bad(); }
   if (b?.format !== 'gonieri-bench' || b.version !== 1 || !Array.isArray(b.parts) || !Array.isArray(b.jumpers) || b.parts.length > 200 || b.jumpers.length > 400 || typeof b.at !== 'object' || !b.at) throw bad();
-  const project: ProjectId = b.project === 'tower' ? 'tower' : 'irrigation';
+  const project: ProjectId = b.project === 'tower' || b.project === 'arm' ? b.project : 'irrigation';
   const hole = (h: unknown): h is string => { try { return typeof h === 'string' && h[0] !== 'X' && !!holeOf(h); } catch { return false; } };
   const parts = b.parts.map((q): Part => { const d = defOf(String(q.def)), params = defaults(d); for (const k of Object.keys(params)) if (num(q.params?.[k], 1e12)) params[k] = q.params[k]; const pins = new Set(d.pins.map((p) => p.id)), board = Object.fromEntries(Object.entries(q.board ?? {}).filter(([k, l]) => pins.has(k) && Array.isArray(l) && l.length > 0 && l.every(hole))); return { uuid: String(q.uuid).slice(0, 60), ref: String(q.ref).slice(0, 12), def: d.id, params, board: leaded(d.id) || pins.size === Object.keys(board).length ? board : {}, ...(num(q.control, 1e6) ? { control: q.control } : {}) }; });
   const ids = new Set(parts.map((q) => q.uuid)), at: Bench['at'] = {}; for (const [k, s] of Object.entries(b.at)) if (ids.has(k) || isThing(k)) at[k] = s && num(s.x) && num(s.z) ? { x: s.x, z: s.z, ...(num(s.rot) ? { rot: s.rot } : {}), ...(s.in && Object.hasOwn(BOXES, s.in) ? { in: s.in } : {}), ...(num(s.y, 20) ? { y: s.y } : {}) } : null;

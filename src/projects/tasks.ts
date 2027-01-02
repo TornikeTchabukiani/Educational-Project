@@ -1,6 +1,6 @@
 import { stripOf } from '../model/board';
 import type { Part } from '../model/types';
-import { baseOf, idOf, medium, onTheBoard, partOf, plant, plug, taken, wiring, world, type Bench, type ProjectId } from './bench';
+import { baseOf, idOf, medium, onTheBoard, partOf, plant, plug, SLOTS, slotted, taken, wiring, world, type Bench, type ProjectId } from './bench';
 
 /*
  * აწყობის ნაბიჯები. ყოველი დავალება შეერთებას ამოწმებს და არა ხვრელის ნომერს, ამიტომ მოსწავლეს წრედის
@@ -118,8 +118,64 @@ export const towerStages: Stage[] = [
     { text: 'სრული პროგრამა ჩაწერეთ.', why: 'სისტემა მზადაა. ონკანი გახსენით და დააკვირდით, როგორ ივსება ავზი თვითონ. შემდეგ სცადეთ მისი მოტყუება: მილი გადაკეცეთ, სენსორი აიღეთ ან ჭა დაცალეთ.', code: 'tower', at: 'code', done: (v) => v.coded.has('tower') },
   ] },
 ];
+/* ---------- მექანიკური მკლავი ---------- */
+const m = (ref: string) => idOf(ref, 'arm'), supplyOf = (v: Look) => v.w.all('supply')[0]?.uuid ?? m('V1');
+/** k-ური სახსრის ძრავა: მკლავში მდგომი ან, თუ ადგილი ჯერ ცარიელია, საწყისი. */
+const joint = (v: Look, k: number) => slotted(v.b, 2 * k) ?? m(`M${k + 1}`), DRIVE = ['D8', 'D9', 'D10', 'D11'], NAME = ['ფუძის', 'მხრის', 'იდაყვის', 'მარწუხის'];
+const mount = (id: string, slot: number) => (b: Bench): Bench | undefined => (SLOTS.every((_, i) => i >= slot || slotted(b, i)) && !slotted(b, slot) ? putAt(id, { in: 'rig', x: 0, z: 0, y: slot })(b) : undefined);
+const seated = (slot: number) => (v: Look) => !!slotted(v.b, slot);
+const leads = (k: number, why?: string): Task[] => { const M = `M${k + 1}`, id = m(M); return [
+  { text: `${NAME[k]} ძრავის ნარინჯისფერი სადენი ${DRIVE[k]} ფეხს მიუერთეთ.`, ...(why ? { why } : {}), lead: [M, 'SIG'], also: [], at: `${id}|SIG`, done: (v) => link(v, [joint(v, k), 'SIG'], [nano(v), DRIVE[k]]) },
+  { text: 'წითელი სადენი კვების ბლოკის პლიუსს, უკანა წითელ ზოლს მიუერთეთ.', lead: [M, 'VCC'], also: [], at: `${id}|VCC`, done: (v) => link(v, [joint(v, k), 'VCC'], [supplyOf(v), '+']) },
+  { text: 'ყავისფერი სადენი უკანა ლურჯ ზოლს მიუერთეთ.', lead: [M, 'GND'], also: [], at: `${id}|GND`, done: (v) => link(v, [joint(v, k), 'GND'], [supplyOf(v), '-']) },
+]; };
+const code = (id: string, text: string, why: string): Task => ({ text, why, code: id, at: 'code', done: (v) => v.coded.has(id) || v.coded.has('arm') });
+const knob = (k: number): Task[] => { const R = `RV${k + 1}`, pin = ['A3', 'A2', 'A1', 'A0'][k], has = (v: Look, f: (q: Part) => boolean) => any(v, 'potentiometer', f); return [
+  { text: `${NAME[k]} სახელური დაფის წინა ნახევარში ჩადგით.`, part: R, also: [], at: m(R), done: (v) => v.w.all('potentiometer').length > k },
+  { text: `სახელურის შუა ფეხი ${pin} ფეხს შეუერთეთ.`, wire: 2 + k, at: 'wires', done: (v) => has(v, (q) => link(v, [q.uuid, 'W'], [nano(v), pin])) },
+  { text: 'მარცხენა ფეხი GND-ს შეუერთეთ.', wire: 6 + 2 * k, at: 'wires', done: (v) => has(v, (q) => link(v, [q.uuid, 'W'], [nano(v), pin]) && (gnd(v, q.uuid, '1') || gnd(v, q.uuid, '2'))) },
+  { text: 'მარჯვენა ფეხი დაფის 5 V-ს შეუერთეთ.', ...(k ? {} : { why: 'სახელურის შუა ფეხზე ძაბვა 0-დან 5 V-მდე იცვლება. პროგრამა მას კუთხედ გარდაქმნის.' }), wire: 7 + 2 * k, at: 'wires', done: (v) => has(v, (q) => link(v, [q.uuid, 'W'], [nano(v), pin]) && ['1', '2'].some((p) => link(v, [q.uuid, p], [nano(v), '5V']))) },
+]; };
+export const armStages: Stage[] = [
+  { title: 'დაფა და პირველი ძრავა', intro: 'ჯერ ერთ ძრავას შევამოწმებთ. თუ ის მუშაობს, დანარჩენი სამიც ზუსტად ასე შეერთდება.', tasks: [
+    { ...stages[0].tasks[0], at: m('A1') }, { ...stages[0].tasks[1], why: 'წინა წითელი ზოლი სახელურებს მოემსახურება. ძრავებს ის არ კვებავს.' }, stages[0].tasks[2],
+    { text: 'კვების ბლოკის პლიუსი უკანა წითელ ზოლს მიუერთეთ.', lead: ['V1', '+'], also: [], at: `${m('V1')}|+`, done: (v) => /^BP/.test(partOf(v.b, supplyOf(v))?.board['+']?.[0] ?? '') },
+    { text: 'კვების ბლოკის მინუსი უკანა ლურჯ ზოლს მიუერთეთ.', lead: ['V1', '-'], also: [], at: `${m('V1')}|-`, done: (v) => /^BN/.test(partOf(v.b, supplyOf(v))?.board['-']?.[0] ?? '') },
+    { text: 'უკანა და წინა ლურჯი ზოლი შავი სადენით დააკავშირეთ.', why: 'GND საერთო უნდა იყოს, თორემ ძრავა დაფის იმპულსს ვერ გაიგებს. წითელ ზოლებს ერთმანეთთან არ ვაერთებთ.', wire: 16, at: 'wires', done: (v) => gnd(v, supplyOf(v), '-') },
+    { text: '1000 µF კონდენსატორი დაფის მარჯვენა ბოლოში ჩადგით.', part: 'C1', also: [], at: m('C1'), done: (v) => any(v, 'capacitor-pol', () => true) },
+    { text: 'კონდენსატორის პლიუსი უკანა წითელ ზოლს შეუერთეთ.', wire: 17, at: 'wires', done: (v) => any(v, 'capacitor-pol', (q) => link(v, [q.uuid, '+'], [supplyOf(v), '+'])) },
+    { text: 'კონდენსატორის მინუსი უკანა ლურჯ ზოლს შეუერთეთ.', why: 'ძრავის დაძვრისას დენი მკვეთრად იზრდება. კონდენსატორი ამ წამს დაგროვილ მუხტს გასცემს და ძაბვა არ ეცემა.', wire: 18, at: 'wires', done: (v) => any(v, 'capacitor-pol', (q) => link(v, [q.uuid, '-'], [supplyOf(v), '-'])) },
+    ...leads(0),
+    { text: 'USB კაბელი Nano-ს ბუდეში შეაერთეთ.', at: 'bank', go: (b) => { const n = partOf(b, m('A1')); return n && onTheBoard(n) ? { ...b, usb: m('A1') } : undefined; }, done: (v) => !!v.b.usb && v.b.usb === nano(v) },
+    code('armtest', 'ძრავის საცდელი პროგრამა ჩაწერეთ.', 'ღერძი 0°-ზე, 90°-სა და 180°-ზე ჩერდება. თუ ძრავა დგას, ჯერ მისი სამი სადენი შეამოწმეთ.'),
+  ] },
+  { title: 'ფუძე და პლატფორმა', intro: 'ახლა მკლავის აწყობას ვიწყებთ. ყოველი ნაწილი წინას ეყრდნობა, ამიტომ ქვემოდან ზემოთ მივდივართ.', tasks: [
+    { text: 'შემოწმებული ძრავა ფუძის შუაში ჩადგით.', why: 'ძრავის ღერძი ზემოთ იყურება და მთელ მკლავს მარჯვნივ და მარცხნივ მოაბრუნებს.', at: m('M1'), to: 'rig', go: mount(m('M1'), 0), done: seated(0) },
+    { text: 'მბრუნავი პლატფორმა ძრავის ღერძზე დაადგით.', why: 'ოთხი სვეტი პლატფორმას ქვემოდან იჭერს, ამიტომ მკლავის წონა ძრავის ღერძს არ აწვება.', at: 'turn', to: 'rig', go: mount('turn', 1), done: seated(1) },
+    code('armbase', 'ფუძის საცდელი პროგრამა ჩაწერეთ.', 'პლატფორმა მდორედ ბრუნავს. პროგრამა კუთხეს ყოველ 15 მილიწამში ერთი გრადუსით ცვლის.'),
+  ] },
+  { title: 'მხარი და იდაყვი', intro: 'ეს ორი სახსარი მარწუხის სიმაღლესა და მანძილს განსაზღვრავს.', tasks: [
+    { text: 'მეორე ძრავა პლატფორმის სამაგრში ჩადგით.', at: m('M2'), to: 'rig', go: mount(m('M2'), 2), done: seated(2) },
+    { text: 'მხარი მის ღერძზე დაამაგრეთ.', at: 'arm1', to: 'rig', go: mount('arm1', 3), done: seated(3) }, ...leads(1, 'მხრის ძრავა მთელ მკლავს ასწევს, ამიტომ მას ყველაზე დიდი დენი სჭირდება.'),
+    { text: 'მესამე ძრავა მხრის ბოლოში ჩადგით.', at: m('M3'), to: 'rig', go: mount(m('M3'), 4), done: seated(4) },
+    { text: 'წინამხარი იდაყვის ღერძზე დაამაგრეთ.', at: 'arm2', to: 'rig', go: mount('arm2', 5), done: seated(5) }, ...leads(2),
+    code('armlinks', 'მხრისა და იდაყვის საცდელი პროგრამა ჩაწერეთ.', 'მკლავი ორ პოზას შორის მოძრაობს: ჯერ იკეცება, შემდეგ კი წინ იწევს.'),
+  ] },
+  { title: 'მარწუხი', intro: 'მარწუხს ერთი ძრავა ჰყოფნის, რადგან თითები კბილანებით არის დაკავშირებული.', tasks: [
+    { text: 'მეოთხე ძრავა წინამხრის კალათში ჩადგით.', at: m('M4'), to: 'rig', go: mount(m('M4'), 6), done: seated(6) },
+    { text: 'მარწუხი ამ ძრავაზე დაამაგრეთ.', why: 'ერთი თითი ძრავის ღერძზეა, მეორეს კი კბილანა საპირისპირო მხარეს აბრუნებს.', at: 'claw', to: 'rig', go: mount('claw', 7), done: seated(7) }, ...leads(3),
+    code('armclaw', 'მარწუხის საცდელი პროგრამა ჩაწერეთ.', 'თითები იხსნება და იხურება. დახურვის კუთხე ისეა შერჩეული, რომ კუბი დაიჭიროს, მაგრამ ძრავა არ გაიჭედოს.'),
+  ] },
+  { title: 'სახელურები და სრული პროგრამა', intro: 'ბოლოს მართვის პულტს ავაწყობთ: ოთხ სახელურსა და ერთ ღილაკს.', tasks: [
+    ...[0, 1, 2, 3].flatMap(knob),
+    { text: 'ღილაკი სახელურების მარჯვნივ ჩადგით.', part: 'SW1', also: [], at: m('SW1'), done: (v) => any(v, 'button', () => true) },
+    { text: 'ღილაკის ერთი მხარე D2 ფეხს შეუერთეთ.', wire: 14, at: 'wires', done: (v) => any(v, 'button', (q) => ['1', '2'].some((p) => link(v, [q.uuid, p], [nano(v), 'D2']))) },
+    { text: 'მეორე მხარე GND-ს შეუერთეთ.', wire: 15, at: 'wires', done: (v) => any(v, 'button', (q) => gnd(v, q.uuid, '1') || gnd(v, q.uuid, '2')) },
+    { text: 'სრული პროგრამა ჩაწერეთ.', why: 'მკლავი კუბს თვითონ იღებს და გადააქვს. ღილაკს ერთი წამით დააჭირეთ და მას სახელურებით მართავთ, მოკლე დაჭერით კი პოზას დაიმახსოვრებთ.', code: 'arm', at: 'code', done: (v) => v.coded.has('arm') },
+  ] },
+];
 /** ყოველი პროექტის აწყობის ნაბიჯები. */
-export const plans: Record<ProjectId, Stage[]> = { irrigation: stages, tower: towerStages };
+export const plans: Record<ProjectId, Stage[]> = { irrigation: stages, tower: towerStages, arm: armStages };
 const kit = (b: Bench) => baseOf(b);
 
 /** სადენები, რომლებიც საწყის წრედშია და ორივე ხვრელი თავისუფალი აქვს. */

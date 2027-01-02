@@ -95,3 +95,17 @@ export const waterworks: Theme = Object.assign([...list], {
     { wall: 3, x: -206, y: 18, w: 84, h: 62, draw: tower, k: 1.08 }, { wall: 3, x: 122, y: 18, w: 78, h: 50, draw: arm, k: 1.08 },
   ],
 });
+
+/** სერვოძრავის იმპულსი: ხანგრძლივობა კუთხეს უთითებს. */
+const pulse: Sketch = (p) => { for (const [y, w, t] of [[40, 4, '0°'], [24, 8, '90°'], [8, 13, '180°']] as const) { p.line(0, y, 4, y, 4, y + 8, 4 + w, y + 8, 4 + w, y, 42, y, 42, y + 8, 42 + Math.min(6, w), y + 8); p.dot(62, y + 2, 4.5); const a = { '0°': 0, '90°': Math.PI / 2, '180°': Math.PI }[t]; p.line(62, y + 2, 62 + 9 * Math.cos(a), y + 2 + 9 * Math.sin(a)); p.say(t, 70, y - 1, 3); } p.arrow(4, 2, 42, 2); p.arrow(42, 2, 4, 2); p.say('20 ms', 18, 3.4, 2.8); };
+/** მაბრუნი მომენტი: იგივე ტვირთი ახლოს და შორს. */
+const torque: Sketch = (p) => { box(p, 0, 16, 10, 16, 1); p.dot(5, 28, 3); p.line(8, 28, 62, 28); p.line(58, 28, 58, 18); box(p, 53, 8, 10, 10, 0.8); mid(p, 'm', 58, 11.6, 3.6); dash(p, () => { p.line(5, 25, 5, 2); p.line(58, 8, 58, 2); }); p.arrow(5, 4, 58, 4); p.arrow(58, 4, 5, 4); p.say('l', 30, 5.4, 3.4); p.say('M = m · l', 18, 36, 4.4); };
+export const robotics: Theme = Object.assign([...list], {
+  tint: '#dfe9f1', frames: projects.frames,
+  posters: [
+    { wall: 0, x: -139, y: 24, w: 62, h: 48, draw: pulse }, { wall: 0, x: 62, y: 28, w: 78, h: 50, draw: arm },
+    { wall: 1, x: -136, y: 4, w: 64, h: 72, draw: pinout, k: 1.05 }, { wall: 1, x: -58, y: 18, w: 66, h: 46, draw: torque, k: 1.2 },
+    { wall: 2, x: -148, y: 20, w: 76, h: 46, draw: torque, k: 1.05 }, { wall: 2, x: 74, y: 42, w: 74, h: 50, draw: pulse },
+    { wall: 3, x: -206, y: 18, w: 84, h: 62, draw: arm, k: 1.08 }, { wall: 3, x: 122, y: 18, w: 78, h: 50, draw: pulse, k: 1.08 },
+  ],
+});

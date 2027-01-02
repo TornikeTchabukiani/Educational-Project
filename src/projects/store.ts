@@ -3,7 +3,7 @@ import { lessonProgram } from '../ui/CodePad';
 import { assembled, nature, parse, type Bench, type Nature, type ProjectId } from './bench';
 
 /** მაგიდა ბრაუზერში რჩება, ამიტომ სხვა გვერდიდან დაბრუნებისას იგივე დაგვხვდება. */
-const KEYS: Record<ProjectId, string> = { irrigation: 'gonieri.bench', tower: 'gonieri.bench.tower' };
+const KEYS: Record<ProjectId, string> = { irrigation: 'gonieri.bench', tower: 'gonieri.bench.tower', arm: 'gonieri.bench.arm' };
 interface State { bench: Bench; past: Bench[]; future: Bench[] }
 /** ახლა გახსნილი პროექტი: ყოველს საკუთარი მაგიდა და წყალი აქვს. */
 let now: ProjectId = 'irrigation';
